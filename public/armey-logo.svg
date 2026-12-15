@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- KAI Style 'A' Body Gradient: Deep Violet -> Vibrant Magenta -> Orange/Coral -->
+    <linearGradient id="kaiBodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="35%" stop-color="#9333ea"/>
+      <stop offset="65%" stop-color="#db2777"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+
+    <!-- Top Apex Gradient: Indigo to Purple -->
+    <linearGradient id="kaiTopGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="50%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#a855f7"/>
+    </linearGradient>
+
+    <!-- KAI Signature Speed Blade Gradient: Magenta to Electric Cyan & Sky Blue -->
+    <linearGradient id="kaiBladeGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#ec4899"/>
+      <stop offset="25%" stop-color="#a855f7"/>
+      <stop offset="55%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0284c7"/>
+    </linearGradient>
+
+    <linearGradient id="kaiBlade2Grad" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="50%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#0ea5e9"/>
+    </linearGradient>
+
+    <!-- Subtle Clean Soft Drop Shadow for definition -->
+    <filter id="cleanShadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#4f46e5" flood-opacity="0.18"/>
+    </filter>
+  </defs>
+
+  <!-- STANDALONE LOGO A - TANPA BACKGROUND HITAM, TANPA BORDER MENYALA -->
+  <g filter="url(#cleanShadow)" transform="translate(18, 12)">
+    
+    <!-- 1. Top Crown / Apex of 'A' (Forward Slanted, Rounded Peak) -->
+    <path d="M 185 145 C 200 102 226 84 262 84 C 298 84 316 102 328 145 L 362 250 L 310 262 L 290 190 C 285 170 275 160 262 160 C 249 160 240 170 234 190 L 210 262 L 148 262 Z" 
+          fill="url(#kaiTopGrad)"/>
+
+    <!-- 2. Bottom Left Leg (Slanted with sharp dynamic cut) -->
+    <path d="M 140 292 L 95 410 C 90 424 100 436 118 436 L 188 436 L 216 352 L 160 306 Z" 
+          fill="url(#kaiBodyGrad)"/>
+
+    <!-- 3. Bottom Right Leg (Vibrant Pink-Orange Base) -->
+    <path d="M 285 320 L 325 436 L 405 436 C 422 436 432 422 426 408 L 378 285 L 315 300 Z" 
+          fill="url(#kaiBodyGrad)"/>
+
+    <!-- 4. Dynamic Speed Blade 1 (Main dynamic streak slicing across the crossbar) -->
+    <path d="M 80 395 L 235 300 L 460 162 C 468 157 466 150 454 154 L 270 258 L 108 342 L 70 388 C 66 393 72 398 80 395 Z" 
+          fill="url(#kaiBladeGrad)"/>
+
+    <!-- 5. Dynamic Speed Blade 2 (Upper Sleek Aerodynamic Streak) -->
+    <path d="M 195 285 L 400 162 C 410 156 408 150 395 155 L 240 252 L 184 282 C 178 285 186 290 195 285 Z" 
+          fill="url(#kaiBlade2Grad)" opacity="0.95"/>
+
+  </g>
+</svg>

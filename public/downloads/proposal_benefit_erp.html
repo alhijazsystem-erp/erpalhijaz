@@ -1,0 +1,1023 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Value Benefit & Transformasi Sistem ERP Konveksi Modern</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap');
+
+    @page {
+      size: A4 portrait;
+      margin: 12mm 14mm 14mm 14mm;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #1e293b;
+      background-color: #ffffff;
+      line-height: 1.45;
+      font-size: 11.5px;
+    }
+
+    .page {
+      page-break-after: always;
+      position: relative;
+      min-height: 100%;
+      padding-bottom: 25px;
+    }
+
+    .page:last-child {
+      page-break-after: avoid;
+    }
+
+    /* HEADER & FOOTER */
+    .doc-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #e2e8f0;
+      margin-bottom: 18px;
+    }
+
+    .doc-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .logo-badge {
+      width: 38px;
+      height: 38px;
+      background: linear-gradient(135deg, #1e1b4b, #3b82f6);
+      color: #ffffff;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+    }
+
+    .logo-text h2 {
+      font-size: 14px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.2px;
+      text-transform: uppercase;
+    }
+
+    .logo-text p {
+      font-size: 9.5px;
+      color: #64748b;
+      font-weight: 600;
+    }
+
+    .doc-meta {
+      text-align: right;
+      font-size: 9.5px;
+      color: #64748b;
+      line-height: 1.35;
+    }
+
+    .doc-meta strong {
+      color: #1e293b;
+    }
+
+    .doc-footer {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 8px;
+      border-top: 1px solid #e2e8f0;
+      font-size: 8.5px;
+      color: #94a3b8;
+    }
+
+    /* HERO BANNER */
+    .hero-banner {
+      background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #1e3a8a 100%);
+      color: #ffffff;
+      padding: 24px 26px;
+      border-radius: 16px;
+      margin-bottom: 18px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.2);
+    }
+
+    .hero-banner::after {
+      content: '';
+      position: absolute;
+      top: -30%;
+      right: -10%;
+      width: 250px;
+      height: 250px;
+      background: radial-gradient(circle, rgba(59, 130, 246, 0.3) 0%, transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+
+    .hero-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(59, 130, 246, 0.25);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      color: #93c5fd;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 10px;
+    }
+
+    .hero-banner h1 {
+      font-size: 20px;
+      font-weight: 800;
+      line-height: 1.25;
+      margin-bottom: 8px;
+      letter-spacing: -0.3px;
+    }
+
+    .hero-banner p {
+      font-size: 11px;
+      color: #cbd5e1;
+      max-width: 90%;
+      line-height: 1.45;
+    }
+
+    /* SUMMARY CARDS */
+    .metrics-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .metric-card {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .metric-val {
+      font-size: 18px;
+      font-weight: 800;
+      color: #2563eb;
+      letter-spacing: -0.5px;
+      margin-bottom: 2px;
+    }
+
+    .metric-val.green { color: #16a34a; }
+    .metric-val.purple { color: #7c3aed; }
+    .metric-val.amber { color: #d97706; }
+
+    .metric-label {
+      font-size: 9px;
+      font-weight: 700;
+      color: #475569;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .metric-sub {
+      font-size: 8px;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    /* SECTION TITLES */
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      text-transform: uppercase;
+      letter-spacing: -0.2px;
+      margin-top: 14px;
+      margin-bottom: 10px;
+      padding-bottom: 4px;
+      border-bottom: 1.5px solid #e2e8f0;
+    }
+
+    .section-icon {
+      width: 20px;
+      height: 20px;
+      background: #eff6ff;
+      color: #2563eb;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+    }
+
+    /* COMPARISON TABLE */
+    .compare-table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+      margin-bottom: 16px;
+      font-size: 10px;
+    }
+
+    .compare-table th {
+      padding: 10px 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 9px;
+      letter-spacing: 0.5px;
+    }
+
+    .compare-table th.col-aspect {
+      background: #0f172a;
+      color: #ffffff;
+      width: 22%;
+      text-align: left;
+    }
+
+    .compare-table th.col-before {
+      background: #fff1f2;
+      color: #be123c;
+      width: 39%;
+      text-align: left;
+      border-left: 1px solid #fecdd3;
+    }
+
+    .compare-table th.col-after {
+      background: #ecfdf5;
+      color: #047857;
+      width: 39%;
+      text-align: left;
+      border-left: 1px solid #a7f3d0;
+    }
+
+    .compare-table td {
+      padding: 8px 12px;
+      border-top: 1px solid #e2e8f0;
+      vertical-align: top;
+      line-height: 1.35;
+    }
+
+    .compare-table tr:nth-child(even) td {
+      background-color: #f8fafc;
+    }
+
+    .compare-table td.aspect {
+      font-weight: 700;
+      color: #1e293b;
+      background-color: #f1f5f9 !important;
+    }
+
+    .compare-table td.before {
+      color: #9f1239;
+      border-left: 1px solid #ffe4e6;
+    }
+
+    .compare-table td.after {
+      color: #065f46;
+      font-weight: 600;
+      border-left: 1px solid #d1fae5;
+      background-color: #f0fdf4 !important;
+    }
+
+    /* FEATURE GRID */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .feature-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 12px 14px;
+      position: relative;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.02);
+    }
+
+    .feature-card.highlight {
+      border-left: 4px solid #2563eb;
+      background: linear-gradient(to right, #f8fafc, #ffffff);
+    }
+
+    .feature-card.highlight-emerald {
+      border-left: 4px solid #059669;
+      background: linear-gradient(to right, #f0fdf4, #ffffff);
+    }
+
+    .feature-card.highlight-purple {
+      border-left: 4px solid #7c3aed;
+      background: linear-gradient(to right, #faf5ff, #ffffff);
+    }
+
+    .feature-card.highlight-amber {
+      border-left: 4px solid #d97706;
+      background: linear-gradient(to right, #fffbeb, #ffffff);
+    }
+
+    .card-title {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .card-badge {
+      font-size: 8px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      font-weight: 700;
+      text-transform: uppercase;
+      background: #eff6ff;
+      color: #2563eb;
+      margin-left: auto;
+    }
+
+    .card-desc {
+      font-size: 10px;
+      color: #475569;
+      line-height: 1.35;
+      margin-bottom: 6px;
+    }
+
+    .card-bullet {
+      font-size: 9px;
+      color: #64748b;
+      line-height: 1.35;
+      padding-left: 12px;
+      position: relative;
+    }
+
+    .card-bullet::before {
+      content: '✓';
+      position: absolute;
+      left: 0;
+      color: #16a34a;
+      font-weight: 800;
+      font-size: 9px;
+    }
+
+    /* ROI BOX */
+    .roi-container {
+      background: linear-gradient(135deg, #f8fafc 0%, #eff6ff 100%);
+      border: 1.5px solid #bfdbfe;
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .roi-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .roi-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #1e3a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.3px;
+    }
+
+    .roi-pill {
+      background: #2563eb;
+      color: white;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 8.5px;
+      font-weight: 700;
+    }
+
+    .roi-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 9.5px;
+    }
+
+    .roi-table th {
+      text-align: left;
+      padding: 6px 8px;
+      background: #dbeafe;
+      color: #1e40af;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 8.5px;
+    }
+
+    .roi-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      color: #334155;
+    }
+
+    .roi-table tr:last-child td {
+      border-bottom: none;
+      font-weight: 800;
+      color: #0f172a;
+      background: #eff6ff;
+    }
+
+    /* QUOTE BOX */
+    .quote-box {
+      background: #f1f5f9;
+      border-left: 4px solid #0f172a;
+      padding: 12px 16px;
+      border-radius: 0 10px 10px 0;
+      margin: 14px 0;
+      font-style: italic;
+      color: #334155;
+      font-size: 10.5px;
+    }
+
+    .quote-author {
+      font-style: normal;
+      font-weight: 800;
+      color: #0f172a;
+      font-size: 9.5px;
+      margin-top: 4px;
+    }
+
+    /* STEP FLOW */
+    .steps-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .step-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 10px;
+      text-align: center;
+      position: relative;
+    }
+
+    .step-num {
+      width: 22px;
+      height: 22px;
+      background: #0f172a;
+      color: white;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 800;
+      margin: 0 auto 6px auto;
+    }
+
+    .step-title {
+      font-size: 10px;
+      font-weight: 800;
+      color: #0f172a;
+      margin-bottom: 3px;
+    }
+
+    .step-desc {
+      font-size: 8.5px;
+      color: #64748b;
+      line-height: 1.3;
+    }
+
+    /* CTA BANNER */
+    .cta-banner {
+      background: linear-gradient(135deg, #059669 0%, #047857 100%);
+      color: #ffffff;
+      padding: 16px 20px;
+      border-radius: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 15px;
+    }
+
+    .cta-text h3 {
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 3px;
+    }
+
+    .cta-text p {
+      font-size: 9.5px;
+      color: #d1fae5;
+    }
+
+    .cta-badge {
+      background: #ffffff;
+      color: #047857;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 800;
+      font-size: 11px;
+      text-transform: uppercase;
+      box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================= -->
+  <!-- HALAMAN 1: EXECUTIVE SUMMARY & CORE VALUE -->
+  <!-- ========================================================================= -->
+  <div class="page">
+    <div class="doc-header">
+      <div class="doc-logo">
+        <div class="logo-badge">ERP</div>
+        <div class="logo-text">
+          <h2>ARMEY SYSTEM • ENTERPRISE SOLUTION</h2>
+          <p>Garment & Confectionery Smart Production Ecosystem</p>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <strong>DOKUMEN PROPOSAL INVESTASI</strong><br>
+        Target: Calon Mitra Pemilik Bisnis Konveksi<br>
+        Status: Konfidensial & Komprehensif • Edisi 2026
+      </div>
+    </div>
+
+    <div class="hero-banner">
+      <div class="hero-tag">⚡ Value Proposition & Transformasi Digital</div>
+      <h1>Lompatan Efisiensi & Kendali Penuh Konveksi Modern dengan Sistem ERP Terintegrasi</h1>
+      <p>
+        Bukan sekadar software kasir biasa. Ini adalah <strong>ekosistem digital hulu-ke-hilir</strong> yang dirancang khusus untuk memecahkan problematika paling rumit dalam bisnis konveksi: salah potong pola, bordir/sablon meleset, order tercecer, CS kelelahan ditanya status produksi, hingga kebocoran uang kas dan sisa piutang macet.
+      </p>
+    </div>
+
+    <div class="metrics-row">
+      <div class="metric-card">
+        <div class="metric-val green">85%</div>
+        <div class="metric-label">Penurunan Kesalahan</div>
+        <div class="metric-sub">Eliminasi reject di meja potong & jahit</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val">70%</div>
+        <div class="metric-label">Efisiensi CS & Admin</div>
+        <div class="metric-sub">Tracking mandiri via link live konsumen</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val purple">100%</div>
+        <div class="metric-label">Transparansi Arus Kas</div>
+        <div class="metric-sub">Kunci DP & pelunasan otomatis sebelum kirim</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-val amber">3.5x</div>
+        <div class="metric-label">Kepercayaan Klien Korporat</div>
+        <div class="metric-sub">Standardisasi SPK & invoice instansi resmi</div>
+      </div>
+    </div>
+
+    <div class="section-title">
+      <div class="section-icon">🎯</div>
+      <span>Mengapa Bisnis Konveksi Konvensional Sering Mengalami "Bottleneck"?</span>
+    </div>
+
+    <p style="font-size: 10.5px; color: #475569; margin-bottom: 12px; line-height: 1.45;">
+      Banyak pemilik konveksi mengalami situasi di mana <strong>omset bertambah banyak, tetapi kepala semakin pusing dan uang bersih di tabungan tidak bertambah</strong>. Masalah utamanya bukan kurangnya orderan, melainkan <em>kebocoran operasional</em> yang terjadi di setiap lini:
+    </p>
+
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 14px;">
+      <div style="background: #fff1f2; border: 1px solid #fecdd3; border-radius: 10px; padding: 10px;">
+        <div style="font-weight: 800; font-size: 10.5px; color: #9f1239; margin-bottom: 3px;">1. Bon Kertas & SPK Sobek</div>
+        <div style="font-size: 9px; color: #881337; line-height: 1.35;">
+          Catatan ukuran tertumpuk di meja sablon atau hilang. Tukang jahit salah pasang label ukuran S jadi M. Reject 100 pcs harus ganti rugi kain dan modal sendiri.
+        </div>
+      </div>
+      <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; padding: 10px;">
+        <div style="font-weight: 800; font-size: 10.5px; color: #92400e; margin-bottom: 3px;">2. CS Habis Waktu Menjawab WA</div>
+        <div style="font-size: 9px; color: #78350f; line-height: 1.35;">
+          Dari 50 chat yang masuk, 40 di antaranya cuma tanya: <em>"Ka, seragam kantor saya sudah sampai proses apa ya?"</em> CS bolak-balik tanya ke mandor workshop, waktu jualan terbuang.
+        </div>
+      </div>
+      <div style="background: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 10px; padding: 10px;">
+        <div style="font-weight: 800; font-size: 10.5px; color: #831843; margin-bottom: 3px;">3. Piutang Macet Barang Terkirim</div>
+        <div style="font-size: 9px; color: #701a75; line-height: 1.35;">
+          Barang sudah dipacking dan dikirim kurir/ekspedisi, padahal konsumen baru bayar DP 50%. Begitu sampai di konsumen, penagihan sisa pelunasan alot dan tertunda berbulan-bulan.
+        </div>
+      </div>
+    </div>
+
+    <div class="quote-box">
+      "Sistem ERP ini diciptakan dari pengalaman nyata di lantai produksi konveksi. Sistem ini menghilangkan seluruh faktor kelalaian manusia (human-error) dan mengubah konveksi rumahan Anda menjadi pabrik garmen yang tertib, cepat, dan profesional."
+      <div class="quote-author">— Standar Operasional Manufaktur ARMEY ERP</div>
+    </div>
+
+    <div class="doc-footer">
+      <span>Proposal Nilai Investasi & Transformasi Sistem ERP Konveksi</span>
+      <span>Halaman 1 dari 4</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- HALAMAN 2: SEBELUM VS SESUDAH MENGGUNAKAN ERP -->
+  <!-- ========================================================================= -->
+  <div class="page">
+    <div class="doc-header">
+      <div class="doc-logo">
+        <div class="logo-badge">ERP</div>
+        <div class="logo-text">
+          <h2>ARMEY SYSTEM • ENTERPRISE SOLUTION</h2>
+          <p>Tabel Perbandingan & Transformasi Operasional Nyata</p>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <strong>MATRIKS TRANSFORMASI OPERASIONAL</strong><br>
+        Perbandingan Head-to-Head: Manual vs ERP
+      </div>
+    </div>
+
+    <div class="section-title">
+      <div class="section-icon">🔄</div>
+      <span>Perubahan Konkret: Apa yang Berubah di Konveksi Anda Setelah Pakai ERP?</span>
+    </div>
+
+    <table class="compare-table">
+      <thead>
+        <tr>
+          <th class="col-aspect">Lini Operasional</th>
+          <th class="col-before">❌ Konveksi Manual (Sebelumnya)</th>
+          <th class="col-after">✅ Konveksi Berbasis ERP (Setelahnya)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="aspect">1. Pembuatan SPK & Order Multi-Item</td>
+          <td class="before">
+            Ditulis tangan di nota rangkap/kertas bon. Rawan hilang, tulisan susah dibaca tukang potong, rincian ukuran (S, M, L, XL, XXL) sering keliru kalkulasi total pcs.
+          </td>
+          <td class="after">
+            <strong>100% Digital Otomatis.</strong> SPK dibuat dalam 30 detik lengkap dengan matriks ukuran akurat, kalkulasi surcharge size jumbo, barcode order, dan preview desain HD yang tidak bisa sobek.
+          </td>
+        </tr>
+        <tr>
+          <td class="aspect">2. Pelacakan Status Produksi Konsumen</td>
+          <td class="before">
+            Konsumen spam WA tanya progres tiap hari. CS harus jalan kaki ke meja pola/jahit nanya ke tukang. Hubungan sering tegang karena deadline meleset tanpa peringatan.
+          </td>
+          <td class="after">
+            <strong>Link Tracking Mandiri Real-Time.</strong> Konsumen diberi tautan khusus (seperti resi kurir). Konsumen bisa melihat langsung foto progres potong kain, bordir, jahit, hingga QC dari HP-nya. CS bebas fokus jualan!
+          </td>
+        </tr>
+        <tr>
+          <td class="aspect">3. Akurasi Desain, Bordir & Sablon</td>
+          <td class="before">
+            File mockup terpendam di galeri WhatsApp. Sering terjadi bordir di dada kiri tertukar ke dada kanan, atau ukuran sablon punggung kekecilan karena salah perkiraan.
+          </td>
+          <td class="after">
+            <strong>Placement Visual Interactive.</strong> Di lembar kerja produksi tertera titik koordinat visual (Dada Kanan, Dada Kiri, Lengan, Punggung) beserta dimensi cm dan link file film bordir resolusi tinggi.
+          </td>
+        </tr>
+        <tr>
+          <td class="aspect">4. Kontrol Sisa Pelunasan & Kas</td>
+          <td class="before">
+            Pencatatan uang masuk dan nota DP bercampur di rekening pribadi. Barang sering terkirim padahal pelunasan belum dicek. Piutang konsumen menumpuk tak tertagih.
+          </td>
+          <td class="after">
+            <strong>Sistem Kunci Otomatis (Gatekeeper).</strong> Sistem secara otomatis melarang cetak surat jalan / pengiriman ekspedisi jika sisa tagihan belum berstatus "LUNAS". Arus kas aman 100%.
+          </td>
+        </tr>
+        <tr>
+          <td class="aspect">5. Manajemen Stok Kain & Aksesoris</td>
+          <td class="before">
+            Tidak tahu sisa kain di gudang tinggal berapa roll. Sering terima pesanan warna Navy, tapi pas mau potong kain ternyata stok habis dan harus nunggu kiriman pabrik.
+          </td>
+          <td class="after">
+            <strong>Alokasi Bahan Otomatis.</strong> Begitu SPK dibuat, sistem langsung menghitung estimasi kebutuhan yard/kg kain dan memotong stok gudang. Muncul peringatan otomatis saat stok di bawah batas aman.
+          </td>
+        </tr>
+        <tr>
+          <td class="aspect">6. Pengelolaan Reseller & Mitra</td>
+          <td class="before">
+            Reseller nawar harga via chat panjang lebar. File katalog tercecer. Reseller merasa tidak dihargai dan berpindah ke konveksi kompetitor.
+          </td>
+          <td class="after">
+            <strong>Portal VIP Reseller Mandiri.</strong> Mitra reseller punya dashboard sendiri untuk input order kilat, cek histori diskon tier mitra, upload foto bukti transfer, dan unduh katalog tanpa perlu dilayani manual.
+          </td>
+        </tr>
+        <tr>
+          <td class="aspect">7. Pengawasan Pemilik (Owner Control)</td>
+          <td class="before">
+            Owner harus standby seharian di pabrik dari pagi sampai malam. Jika owner bepergian atau sakit, operasional workshop kacau dan pengeluaran tidak terkontrol.
+          </td>
+          <td class="after">
+            <strong>Pemantauan Jarak Jauh 24/7.</strong> Dashboard Owner bisa diakses dari HP / laptop di manapun: cek laba rugi harian, omset berjalan, performa CS, hingga pantau streaming CCTV pabrik langsung di layar ERP.
+          </td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
+      <div>
+        <div style="font-weight: 800; font-size: 11px; color: #0f172a;">KESIMPULAN TRANSFORMASI:</div>
+        <div style="font-size: 9.5px; color: #64748b;">
+          Konveksi Anda tidak lagi bergantung pada ingatan orang, melainkan berjalan secara terstruktur di atas sistem otomasi profesional.
+        </div>
+      </div>
+      <div style="background: #0f172a; color: white; padding: 4px 10px; border-radius: 6px; font-weight: 800; font-size: 10px;">
+        100% OPERATIONAL EXCELLENCE
+      </div>
+    </div>
+
+    <div class="doc-footer">
+      <span>Proposal Nilai Investasi & Transformasi Sistem ERP Konveksi</span>
+      <span>Halaman 2 dari 4</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- HALAMAN 3: FITUR UNGGULAN & BENEFIT SISTEM -->
+  <!-- ========================================================================= -->
+  <div class="page">
+    <div class="doc-header">
+      <div class="doc-logo">
+        <div class="logo-badge">ERP</div>
+        <div class="logo-text">
+          <h2>ARMEY SYSTEM • ENTERPRISE SOLUTION</h2>
+          <p>Paket Fitur Unggulan Hulu-ke-Hilir yang Diterima Pembeli</p>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <strong>SPESIFIKASI FITUR & BENEFIT</strong><br>
+        Lengkap untuk Skala 10 Pcs hingga 10.000 Pcs/Bulan
+      </div>
+    </div>
+
+    <div class="section-title">
+      <div class="section-icon">💎</div>
+      <span>8 Modul Utama yang Langsung Siap Pakai di Konveksi Pembeli</span>
+    </div>
+
+    <div class="feature-grid">
+      <!-- Fitur 1 -->
+      <div class="feature-card highlight">
+        <div class="card-title">
+          <span>1. Smart SPK & Digital Work Order</span>
+          <span class="card-badge">Produksi</span>
+        </div>
+        <div class="card-desc">
+          Generator surat perintah kerja otomatis multi-produk (Jaket, Kemeja, Kaos, Rompi, Jersey) dalam satu invoice.
+        </div>
+        <div class="card-bullet">Matriks ukuran dinamis: S, M, L, XL, XXL hingga 5XL dengan perhitungan biaya otomatis.</div>
+        <div class="card-bullet">Penempatan bordir/sablon visual di 8 titik presisi (dada, lengan, punggung, kerah).</div>
+        <div class="card-bullet">QR Barcode unik untuk verifikasi fisik di meja potong dan finishing.</div>
+      </div>
+
+      <!-- Fitur 2 -->
+      <div class="feature-card highlight-emerald">
+        <div class="card-title">
+          <span>2. Live Tracking Link Pelanggan</span>
+          <span class="card-badge" style="background: #ecfdf5; color: #059669;">Branding VIP</span>
+        </div>
+        <div class="card-desc">
+          Konsumen mendapatkan link pelacakan status pesanan layaknya marketplace nasional dengan logo konveksi Anda.
+        </div>
+        <div class="card-bullet">Timeline 6 tahap: Antrean Desain, Pola/Potong, Sablon/Bordir, Jahit, QC, Siap Kirim.</div>
+        <div class="card-bullet">Foto bukti pengerjaan langsung bisa dilihat oleh konsumen secara transparan.</div>
+        <div class="card-bullet">Menaikkan kelas konveksi di mata konsumen instansi, kampus & instansi pemerintah.</div>
+      </div>
+
+      <!-- Fitur 3 -->
+      <div class="feature-card highlight-purple">
+        <div class="card-title">
+          <span>3. Kalkulator HPP & Finansial Akurat</span>
+          <span class="card-badge" style="background: #faf5ff; color: #7c3aed;">Keuangan</span>
+        </div>
+        <div class="card-desc">
+          Kunci margin laba pasti tanpa tebak-tebak harga. Sistem menghitung bahan baku, ongkos jahit, dan overhead.
+        </div>
+        <div class="card-bullet">Otomasi kalkulasi diskon kuantiti dan surcharge ukuran jumbo secara adil.</div>
+        <div class="card-bullet">Pemisahan otomatis DP, termin pelunasan, ongkir ekspedisi, dan rekening bank.</div>
+        <div class="card-bullet">Laporan laba kotor dan laba bersih per project yang dapat diunduh Excel/PDF.</div>
+      </div>
+
+      <!-- Fitur 4 -->
+      <div class="feature-card highlight-amber">
+        <div class="card-title">
+          <span>4. Portal Khusus Reseller & Afiliasi</span>
+          <span class="card-badge" style="background: #fffbeb; color: #d97706;">Penjualan</span>
+        </div>
+        <div class="card-desc">
+          Ekspansi tim penjualan tanpa menambah gaji tetap dengan sistem kemitraan reseller otomatis.
+        </div>
+        <div class="card-bullet">Reseller memiliki login mandiri untuk input pesanan kliennya sendiri.</div>
+        <div class="card-bullet">Katalog produk dan price-list khusus mitra yang terproteksi aman.</div>
+        <div class="card-bullet">Fitur unggah bukti bayar & foto referensi desain langsung dari dashboard reseller.</div>
+      </div>
+
+      <!-- Fitur 5 -->
+      <div class="feature-card highlight">
+        <div class="card-title">
+          <span>5. Manajemen Stok Kain & Bahan Baku</span>
+          <span class="card-badge">Gudang</span>
+        </div>
+        <div class="card-desc">
+          Pencatatan real-time kain per jenis (Combed, Lacoste, Taslan, Drill, American) dalam satuan kg atau roll.
+        </div>
+        <div class="card-bullet">Pemotongan kuota stok kain secara otomatis ketika pesanan masuk ke tahap potong.</div>
+        <div class="card-bullet">Sistem warning saat kain menipis di bawah buffer stock minimum.</div>
+        <div class="card-bullet">Monitoring sisa perca / waste produksi untuk efisiensi bahan.</div>
+      </div>
+
+      <!-- Fitur 6 -->
+      <div class="feature-card highlight-emerald">
+        <div class="card-title">
+          <span>6. Multi-Role Akses & Proteksi Data</span>
+          <span class="card-badge" style="background: #ecfdf5; color: #059669;">Keamanan</span>
+        </div>
+        <div class="card-desc">
+          Tiap staf hanya melihat modul yang menjadi wewenangnya. Data rahasia laba dan suplier terkunci aman.
+        </div>
+        <div class="card-bullet">Role terpisah: Owner, Finance, Marketing/CS, Desainer, Mandor Produksi, Reseller.</div>
+        <div class="card-bullet">Tukang potong & jahit tidak bisa melihat harga jual atau keuntungan perusahaan.</div>
+        <div class="card-bullet">Audit log aktivitas: mencatat siapa yang mengubah data order atau status pembayaran.</div>
+      </div>
+
+      <!-- Fitur 7 -->
+      <div class="feature-card highlight-purple">
+        <div class="card-title">
+          <span>7. Integrasi CCTV Workshop (Owner VIP)</span>
+          <span class="card-badge" style="background: #faf5ff; color: #7c3aed;">Monitoring</span>
+        </div>
+        <div class="card-desc">
+          Pemantauan kamera CCTV pabrik/workshop (BARDI / ONVIF / IP Cam) langsung dari layar dashboard ERP.
+        </div>
+        <div class="card-bullet">Tampilan multi-channel (Layar 1, 4 Quad, atau 6 Grid) untuk meja potong, jahit, dan packing.</div>
+        <div class="card-bullet">Fitur Floating Pop-out Window: nonton CCTV sambil tetap bekerja menginput order.</div>
+        <div class="card-bullet">Eksklusif terkunci khusus akun Owner untuk privasi operasional workshop.</div>
+      </div>
+
+      <!-- Fitur 8 -->
+      <div class="feature-card highlight-amber">
+        <div class="card-title">
+          <span>8. Integrasi Notifikasi WhatsApp Otomatis</span>
+          <span class="card-badge" style="background: #fffbeb; color: #d97706;">Otomasi</span>
+        </div>
+        <div class="card-desc">
+          Kirim kabar otomatis ke WhatsApp konsumen setiap kali ada pembaruan status pengerjaan pesanan.
+        </div>
+        <div class="card-bullet">Kirim invoice tagihan, konfirmasi DP diterima, dan link tracking via WhatsApp otomatis.</div>
+        <div class="card-bullet">Pemberitahuan nomor resi pengiriman ekspedisi dan foto paket siap antar.</div>
+        <div class="card-bullet">Mengurangi beban tanya-jawab CS hingga 70% dan meningkatkan kesan profesional.</div>
+      </div>
+    </div>
+
+    <div class="doc-footer">
+      <span>Proposal Nilai Investasi & Transformasi Sistem ERP Konveksi</span>
+      <span>Halaman 3 dari 4</span>
+    </div>
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- HALAMAN 4: ANALISIS ROI, IMPLEMENTASI & PENUTUP -->
+  <!-- ========================================================================= -->
+  <div class="page">
+    <div class="doc-header">
+      <div class="doc-logo">
+        <div class="logo-badge">ERP</div>
+        <div class="logo-text">
+          <h2>ARMEY SYSTEM • ENTERPRISE SOLUTION</h2>
+          <p>Kalkulasi Nilai Finansial (ROI) & Jaminan Implementasi</p>
+        </div>
+      </div>
+      <div class="doc-meta">
+        <strong>ANALISIS BISNIS & RETURN ON INVESTMENT</strong><br>
+        Berapa Banyak Uang yang Dihemat dan Dihasilkan?
+      </div>
+    </div>
+
+    <div class="section-title">
+      <div class="section-icon">📈</div>
+      <span>Simulasi Return on Investment (ROI) Bulanan untuk Konveksi Skala Menengah</span>
+    </div>
+
+    <div class="roi-container">
+      <div class="roi-header">
+        <span class="roi-title">Kalkulasi Penghematan Riil & Pencegahan Kerugian per Bulan</span>
+        <span class="roi-pill">Estimasi Kapasitas: 1.000 - 3.000 Pcs/Bulan</span>
+      </div>
+
+      <table class="roi-table">
+        <thead>
+          <tr>
+            <th>Pos Efisiensi Operasional</th>
+            <th>Sebelum Pakai ERP</th>
+            <th>Setelah Pakai ERP</th>
+            <th>Penghematan / Nilai Tambah</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Eliminasi Kain & Sablon Rusak (Reject)</strong></td>
+            <td>Rata-rata 20-40 pcs reject akibat salah ukuran/posisi bordir (rugi kain & benang).</td>
+            <td>SPK digital dengan mockup visual presisi. Reject turun menjadi di bawah 3 pcs.</td>
+            <td><strong style="color: #16a34a;">Rp 2.500.000 - Rp 4.500.000 / bln</strong></td>
+          </tr>
+          <tr>
+            <td><strong>Penghematan Waktu Admin & CS</strong></td>
+            <td>CS menghabiskan 4 jam/hari cuma untuk mengecek status fisik ke meja produksi.</td>
+            <td>CS fokus 100% pada follow-up prospek baru; status dilacak via sistem.</td>
+            <td><strong style="color: #16a34a;">Rp 2.000.000 / bln</strong> (Setara 1 staf admin)</td>
+          </tr>
+          <tr>
+            <td><strong>Pencegahan Piutang Macet / Belum Lunas</strong></td>
+            <td>Barang terkirim sebelum lunas. Rata-rata 5-10% piutang tertunda berbulan-bulan.</td>
+            <td>Sistem mengunci pengiriman barang jika sisa pelunasan belum selesai.</td>
+            <td><strong style="color: #16a34a;">Rp 5.000.000 - Rp 15.000.000 / bln</strong> (Arus kas lancar)</td>
+          </tr>
+          <tr>
+            <td><strong>Nilai Konversi Klien Korporat & Instansi</strong></td>
+            <td>Klien BUMN/instansi ragu karena format penawaran dan SPK masih manual.</td>
+            <td>Invoice & SPK resmi, link tracking profesional, meyakinkan tender besar.</td>
+            <td><strong style="color: #2563eb;">Potensi kenaikan omset Rp 20Jt - 50Jt+</strong></td>
+          </tr>
+          <tr>
+            <td><strong>TOTAL NILAI KEUNTUNGAN FINANSIAL</strong></td>
+            <td colspan="2">Biaya investasi software kembali modal (BEP) dalam waktu 1 - 2 bulan pertama operasional!</td>
+            <td><strong style="color: #16a34a; font-size: 11px;">Hemat Rp 9,5 Jt - Rp 21,5 Jt / bln</strong></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="section-title">
+      <div class="section-icon">🚀</div>
+      <span>Tahapan Implementasi Cepat: Langsung Go-Live Tanpa Ganggu Produksi</span>
+    </div>
+
+    <div class="steps-row">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <div class="step-title">Setup & Branding</div>
+        <div class="step-desc">Input nama konveksi, logo, kop surat resmi, daftar rekening bank, dan lokasi workshop.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <div class="step-title">Master Data Produk</div>
+        <div class="step-desc">Input katalog jenis kain, paket harga bordir/sablon, dan aturan diskon kuantiti konveksi Anda.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <div class="step-title">Training Staf 1 Jam</div>
+        <div class="step-desc">Pelatihan cara membuat SPK dalam 1 menit, update foto progres produksi, dan verifikasi bayar.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">4</div>
+        <div class="step-title">Langsung Berjalan</div>
+        <div class="step-desc">Sistem online 24 jam di cloud server, bisa diakses dari HP, tablet, dan laptop tim kapan saja.</div>
+      </div>
+    </div>
+
+    <div class="cta-banner">
+      <div class="cta-text">
+        <h3>Investasi Terbaik untuk Masa Depan Bisnis Konveksi Anda</h3>
+        <p>Tinggalkan era konveksi pusing dan manual. Miliki sistem pabrik modern sekelas garmen multinasional hari ini.</p>
+      </div>
+      <div class="cta-badge">
+        SIAP DIGUNAKAN SEKARANG
+      </div>
+    </div>
+
+    <div style="margin-top: 14px; text-align: center; font-size: 9px; color: #64748b;">
+      Dokumen ini disusun sebagai panduan resmi keunggulan sistem ERP Manufaktur Konveksi • Hak Cipta Dilindungi Undang-Undang
+    </div>
+
+    <div class="doc-footer">
+      <span>Proposal Nilai Investasi & Transformasi Sistem ERP Konveksi</span>
+      <span>Halaman 4 dari 4</span>
+    </div>
+  </div>
+
+</body>
+</html>

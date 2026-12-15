@@ -1,0 +1,403 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: 'Lato', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* ALHIJAZ Official Brand Tokens (Guideline HEX #C7603E & #663300 & #FCEFE7) */
+  --brand-primary: #C7603E;
+  --brand-primary-hover: #AA4E30;
+  --brand-dark: #663300;
+  --brand-surface: #FCEFE7;
+  --brand-blush: #F9E2D0;
+  --brand-accent-plum: #A85287;
+
+  /* Semantic Functional Tokens */
+  --success: #10b981;
+  --warning: #f59e0b;
+  --danger: #f43f5e;
+  --border-subtle: #e2e8f0;
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overscroll-behavior-y: contain;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: 0.004em;
+  font-synthesis-weight: none;
+  color: #1e293b;
+  background-color: #f8fafc;
+  overflow-x: hidden;
+  touch-action: pan-x pan-y;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ==========================================================================
+   AL HIJAZ ERP - TABULAR NUMBERS (CLEAN LATO PAPER.ID STYLE)
+   ========================================================================== */
+.tabular-nums,
+.financial-num,
+[data-numeric] {
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: 0.005em;
+}
+
+/* Skala keterbacaan standar Paper.id (hanya layar, cetakan A4 tetap 10pt) */
+@media screen {
+  .text-\[9px\],
+  .text-\[10px\] {
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .text-\[11px\] {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .text-xs {
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .text-sm {
+    font-size: 14.5px;
+    line-height: 1.5;
+  }
+}
+
+/* Khusus Kode Teknis / SPK ID / Barcode Monospace */
+.font-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   ARMEY CUSTOM ERP - UNIFIED DESIGN SYSTEM CLASSES (CLEAN & PROFESSIONAL)
+   ========================================================================== */
+@layer components {
+  /* Unified Modern Cards */
+  .erp-card {
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-xs transition-all duration-200 hover:border-slate-300;
+  }
+  .erp-card-elevated {
+    @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm hover:shadow-md transition-all duration-200;
+  }
+
+  /* Semantic Status Badges (Strict Functional Meaning) */
+  .erp-badge-neutral {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200/80;
+  }
+  .erp-badge-brand {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200;
+  }
+  .erp-badge-success {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80;
+  }
+  .erp-badge-warning {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/80;
+  }
+  .erp-badge-danger {
+    @apply inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200/80;
+  }
+
+  /* Unified Buttons (12px rounded-xl, 0 lag, smooth feedback) */
+  .erp-btn-primary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 active:scale-[0.99] text-white font-semibold text-sm tracking-normal shadow-sm transition-all cursor-pointer;
+  }
+  .erp-btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 active:scale-[0.99] text-slate-700 hover:text-slate-900 border border-slate-200 font-semibold text-sm shadow-sm transition-all cursor-pointer;
+  }
+
+  /* Unified Form Inputs */
+  .erp-input {
+    @apply w-full px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-600/20 focus:border-orange-600 transition-all;
+  }
+
+  /* Data Table Headers & Cells */
+  .erp-table-th {
+    @apply px-4 py-3 text-left text-xs font-semibold text-slate-600 bg-slate-50 border-b border-slate-200;
+  }
+  .erp-table-td {
+    @apply px-4 py-3 text-sm text-slate-700 border-b border-slate-100;
+  }
+}
+
+/* Hilangkan tap highlight biru/abu-abu pada mobile */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Cegah auto-zoom Safari/Chrome iOS saat tap kolom input, select, atau textarea */
+@media screen and (max-width: 768px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Crisp SVG & Image Rendering for Retina & 4K */
+img, svg {
+  image-rendering: -webkit-optimize-contrast;
+}
+
+/* Ultra-sleek custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Print CSS Optimization - Presisi Ukuran Kertas A4 & Isolasi Dokumen Cetak */
+@page {
+  size: A4 portrait;
+  margin: 0mm;
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0mm;
+  }
+
+  /* 1. Reset Total Layout Kertas Cetak */
+  html, body {
+    width: 100% !important;
+    min-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    font-size: 10pt !important;
+    overflow: visible !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  /* 2. Sembunyikan Navigasi, Sidebar, Tombol & Elemen Non-Cetak */
+  nav,
+  aside,
+  header:not(.print-include),
+  footer,
+  button,
+  .print\:hidden,
+  [class*="print:hidden"],
+  .fixed.bottom-0,
+  .fixed.top-0:not(.print-include) {
+    display: none !important;
+    visibility: hidden !important;
+  }
+
+  /* 3. Unroll Modal Dialog agar mengambil layout cetak utuh (Mencegah Blank Putih) */
+  .fixed.inset-0 {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    overflow: visible !important;
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .fixed.inset-0 > div {
+    position: static !important;
+    margin: 0 !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+
+  /* 4. Target Dokumen Cetak Resmi (Invoice, SPK, Slip Gaji, Label Resi, Laba Rugi, Rekap Absen, Buku Kas) */
+  #printable-quotation, 
+  #printable-quotation *,
+  #printable-spk, 
+  #printable-spk *,
+  #printable-payslip, 
+  #printable-payslip *,
+  #shipping-label-printable,
+  #shipping-label-printable *,
+  #printable-profit-loss,
+  #printable-profit-loss *,
+  #printable-attendance,
+  #printable-attendance *,
+  #printable-finance,
+  #printable-finance *,
+  #printable-mass-prod,
+  #printable-mass-prod * {
+    visibility: visible !important;
+  }
+
+  /* Izinkan cetak dokumen inline 14 Form Produksi Massal di dalam app shell */
+  .print-shell-wrapper:has(#printable-mass-prod) {
+    display: block !important;
+    visibility: visible !important;
+    width: 100% !important;
+  }
+
+  .print-shell-wrapper:has(#printable-mass-prod) > main {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 8mm !important;
+    margin: 0 !important;
+  }
+
+  #printable-mass-prod {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    display: block !important;
+    font-size: 9pt !important;
+  }
+
+  #printable-mass-prod table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    font-size: 8pt !important;
+  }
+
+  #printable-mass-prod tr {
+    page-break-inside: avoid;
+  }
+
+  .mp-print-page {
+    page-break-before: always;
+    break-before: page;
+  }
+
+  .mp-print-page:first-child {
+    page-break-before: auto;
+    break-before: auto;
+  }
+
+  #printable-mass-prod input[type="text"],
+  #printable-mass-prod input[type="number"],
+  #printable-mass-prod input[type="date"],
+  #printable-mass-prod select,
+  #printable-mass-prod textarea {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+
+  #printable-quotation,
+  #printable-spk,
+  #printable-payslip,
+  #shipping-label-printable,
+  #printable-profit-loss,
+  #printable-attendance,
+  #printable-finance {
+    position: static !important;
+    left: auto !important;
+    top: auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #ffffff !important;
+    display: block !important;
+    page-break-after: auto;
+    page-break-inside: avoid;
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* ==========================================================================
+   Animated Moving Gradient Text - ARMEY CUSTOM Brand
+   ========================================================================== */
+@keyframes gradient-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.brand-gradient-text {
+  color: #C7603E;
+  display: inline-block;
+}
+
+/* ==========================================================================
+   Corporate App Icon - ALHIJAZ Brand (Exact HEX #C7603E)
+   ========================================================================== */
+.armey-icon-glow {
+  background: #C7603E;
+}
+
+.armey-icon-border {
+  background: #CE6B49;
+}
+
+/* ==========================================================================
+   Tier Card Shimmer Beam & Ambient Pulse
+   ========================================================================== */
+@keyframes tier-shimmer-sweep {
+  0% {
+    transform: translateX(-150%) skewX(-20deg);
+  }
+  25%, 100% {
+    transform: translateX(300%) skewX(-20deg);
+  }
+}
+
+.animate-tier-shimmer {
+  animation: tier-shimmer-sweep 4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+

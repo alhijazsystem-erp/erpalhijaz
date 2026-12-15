@@ -1,0 +1,17 @@
+node_modules
+.next
+.git
+.gitignore
+.data
+data
+pgdata
+backup_ui_original
+*.log
+.env*.local
+.env
+cloudflared.exe
+*.exe
+*.traineddata
+*.tar.gz
+*.zip
+/*.js

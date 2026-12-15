@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  alhijaz-postgres:
+    image: postgres:16-alpine
+    container_name: alhijaz-postgres
+    restart: always
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-alhijaz_db_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-AlhijazPgSec2026!}
+      POSTGRES_DB: ${POSTGRES_DB:-alhijaz_erp_db}
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-alhijaz_db_user} -d ${POSTGRES_DB:-alhijaz_erp_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  alhijaz-erp:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ERP_SESSION_SECRET: ${ERP_SESSION_SECRET:-AlHijazGarmentERP_2026_DefaultSessionSecret_9xK7mP2qR8vW4nT6}
+    container_name: alhijaz-garment-erp
+    restart: always
+    depends_on:
+      alhijaz-postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./data:/app/.data
+      - ./uploads:/app/public/uploads
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - ERP_SESSION_SECRET=${ERP_SESSION_SECRET:-AlHijazGarmentERP_2026_DefaultSessionSecret_9xK7mP2qR8vW4nT6}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-alhijaz_db_user}:${POSTGRES_PASSWORD:-AlhijazPgSec2026!}@alhijaz-postgres:5432/${POSTGRES_DB:-alhijaz_erp_db}
+
+  # Cloudflare Named Tunnel (Gratis & SSL Otomatis)
+  # Isi CLOUDFLARE_TUNNEL_TOKEN di file .env lalu jalankan:
+  # docker compose --profile tunnel up -d --build
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: alhijaz-cloudflared
+    profiles: ["tunnel"]
+    restart: always
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN}
+    depends_on:
+      - alhijaz-erp

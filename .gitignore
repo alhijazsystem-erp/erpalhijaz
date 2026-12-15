@@ -1,0 +1,35 @@
+# Dependencies & Next.js build
+/node_modules
+/.next/
+/out/
+/build
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+*.log
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment & OS
+.env*
+!.env.example
+.DS_Store
+*.pem
+*.key
+
+# Local runtime data, backups & large binaries
+/.data/
+/data/
+/pgdata/
+/backup_ui_original/
+*.tar.gz
+*.zip
+*.exe
+*.traineddata
+*.bak
+
+# Temporary local debug / VPS / SSH scripts
+/*.js
+/scripts/check_ord_unione.js
+/scripts/find_order.js
