@@ -431,7 +431,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       { label: 'Reseller & Kemitraan', category: 'Marketing', tab: 'reseller', icon: Share2 },
       { label: 'Cabang AL HIJAZ Nasional', category: 'Marketing', tab: 'armey_branches', icon: Building2 },
       { label: 'Ranking Marketing', category: 'Marketing', tab: 'marketing', icon: Award },
-      { label: 'SOP Pabrik & Line Balancing (CMT)', category: 'Produksi', tab: 'garment_sop', icon: Factory },
+      { label: 'Alur Persiapan & SOP CMT', category: 'Produksi', tab: 'garment_sop', icon: Factory },
       { label: 'Form Produksi Massal (14 SOP)', category: 'Produksi', tab: 'mass_production_forms', icon: ClipboardList },
       { label: 'Ruang Produksi (Alokasi & Ongkos)', category: 'Produksi', tab: 'ruang_produksi', icon: Shirt },
       { label: 'Timeline & Jadwal Produksi', category: 'Produksi', tab: 'production_schedule', icon: Clock },
@@ -724,7 +724,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   {(currentRole === 'produksi' || ['cutting', 'sewing', 'cutting_sewing', 'lobang_kancing', 'steam', 'packing', 'buang_benang', 'finishing', 'potong', 'jahit', 'ppic', 'admin_ppic', 'sample_maker', 'admin_produksi', 'spv_cutting', 'loading', 'spv_produksi', 'spv_line', 'karu', 'helper', 'qc_inline', 'gudang'].includes(currentRole) || currentRole?.toLowerCase().includes('jahit') || currentRole?.toLowerCase().includes('cutting')) && (
                     <div className="pt-2 space-y-1">
                       <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-[#A89184]">Komando Produksi</p>
-                      {renderMenuItem({ tab: 'garment_sop', label: 'SOP Pabrik & Line (CMT)', icon: Factory })}
+                      {renderMenuItem({ tab: 'garment_sop', label: 'Alur Persiapan & SOP CMT', icon: Factory })}
                       {renderMenuItem({ tab: 'mass_production_forms', label: 'Form Produksi Massal (14 SOP)', icon: ClipboardList })}
                       {renderMenuItem({ tab: 'ruang_produksi', label: 'Ruang Produksi & Ongkos', icon: Shirt })}
                       {renderMenuItem({ tab: 'production_schedule', label: 'Timeline & Jadwal Produksi', icon: Clock })}
@@ -899,7 +899,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       childTabs: ['garment_sop', 'mass_production_forms', 'ruang_produksi', 'production_schedule', 'production', 'production_calendar', 'design_studio', 'tracking', 'inventory', 'mitra_produksi', 'mitra_supplier'],
                       children: (
                         <>
-                          {renderMenuItem({ tab: 'garment_sop', label: 'SOP Pabrik & Line (CMT)', icon: Factory })}
+                          {renderMenuItem({ tab: 'garment_sop', label: 'Alur Persiapan & SOP CMT', icon: Factory })}
                           {renderMenuItem({ tab: 'mass_production_forms', label: 'Form Produksi Massal (14 SOP)', icon: ClipboardList })}
                           {renderMenuItem({ label: 'Monitor TV Line (Andon)', icon: Monitor, onClick: () => window.open('/andon', '_blank') })}
                           {renderMenuItem({ tab: 'ruang_produksi', label: 'Ruang Produksi & Ongkos', icon: Shirt })}

@@ -45,8 +45,16 @@ import {
   QcPermakRecord,
   SampleEngineeringRecord,
 } from '@/lib/garmentSopTypes';
-import { MassProductionDossier } from '@/lib/massProductionFormsTypes';
+import {
+  createInitialMassProductionDossier,
+  MassProductionDossier,
+} from '@/lib/massProductionFormsTypes';
+import {
+  CmtPrepFlowRecord,
+  createInitialCmtPrepFlow,
+} from '@/lib/cmtPrepFlowTypes';
 import { MassProductionFormsSuite } from './MassProductionFormsSuite';
+import { CmtPrepFlowTracker } from './CmtPrepFlowTracker';
 import { UserRole } from '@/lib/types';
 import { formatRupiah } from '@/lib/utils';
 
@@ -56,6 +64,8 @@ interface GarmentSopSuiteViewProps {
   currentRole: UserRole;
   operatorName?: string;
   initialTab?: SopTabId;
+  standaloneMassProd?: boolean;
+  onOpenMassProductionForms?: () => void;
 }
 
 const MACHINE_OPTIONS = [
@@ -83,6 +93,8 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
   currentRole,
   operatorName = 'Manajemen Produksi',
   initialTab,
+  standaloneMassProd = false,
+  onOpenMassProductionForms,
 }) => {
   const [sopData, setSopData] = useState<GarmentSopStatePayload>(INITIAL_GARMENT_SOP_DATA);
   const [activeTab, setActiveTab] = useState<SopTabId>(initialTab || 'order_cmt');
@@ -105,7 +117,10 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
   // New Order Form State
   const [newOrder, setNewOrder] = useState({
     buyerName: '',
+    brandName: '',
+    buyerPhone: '',
     productName: '',
+    productCategory: 'Gamis / Dress',
     orderCategory: 'NEW' as OrderCategory,
     businessModel: 'CMT' as OrderBusinessModel,
     estimatedQty: 500,
@@ -116,6 +131,13 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
     minPricePerPcs: 18000,
     normalPricePerPcs: 22000,
     negotiatedPricePerPcs: 19500,
+    kelengkapanBuyer: 'Kain Utama & Hangtag',
+    kelengkapanKita: 'Benang, Pola, Jahit & Packing',
+    ujiSampleAsli: false,
+    ujiPolaSample: false,
+    ujiSpesifikasi: false,
+    ujiKain: false,
+    ujiAccesories: false,
     cmtNotes: '',
   });
 
@@ -418,11 +440,30 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
 
     const nextOrders = [created, ...sopData.orders];
     const defaultOps = generateDefaultActivityTemplates(id, created.productName);
+    const initPrepFlow: CmtPrepFlowRecord = {
+      ...createInitialCmtPrepFlow(created),
+      kelengkapanBuyer: newOrder.kelengkapanBuyer.trim() || 'Kain Utama & Hangtag',
+      kelengkapanKita: newOrder.kelengkapanKita.trim() || 'Benang, Pola, Jahit & Packing',
+      ujiSampleAsli: newOrder.ujiSampleAsli,
+      ujiPolaSample: newOrder.ujiPolaSample,
+      ujiSpesifikasi: newOrder.ujiSpesifikasi,
+      ujiKain: newOrder.ujiKain,
+      ujiAccesories: newOrder.ujiAccesories,
+    };
+    const initDossier = createInitialMassProductionDossier(created);
+    initDossier.brand = newOrder.brandName.trim() || created.buyerName;
+    initDossier.categori = newOrder.productCategory.trim() || 'Gamis / Dress';
+    initDossier.f02.phone = newOrder.buyerPhone.trim();
+    initDossier.f02.instruksiKhususUmum = newOrder.cmtNotes.trim();
+
     setSelectedOrderId(id);
     setIsNewOrderOpen(false);
     setNewOrder({
       buyerName: '',
+      brandName: '',
+      buyerPhone: '',
       productName: '',
+      productCategory: 'Gamis / Dress',
       orderCategory: 'NEW',
       businessModel: 'CMT',
       estimatedQty: 500,
@@ -433,11 +474,24 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
       minPricePerPcs: 18000,
       normalPricePerPcs: 22000,
       negotiatedPricePerPcs: 19500,
+      kelengkapanBuyer: 'Kain Utama & Hangtag',
+      kelengkapanKita: 'Benang, Pola, Jahit & Packing',
+      ujiSampleAsli: false,
+      ujiPolaSample: false,
+      ujiSpesifikasi: false,
+      ujiKain: false,
+      ujiAccesories: false,
       cmtNotes: '',
     });
     persistSopData(
-      { ...sopData, orders: nextOrders, activities: [...sopData.activities, ...defaultOps] },
-      `Order ${created.code} & template Activity List berhasil dibuat`
+      {
+        ...sopData,
+        orders: nextOrders,
+        activities: [...sopData.activities, ...defaultOps],
+        cmtPrepFlows: { ...(sopData.cmtPrepFlows || {}), [id]: initPrepFlow },
+        massProductionDossiers: { ...(sopData.massProductionDossiers || {}), [id]: initDossier },
+      },
+      `Order ${created.code}, Alur Persiapan & 14 Form Produksi Massal berhasil dibuat`
     );
   };
 
@@ -522,7 +576,56 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
 
   return (
     <div className="space-y-5 pb-20 print:pb-0 print:space-y-0">
-      {/* HEADER BAR AL HIJAZ SOP FACTORY SUITE */}
+      {/* HEADER BAR AL HIJAZ SOP FACTORY SUITE (atau Compact Bar jika Mode Mandiri 14 Form) */}
+      {standaloneMassProd ? (
+        <div className="rounded-2xl bg-[#2A1810] px-5 py-4 text-white shadow-sm border border-[#3D251A] flex flex-col lg:flex-row lg:items-center justify-between gap-3 print:hidden">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-orange-500/20 border border-orange-400/30 text-orange-300 text-[11px] font-bold">
+                <ClipboardCheck className="h-3.5 w-3.5" />
+                <span>PRODUKSI MASSAL DIGITAL (14 FORMULIR)</span>
+              </span>
+              {saveNotice && (
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold animate-in fade-in">
+                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <span>{saveNotice}</span>
+                </span>
+              )}
+              {isSaving && (
+                <span className="inline-flex items-center gap-1 text-xs text-orange-300">
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Menyimpan...
+                </span>
+              )}
+            </div>
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-white">
+              Form Produksi Massal (14 SOP)
+            </h1>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+            <select
+              value={selectedOrder?.id || ''}
+              onChange={(e) => setSelectedOrderId(e.target.value)}
+              className="h-10 px-3 rounded-xl bg-white/10 border border-white/20 text-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 min-w-[240px]"
+            >
+              {sopData.orders.map((ord) => (
+                <option key={ord.id} value={ord.id} className="text-slate-900 bg-white">
+                  [{ord.businessModel} • {ord.orderCategory}] {ord.code} — {ord.productName}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setIsNewOrderOpen(true)}
+              className="h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Order / CMT Baru</span>
+            </button>
+          </div>
+        </div>
+      ) : (
       <div className="rounded-3xl bg-[#2A1810] p-5 sm:p-6 text-white shadow-sm border border-[#3D251A] print:hidden">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -611,8 +714,10 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           </div>
         )}
       </div>
+      )}
 
-      {/* 6 NAVIGATION TABS SESUAI URUTAN SOP PDF & 14 FORM PRODUKSI MASSAL */}
+      {/* 5 NAVIGATION TABS SESUAI URUTAN SOP PERSIAPAN & PRODUKSI (Hanya di mode Alur Persiapan & SOP CMT) */}
+      {!standaloneMassProd && (
       <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
         {[
           { id: 'order_cmt', label: '1. Order CMT & Harga Min', icon: FileSignature },
@@ -620,7 +725,6 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           { id: 'cutting_loading', label: '3. Pra-Cutting & Loading', icon: Scissors },
           { id: 'line_qc', label: '4. Target/Jam & QC 3x Strike', icon: Gauge, badge: criticalStrikeCount },
           { id: 'finishing_gudang', label: '5. Finishing & Gudang PO/Karung', icon: PackageCheck },
-          { id: 'mass_production_forms', label: '6. Form Produksi Massal (14 SOP)', icon: ClipboardCheck },
         ].map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -646,6 +750,7 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           );
         })}
       </div>
+      )}
 
       {isLoading ? (
         <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-xs text-slate-500">
@@ -657,6 +762,34 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
         </div>
       ) : (
         <>
+          {/* TRACKER VISUAL 9 TAHAP ALUR PERSIAPAN PRODUKSI CMT (Hanya di mode Persiapan & SOP) */}
+          {!standaloneMassProd && (
+          <CmtPrepFlowTracker
+            selectedOrder={selectedOrder}
+            flow={sopData.cmtPrepFlows?.[selectedOrder.id]}
+            isSaving={isSaving}
+            onJumpToTab={(t) => {
+              if (t === 'mass_production_forms' && onOpenMassProductionForms) {
+                onOpenMassProductionForms();
+              } else {
+                setActiveTab(t);
+              }
+            }}
+            onSaveFlow={(nextFlow: CmtPrepFlowRecord, notice?: string) =>
+              persistSopData(
+                {
+                  ...sopData,
+                  cmtPrepFlows: {
+                    ...(sopData.cmtPrepFlows || {}),
+                    [selectedOrder.id]: nextFlow,
+                  },
+                },
+                notice
+              )
+            }
+          />
+          )}
+
           {/* ===================================================================== */}
           {/* TAB 1: ORDER NEW vs EXISTING, HARGA MINIMAL & PERJANJIAN CMT           */}
           {/* ===================================================================== */}
@@ -1793,7 +1926,7 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           {/* ============================================================== */}
           {/* TAB 6: DOKUMEN & FORMULIR PRODUKSI MASSAL DIGITAL (14 FORM PDF) */}
           {/* ============================================================== */}
-          {activeTab === 'mass_production_forms' && (
+          {(standaloneMassProd || activeTab === 'mass_production_forms') && (
             <MassProductionFormsSuite
               selectedOrder={selectedOrder}
               dossier={sopData.massProductionDossiers?.[selectedOrder.id]}
@@ -1814,15 +1947,14 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
             />
           )}
 
-          {/* GUIDED STEP-BY-STEP FOOTER NAVIGATION */}
-          {(() => {
+          {/* GUIDED STEP-BY-STEP FOOTER NAVIGATION (Hanya di mode Alur Persiapan & SOP CMT) */}
+          {!standaloneMassProd && (() => {
             const stepsOrder: Array<{ id: SopTabId; short: string; nextHint: string }> = [
               { id: 'order_cmt', short: '1. Order CMT & Harga Min', nextHint: 'Lanjut hitung SMV, Man Power & Mesin di Line Balancing' },
               { id: 'sample_balancing', short: '2. Sample & Line Balancing', nextHint: 'Lanjut pengecekan pola, cutting anti-shading & area loading' },
               { id: 'cutting_loading', short: '3. Pra-Cutting & Loading', nextHint: 'Lanjut input output per jam SPV Line & QC 3x Strike' },
               { id: 'line_qc', short: '4. Target/Jam & QC 3x Strike', nextHint: 'Lanjut ke 4 tahap Finishing & Packing PO/Karung Gudang' },
-              { id: 'finishing_gudang', short: '5. Finishing & Gudang PO/Karung', nextHint: 'Lanjut lengkapi 14 Formulir Produksi Massal Digital (PDF)' },
-              { id: 'mass_production_forms', short: '6. Form Produksi Massal (14 SOP)', nextHint: 'Seluruh alur SOP & 14 Formulir Produksi Massal telah lengkap' },
+              { id: 'finishing_gudang', short: '5. Finishing & Gudang PO/Karung', nextHint: 'Seluruh alur Persiapan & SOP Pabrik untuk order ini selesai' },
             ];
             const idx = stepsOrder.findIndex((s) => s.id === activeTab);
             const prevStep = idx > 0 ? stepsOrder[idx - 1] : null;
@@ -1887,120 +2019,299 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
         </>
       )}
 
-      {/* MODAL BUAT ORDER / CMT BARU */}
+      {/* MODAL BUAT ORDER / CMT BARU (DETAIL & TERHUBUNG KE ALUR PERSIAPAN + 14 FORM) */}
       {isNewOrderOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-sm">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-              <h3 className="text-base font-extrabold text-slate-900">
-                Tambah Order Baru (Alur New / Existing &amp; CMT)
-              </h3>
+          <div className="bg-white rounded-3xl max-w-3xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden">
+            {/* Header Dark Espresso */}
+            <div className="bg-[#2A1810] px-6 py-4 text-white flex items-center justify-between shrink-0">
+              <div>
+                <span className="text-[11px] font-bold uppercase tracking-wider text-orange-300 block">
+                  ALUR PESANAN MASUK • SINKRON PERSIAPAN &amp; 14 FORM MASSAL
+                </span>
+                <h3 className="text-base sm:text-lg font-bold text-white">
+                  Tambah Order Baru (Alur New / Existing &amp; CMT)
+                </h3>
+              </div>
               <button
                 type="button"
                 onClick={() => setIsNewOrderOpen(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-xl text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
               >
-                <X className="h-4 w-4" />
+                <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateNewOrder} className="space-y-3 text-xs">
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Kategori Produk</label>
-                  <select
-                    value={newOrder.orderCategory}
-                    onChange={(e) => setNewOrder({ ...newOrder, orderCategory: e.target.value as OrderCategory })}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 font-semibold"
-                  >
-                    <option value="NEW">Produk NEW (Perlu Sample &amp; HPP)</option>
-                    <option value="EXISTING">Produk EXISTING (Repeat Order)</option>
-                  </select>
+            <form onSubmit={handleCreateNewOrder} className="p-6 space-y-5 text-xs overflow-y-auto">
+              {/* 1. IDENTITAS ORDER & BUYER */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-1.5">
+                  <span className="px-2 py-0.5 rounded bg-[#2A1810] text-white font-bold text-[10px]">1</span>
+                  <h4 className="font-bold text-slate-900 uppercase tracking-wide">Identitas Order, Buyer &amp; Artikel</h4>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Model Pekerjaan</label>
-                  <select
-                    value={newOrder.businessModel}
-                    onChange={(e) => setNewOrder({ ...newOrder, businessModel: e.target.value as OrderBusinessModel })}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 font-semibold"
-                  >
-                    <option value="CMT">CMT (Bahan dari Buyer)</option>
-                    <option value="BRAND">Produk Brand / Distributor</option>
-                  </select>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Kategori Produk</label>
+                    <select
+                      value={newOrder.orderCategory}
+                      onChange={(e) => setNewOrder({ ...newOrder, orderCategory: e.target.value as OrderCategory })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 font-semibold bg-white"
+                    >
+                      <option value="NEW">Produk NEW (Perlu Sample &amp; HPP)</option>
+                      <option value="EXISTING">Produk EXISTING (Repeat Order)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Model Pekerjaan</label>
+                    <select
+                      value={newOrder.businessModel}
+                      onChange={(e) => setNewOrder({ ...newOrder, businessModel: e.target.value as OrderBusinessModel })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 font-semibold bg-white"
+                    >
+                      <option value="CMT">CMT (Bahan dari Buyer)</option>
+                      <option value="BRAND">Produk Brand / Distributor</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Nama Buyer / Distributor *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: PT Busana Syariah"
+                      value={newOrder.buyerName}
+                      onChange={(e) => setNewOrder({ ...newOrder, buyerName: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Brand / Label</label>
+                    <input
+                      type="text"
+                      placeholder="Kosongkan jika sama dg Buyer"
+                      value={newOrder.brandName}
+                      onChange={(e) => setNewOrder({ ...newOrder, brandName: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">No. HP / WhatsApp Buyer</label>
+                    <input
+                      type="text"
+                      placeholder="0812xxxx"
+                      value={newOrder.buyerPhone}
+                      onChange={(e) => setNewOrder({ ...newOrder, buyerPhone: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-slate-700 mb-1">Nama Artikel / Produk *</label>
+                    <input
+                      type="text"
+                      required
+                      placeholder="Contoh: Gamis Twill Premium Series B"
+                      value={newOrder.productName}
+                      onChange={(e) => setNewOrder({ ...newOrder, productName: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Kategori Pakaian</label>
+                    <input
+                      type="text"
+                      placeholder="Gamis / Kemeja / Tunik"
+                      value={newOrder.productCategory}
+                      onChange={(e) => setNewOrder({ ...newOrder, productCategory: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nama Buyer / Distributor</label>
-                  <input
-                    type="text"
-                    required
-                    value={newOrder.buyerName}
-                    onChange={(e) => setNewOrder({ ...newOrder, buyerName: e.target.value })}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200"
-                  />
+              {/* 2. KUANTITAS, JADWAL & ESTIMASI LINE */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-1.5">
+                  <span className="px-2 py-0.5 rounded bg-[#2A1810] text-white font-bold text-[10px]">2</span>
+                  <h4 className="font-bold text-slate-900 uppercase tracking-wide">Kuantitas, Jadwal &amp; Estimasi Kapasitas Line</h4>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Nama Artikel / Produk</label>
-                  <input
-                    type="text"
-                    required
-                    value={newOrder.productName}
-                    onChange={(e) => setNewOrder({ ...newOrder, productName: e.target.value })}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200"
-                  />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Estimasi Qty (Pcs)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={newOrder.estimatedQty}
+                      onChange={(e) => setNewOrder({ ...newOrder, estimatedQty: Number(e.target.value) || 1 })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Duedate Pengiriman</label>
+                    <input
+                      type="date"
+                      value={newOrder.dueDate}
+                      onChange={(e) => setNewOrder({ ...newOrder, dueDate: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Est. Manpower (Org)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={newOrder.estManPower}
+                      onChange={(e) => setNewOrder({ ...newOrder, estManPower: Number(e.target.value) || 1 })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Est. Target / Hari (Pcs)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={newOrder.estTargetPerDay}
+                      onChange={(e) => setNewOrder({ ...newOrder, estTargetPerDay: Number(e.target.value) || 1 })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200 font-mono font-bold"
+                    />
+                  </div>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Estimasi Qty (Pcs)</label>
-                  <input
-                    type="number"
-                    min={1}
-                    value={newOrder.estimatedQty}
-                    onChange={(e) => setNewOrder({ ...newOrder, estimatedQty: Number(e.target.value) || 1 })}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200 font-mono font-bold"
-                  />
+              {/* 3. STRUKTUR HARGA & GUARDRAIL MARGIN */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-1.5">
+                  <span className="px-2 py-0.5 rounded bg-[#2A1810] text-white font-bold text-[10px]">3</span>
+                  <h4 className="font-bold text-slate-900 uppercase tracking-wide">Struktur HPP, Harga Minimal &amp; Penawaran</h4>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Duedate Pengiriman</label>
-                  <input
-                    type="date"
-                    value={newOrder.dueDate}
-                    onChange={(e) => setNewOrder({ ...newOrder, dueDate: e.target.value })}
-                    className="w-full h-9 px-3 rounded-xl border border-slate-200"
-                  />
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">HPP / Pcs (Rp)</label>
+                    <input
+                      type="number"
+                      value={newOrder.hppPerPcs}
+                      onChange={(e) => setNewOrder({ ...newOrder, hppPerPcs: Number(e.target.value) || 0 })}
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-amber-800 mb-1">Harga Min (Rp)</label>
+                    <input
+                      type="number"
+                      value={newOrder.minPricePerPcs}
+                      onChange={(e) => setNewOrder({ ...newOrder, minPricePerPcs: Number(e.target.value) || 0 })}
+                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-amber-50/40 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Harga Normal (Rp)</label>
+                    <input
+                      type="number"
+                      value={newOrder.normalPricePerPcs}
+                      onChange={(e) => setNewOrder({ ...newOrder, normalPricePerPcs: Number(e.target.value) || 0 })}
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-emerald-800 mb-1">Harga Nego / Deal (Rp)</label>
+                    <input
+                      type="number"
+                      value={newOrder.negotiatedPricePerPcs}
+                      onChange={(e) => setNewOrder({ ...newOrder, negotiatedPricePerPcs: Number(e.target.value) || 0 })}
+                      className="w-full h-9 px-2.5 rounded-xl border border-emerald-300 bg-emerald-50/30 font-mono font-bold"
+                    />
+                  </div>
                 </div>
+
+                {/* Live Guardrail & Contract Preview */}
+                {(() => {
+                  const totalContract = (newOrder.estimatedQty || 0) * (newOrder.negotiatedPricePerPcs || 0);
+                  const marginPerPcs = (newOrder.negotiatedPricePerPcs || 0) - (newOrder.hppPerPcs || 0);
+                  const estDays = Math.ceil((newOrder.estimatedQty || 0) / Math.max(1, newOrder.estTargetPerDay || 1));
+                  const belowMin = newOrder.negotiatedPricePerPcs < newOrder.minPricePerPcs;
+                  return (
+                    <div
+                      className={`p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${
+                        belowMin
+                          ? 'bg-rose-50 border-rose-200 text-rose-900'
+                          : 'bg-orange-50/70 border-orange-200 text-slate-800'
+                      }`}
+                    >
+                      <div className="flex flex-wrap gap-x-4 gap-y-1">
+                        <span>Total Nilai Kontrak: <b>{formatRupiah(totalContract)}</b></span>
+                        <span>Margin/Pcs: <b className={marginPerPcs >= 0 ? 'text-emerald-700' : 'text-rose-700'}>{formatRupiah(marginPerPcs)}</b></span>
+                        <span>Estimasi Lama Jahit: <b>{estDays} Hari Kerja</b></span>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${belowMin ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'}`}>
+                        {belowMin ? '⚠ Di Bawah Harga Minimal' : '✓ Harga Aman'}
+                      </span>
+                    </div>
+                  );
+                })()}
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5 pt-1">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">HPP / Pcs</label>
-                  <input
-                    type="number"
-                    value={newOrder.hppPerPcs}
-                    onChange={(e) => setNewOrder({ ...newOrder, hppPerPcs: Number(e.target.value) || 0 })}
-                    className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
-                  />
+              {/* 4. KELENGKAPAN BUYER VS GARMENT & UJI SAMPLE AWAL */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 border-b border-slate-200 pb-1.5">
+                  <span className="px-2 py-0.5 rounded bg-[#2A1810] text-white font-bold text-[10px]">4</span>
+                  <h4 className="font-bold text-slate-900 uppercase tracking-wide">Kelengkapan Buyer vs Garment &amp; Uji Sample Awal</h4>
                 </div>
-                <div>
-                  <label className="block font-bold text-amber-800 mb-1">Harga Min</label>
-                  <input
-                    type="number"
-                    value={newOrder.minPricePerPcs}
-                    onChange={(e) => setNewOrder({ ...newOrder, minPricePerPcs: Number(e.target.value) || 0 })}
-                    className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-amber-50/40 font-mono font-bold"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Kelengkapan Dihandle Buyer</label>
+                    <input
+                      type="text"
+                      value={newOrder.kelengkapanBuyer}
+                      onChange={(e) => setNewOrder({ ...newOrder, kelengkapanBuyer: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-bold text-slate-700 mb-1">Kelengkapan Dihandle Kita (Garment)</label>
+                    <input
+                      type="text"
+                      value={newOrder.kelengkapanKita}
+                      onChange={(e) => setNewOrder({ ...newOrder, kelengkapanKita: e.target.value })}
+                      className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                    />
+                  </div>
                 </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+                  {[
+                    { key: 'ujiSampleAsli' as const, label: 'Sample Asli' },
+                    { key: 'ujiPolaSample' as const, label: 'Pola Sample' },
+                    { key: 'ujiSpesifikasi' as const, label: 'Spesifikasi' },
+                    { key: 'ujiKain' as const, label: 'Kain Sample' },
+                    { key: 'ujiAccesories' as const, label: 'Accesories' },
+                  ].map((chk) => (
+                    <label
+                      key={chk.key}
+                      className="flex items-center gap-2 px-2.5 py-2 rounded-xl border border-slate-200 bg-slate-50 cursor-pointer hover:bg-white"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={newOrder[chk.key]}
+                        onChange={(e) => setNewOrder({ ...newOrder, [chk.key]: e.target.checked })}
+                        className="h-4 w-4 accent-[#C7603E] cursor-pointer"
+                      />
+                      <span className="font-semibold text-slate-700">{chk.label}</span>
+                    </label>
+                  ))}
+                </div>
+
                 <div>
-                  <label className="block font-bold text-emerald-800 mb-1">Harga Nego</label>
-                  <input
-                    type="number"
-                    value={newOrder.negotiatedPricePerPcs}
-                    onChange={(e) => setNewOrder({ ...newOrder, negotiatedPricePerPcs: Number(e.target.value) || 0 })}
-                    className="w-full h-9 px-2.5 rounded-xl border border-emerald-300 font-mono font-bold"
+                  <label className="block font-bold text-slate-700 mb-1">Catatan Khusus / Instruksi CMT</label>
+                  <textarea
+                    rows={2}
+                    placeholder="Contoh: Kualitas jahitan halus, benang sesuai warna kain, packing per 20 pcs..."
+                    value={newOrder.cmtNotes}
+                    onChange={(e) => setNewOrder({ ...newOrder, cmtNotes: e.target.value })}
+                    className="w-full rounded-xl border border-slate-200 px-3 py-2"
                   />
                 </div>
               </div>
@@ -2009,15 +2320,15 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsNewOrderOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold cursor-pointer"
+                  className="px-5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold shadow-sm cursor-pointer"
                 >
-                  Simpan Order SOP
+                  Simpan Order SOP &amp; Buat Dossier
                 </button>
               </div>
             </form>

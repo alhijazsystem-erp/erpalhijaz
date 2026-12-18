@@ -4213,6 +4213,8 @@ export default function ArmeyErpMainPage() {
               currentRole={currentRole}
               operatorName={currentEmployee?.fullName || currentRole}
               initialTab={activeTab === 'mass_production_forms' ? 'mass_production_forms' : 'order_cmt'}
+              standaloneMassProd={activeTab === 'mass_production_forms'}
+              onOpenMassProductionForms={() => setActiveTab('mass_production_forms')}
             />
           )}
 

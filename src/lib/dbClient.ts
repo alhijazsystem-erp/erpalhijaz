@@ -3534,6 +3534,10 @@ export function saveGarmentSopDataDb(payload: GarmentSopStatePayload): GarmentSo
       payload.massProductionDossiers && typeof payload.massProductionDossiers === 'object'
         ? payload.massProductionDossiers
         : (db.garmentSopData?.massProductionDossiers || {}),
+    cmtPrepFlows:
+      payload.cmtPrepFlows && typeof payload.cmtPrepFlows === 'object'
+        ? payload.cmtPrepFlows
+        : (db.garmentSopData?.cmtPrepFlows || {}),
     updatedAt: new Date().toISOString(),
   };
   db.garmentSopData = nextData;

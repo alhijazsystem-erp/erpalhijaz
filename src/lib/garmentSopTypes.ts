@@ -1,4 +1,5 @@
 import type { MassProductionDossier } from './massProductionFormsTypes';
+import type { CmtPrepFlowRecord } from './cmtPrepFlowTypes';
 
 export type OrderCategory = 'NEW' | 'EXISTING';
 export type OrderBusinessModel = 'CMT' | 'BRAND';
@@ -250,6 +251,7 @@ export interface GarmentSopStatePayload {
   qcPermaks: QcPermakRecord[];
   finishingPackings: FinishingPackingRecord[];
   massProductionDossiers?: Record<string, MassProductionDossier>;
+  cmtPrepFlows?: Record<string, CmtPrepFlowRecord>;
   updatedAt?: string;
 }
 
