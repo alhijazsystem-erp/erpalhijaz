@@ -53,12 +53,18 @@ import {
   CmtPrepFlowRecord,
   createInitialCmtPrepFlow,
 } from '@/lib/cmtPrepFlowTypes';
+import { CommercialFixOrderRecord } from '@/lib/commercialFixOrderTypes';
+import { CommercialBuyerProfile, CommercialSupplierProfile } from '@/lib/commercialMasterTypes';
+import { TechnicalHppSheetRecord } from '@/lib/technicalHppTypes';
 import { MassProductionFormsSuite } from './MassProductionFormsSuite';
 import { CmtPrepFlowTracker } from './CmtPrepFlowTracker';
+import { CommercialFixOrderView } from './CommercialFixOrderView';
+import { CommercialMasterDatabaseView } from './CommercialMasterDatabaseView';
+import { TechnicalHppSpreadsheetView } from './TechnicalHppSpreadsheetView';
 import { UserRole } from '@/lib/types';
 import { formatRupiah } from '@/lib/utils';
 
-export type SopTabId = 'order_cmt' | 'sample_balancing' | 'cutting_loading' | 'line_qc' | 'finishing_gudang' | 'mass_production_forms';
+export type SopTabId = 'fix_order' | 'buyer_supplier_master' | 'technical_hpp' | 'order_cmt' | 'sample_balancing' | 'cutting_loading' | 'line_qc' | 'finishing_gudang' | 'mass_production_forms';
 
 interface GarmentSopSuiteViewProps {
   currentRole: UserRole;
@@ -716,10 +722,13 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
       </div>
       )}
 
-      {/* 5 NAVIGATION TABS SESUAI URUTAN SOP PERSIAPAN & PRODUKSI (Hanya di mode Alur Persiapan & SOP CMT) */}
+      {/* NAVIGATION TABS SESUAI URUTAN SOP COMMERCIAL, PERSIAPAN & PRODUKSI (Hanya di mode Alur Persiapan & SOP CMT) */}
       {!standaloneMassProd && (
       <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
         {[
+          { id: 'fix_order', label: '0. Penawaran & Fix Order', icon: ClipboardCheck },
+          { id: 'buyer_supplier_master', label: '0B. Buyer & Supplier', icon: Users },
+          { id: 'technical_hpp', label: '0C. Kalkulator HPP (Pra-Fix)', icon: Calculator },
           { id: 'order_cmt', label: '1. Order CMT & Harga Min', icon: FileSignature },
           { id: 'sample_balancing', label: '2. Sample & Line Balancing', icon: Calculator },
           { id: 'cutting_loading', label: '3. Pra-Cutting & Loading', icon: Scissors },
@@ -788,6 +797,95 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
               )
             }
           />
+          )}
+
+          {/* ===================================================================== */}
+          {/* TAB 0: PENAWARAN, REVISI FIX & FIX ORDER (COMMERCIAL & MERCHANDISING) */}
+          {/* ===================================================================== */}
+          {!standaloneMassProd && activeTab === 'fix_order' && (
+            <CommercialFixOrderView
+              selectedOrder={selectedOrder}
+              record={sopData.commercialFixOrders?.[selectedOrder.id]}
+              isSaving={isSaving}
+              onSaveRecord={(nextRec: CommercialFixOrderRecord, notice?: string) =>
+                persistSopData(
+                  {
+                    ...sopData,
+                    commercialFixOrders: {
+                      ...(sopData.commercialFixOrders || {}),
+                      [selectedOrder.id]: nextRec,
+                    },
+                  },
+                  notice
+                )
+              }
+            />
+          )}
+
+          {/* ===================================================================== */}
+          {/* TAB 0B: MASTER DATABASE BUYER & SUPPLIER (COMMERCIAL XMIND)           */}
+          {/* ===================================================================== */}
+          {!standaloneMassProd && activeTab === 'buyer_supplier_master' && (
+            <CommercialMasterDatabaseView
+              buyerProfiles={sopData.buyerProfiles}
+              supplierProfiles={sopData.supplierProfiles}
+              isSaving={isSaving}
+              onSaveMaster={(
+                nextBuyers: CommercialBuyerProfile[],
+                nextSuppliers: CommercialSupplierProfile[],
+                notice?: string
+              ) =>
+                persistSopData(
+                  {
+                    ...sopData,
+                    buyerProfiles: nextBuyers,
+                    supplierProfiles: nextSuppliers,
+                  },
+                  notice
+                )
+              }
+            />
+          )}
+
+          {/* ===================================================================== */}
+          {/* TAB 0C: KALKULATOR HPP PENAWARAN AWAL (TECHNICAL DEPT SPREADSHEET)     */}
+          {/* ===================================================================== */}
+          {!standaloneMassProd && activeTab === 'technical_hpp' && (
+            <TechnicalHppSpreadsheetView
+              selectedOrder={selectedOrder}
+              sheets={sopData.technicalHppSheets}
+              isSaving={isSaving}
+              onSaveSheets={(nextSheets: TechnicalHppSheetRecord[], notice?: string) =>
+                persistSopData(
+                  {
+                    ...sopData,
+                    technicalHppSheets: nextSheets,
+                  },
+                  notice
+                )
+              }
+              onApplyToOfferAndOrder={(hppVal, offerVal) => {
+                const updatedOrders = sopData.orders.map((o) =>
+                  o.id === selectedOrder.id
+                    ? { ...o, hppPerPcs: hppVal, negotiatedPricePerPcs: offerVal }
+                    : o
+                );
+                const existingFix = sopData.commercialFixOrders?.[selectedOrder.id];
+                persistSopData(
+                  {
+                    ...sopData,
+                    orders: updatedOrders,
+                    commercialFixOrders: existingFix
+                      ? {
+                          ...(sopData.commercialFixOrders || {}),
+                          [selectedOrder.id]: { ...existingFix, priceCmtOrSample: offerVal },
+                        }
+                      : sopData.commercialFixOrders,
+                  },
+                  `HPP (${formatRupiah(hppVal)}) & Harga Penawaran (${formatRupiah(offerVal)}) diterapkan ke Order ${selectedOrder.code}`
+                );
+              }}
+            />
           )}
 
           {/* ===================================================================== */}
@@ -1950,6 +2048,9 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           {/* GUIDED STEP-BY-STEP FOOTER NAVIGATION (Hanya di mode Alur Persiapan & SOP CMT) */}
           {!standaloneMassProd && (() => {
             const stepsOrder: Array<{ id: SopTabId; short: string; nextHint: string }> = [
+              { id: 'fix_order', short: '0. Penawaran & Fix Order', nextHint: 'Lanjut cek Master Data Buyer & Supplier atau Order CMT' },
+              { id: 'buyer_supplier_master', short: '0B. Buyer & Supplier', nextHint: 'Lanjut hitung simulasi HPP Penawaran Awal di Kalkulator HPP' },
+              { id: 'technical_hpp', short: '0C. Kalkulator HPP (Pra-Fix)', nextHint: 'Lanjut ke Order CMT & Guardrail Harga Minimal' },
               { id: 'order_cmt', short: '1. Order CMT & Harga Min', nextHint: 'Lanjut hitung SMV, Man Power & Mesin di Line Balancing' },
               { id: 'sample_balancing', short: '2. Sample & Line Balancing', nextHint: 'Lanjut pengecekan pola, cutting anti-shading & area loading' },
               { id: 'cutting_loading', short: '3. Pra-Cutting & Loading', nextHint: 'Lanjut input output per jam SPV Line & QC 3x Strike' },

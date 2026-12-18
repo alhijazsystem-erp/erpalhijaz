@@ -1,0 +1,176 @@
+import { GarmentSopOrder } from './garmentSopTypes';
+
+export type OfferStatus = 'DRAFT_PENAWARAN' | 'REVISI_NEGOSIASI' | 'PENAWARAN_FIX';
+
+export interface ConditionalHandlingPoint {
+  id: string;
+  label: string;
+  handler: 'Buyer' | 'Garment' | 'Kondisional';
+  note: string;
+}
+
+export interface SketchAnnotationPin {
+  id: string;
+  number: number;
+  xPercent: number;
+  yPercent: number;
+  label: string;
+  specValue: string;
+}
+
+export interface FixOrderAccessoryItem {
+  id: string;
+  name: string;
+  qtyPerPcs: string;
+  handler: 'Garment' | 'Buyer';
+  note: string;
+  photoUrl: string;
+}
+
+export interface CriticalProcessAttachment {
+  id: string;
+  title: string;
+  photoUrl: string;
+  note: string;
+}
+
+export const FIX_ORDER_PROCESS_OPTIONS = [
+  'Full CMT',
+  'Cutting',
+  'Bordir/Sablon',
+  'Sewing',
+  'Washing',
+  'Buang Benang',
+  'Lubang Kancing',
+  'Pasang Aksesoris',
+  'Ironing',
+  'Packing',
+  'Folding',
+  'Pengebalan',
+] as const;
+
+export interface CommercialFixOrderRecord {
+  orderId: string;
+  updatedAt: string;
+
+  // 1. Form Penawaran & Perjanjian Kerja
+  offerStatus: OfferStatus;
+  offerRevisionNo: number;
+  offerRevisionNote: string;
+  productDetailPhotos: string[];
+  conditionalHandlingPoints: ConditionalHandlingPoint[];
+
+  // 2. Fix Order — Identitas & Detail
+  buyerCode: string;
+  buyerPhone: string;
+  brandName: string;
+  salesName: string;
+  codePo: string;
+  typeOrder: 'Repeat' | 'New' | 'Sample';
+  category: 'Gamis' | 'Jaket' | 'Kemeja' | 'One set' | 'Celana' | 'Lainnya';
+  datelineMassalOrSample: string;
+  priceCmtOrSample: number;
+
+  // 3. Target Produksi (Est Qty per Size)
+  targetQty: {
+    S: number;
+    M: number;
+    L: number;
+    XL: number;
+    XXL: number;
+    allSize: number;
+  };
+
+  // 4. Spesifikasi + Sketsa Annotasi Nomor
+  specGuideText: string;
+  sketchImageUrl: string;
+  sketchPins: SketchAnnotationPin[];
+
+  // 5. Detail Aksesoris per Pcs
+  accessories: FixOrderAccessoryItem[];
+
+  // 6. Lampiran Kritikal Proses
+  criticalAttachments: CriticalProcessAttachment[];
+
+  // 7. Proses
+  selectedProcesses: string[];
+  customProcessNote: string;
+
+  // 8. Kesepakatan Reject & Delivery
+  rejectJadiRule: string;
+  rejectTidakJadiRule: string;
+  deliveryRawHandler: 'Buyer' | 'Garment';
+  deliveryFinishedHandler: 'Garment' | 'Buyer';
+  deliveryPartialMaxGarment: number;
+  generalNote: string;
+}
+
+export function createInitialCommercialFixOrder(order: GarmentSopOrder): CommercialFixOrderRecord {
+  return {
+    orderId: order.id,
+    updatedAt: new Date().toISOString(),
+
+    offerStatus: 'DRAFT_PENAWARAN',
+    offerRevisionNo: 1,
+    offerRevisionNote: '',
+    productDetailPhotos: [],
+    conditionalHandlingPoints: [
+      { id: 'hp-1', label: 'Bahan Kain Utama', handler: order.businessModel === 'CMT' ? 'Buyer' : 'Garment', note: 'Sesuai PO' },
+      { id: 'hp-2', label: 'Benang Jahit & Obras', handler: 'Garment', note: 'Matching warna kain' },
+      { id: 'hp-3', label: 'Aksesoris (Resleting/Kancing/Label)', handler: 'Kondisional', note: 'Cek kesepakatan per item' },
+    ],
+
+    buyerCode: `BYR-${order.code.slice(-3)}`,
+    buyerPhone: '',
+    brandName: order.buyerName || '',
+    salesName: '',
+    codePo: order.code,
+    typeOrder: order.orderCategory === 'EXISTING' ? 'Repeat' : 'New',
+    category: 'Gamis',
+    datelineMassalOrSample: order.dueDate || '',
+    priceCmtOrSample: order.negotiatedPricePerPcs || 0,
+
+    targetQty: {
+      S: Math.round((order.estimatedQty || 0) * 0.25),
+      M: Math.round((order.estimatedQty || 0) * 0.35),
+      L: Math.round((order.estimatedQty || 0) * 0.25),
+      XL: Math.round((order.estimatedQty || 0) * 0.15),
+      XXL: 0,
+      allSize: 0,
+    },
+
+    specGuideText: '',
+    sketchImageUrl: '',
+    sketchPins: [],
+
+    accessories: [
+      {
+        id: 'acc-1',
+        name: 'Resleting / Karet / Kancing',
+        qtyPerPcs: '1 Pcs',
+        handler: 'Buyer',
+        note: '',
+        photoUrl: '',
+      },
+    ],
+
+    criticalAttachments: [
+      {
+        id: 'crit-1',
+        title: 'Kritikal Jahitan Kerah / Manset',
+        photoUrl: '',
+        note: '',
+      },
+    ],
+
+    selectedProcesses: ['Full CMT', 'Cutting', 'Sewing', 'Buang Benang', 'Pasang Aksesoris', 'Ironing', 'Packing'],
+    customProcessNote: '',
+
+    rejectJadiRule: 'Harga CMT Full',
+    rejectTidakJadiRule: 'Tidak menjadi tanggungan',
+    deliveryRawHandler: 'Buyer',
+    deliveryFinishedHandler: 'Garment',
+    deliveryPartialMaxGarment: 2,
+    generalNote: '',
+  };
+}

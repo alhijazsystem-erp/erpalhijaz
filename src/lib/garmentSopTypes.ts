@@ -1,5 +1,8 @@
 import type { MassProductionDossier } from './massProductionFormsTypes';
 import type { CmtPrepFlowRecord } from './cmtPrepFlowTypes';
+import type { CommercialFixOrderRecord } from './commercialFixOrderTypes';
+import type { CommercialBuyerProfile, CommercialSupplierProfile } from './commercialMasterTypes';
+import type { TechnicalHppSheetRecord } from './technicalHppTypes';
 
 export type OrderCategory = 'NEW' | 'EXISTING';
 export type OrderBusinessModel = 'CMT' | 'BRAND';
@@ -252,6 +255,10 @@ export interface GarmentSopStatePayload {
   finishingPackings: FinishingPackingRecord[];
   massProductionDossiers?: Record<string, MassProductionDossier>;
   cmtPrepFlows?: Record<string, CmtPrepFlowRecord>;
+  commercialFixOrders?: Record<string, CommercialFixOrderRecord>;
+  buyerProfiles?: CommercialBuyerProfile[];
+  supplierProfiles?: CommercialSupplierProfile[];
+  technicalHppSheets?: TechnicalHppSheetRecord[];
   updatedAt?: string;
 }
 

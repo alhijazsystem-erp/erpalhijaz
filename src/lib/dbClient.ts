@@ -3538,6 +3538,19 @@ export function saveGarmentSopDataDb(payload: GarmentSopStatePayload): GarmentSo
       payload.cmtPrepFlows && typeof payload.cmtPrepFlows === 'object'
         ? payload.cmtPrepFlows
         : (db.garmentSopData?.cmtPrepFlows || {}),
+    commercialFixOrders:
+      payload.commercialFixOrders && typeof payload.commercialFixOrders === 'object'
+        ? payload.commercialFixOrders
+        : (db.garmentSopData?.commercialFixOrders || {}),
+    buyerProfiles: Array.isArray(payload.buyerProfiles)
+      ? payload.buyerProfiles
+      : (db.garmentSopData?.buyerProfiles || []),
+    supplierProfiles: Array.isArray(payload.supplierProfiles)
+      ? payload.supplierProfiles
+      : (db.garmentSopData?.supplierProfiles || []),
+    technicalHppSheets: Array.isArray(payload.technicalHppSheets)
+      ? payload.technicalHppSheets
+      : (db.garmentSopData?.technicalHppSheets || []),
     updatedAt: new Date().toISOString(),
   };
   db.garmentSopData = nextData;
