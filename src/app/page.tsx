@@ -45,7 +45,7 @@ import {
   Coins
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
-import { Sidebar, ActiveTab } from '@/components/layout/Sidebar';
+import { Sidebar, ActiveTab, TAB_DISPLAY_LABELS } from '@/components/layout/Sidebar';
 import { KanbanBoard } from '@/components/production/KanbanBoard';
 import { DepartmentRelayPipeline, RELAY_STAGE_ORDER_MAP } from '@/components/workflow/DepartmentRelayPipeline';
 import { DepartmentActionCommandCenter } from '@/components/workflow/DepartmentActionCommandCenter';
@@ -276,6 +276,21 @@ const renderStageBadge = (stage: string, category?: string) => {
 export default function ArmeyErpMainPage() {
   // Navigation & Role State
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [openTabs, setOpenTabs] = useState<ActiveTab[]>(['dashboard']);
+  useEffect(() => {
+    setOpenTabs((prev) => (prev.includes(activeTab) ? prev : [...prev, activeTab]));
+  }, [activeTab]);
+  const handleCloseOpenTab = (tabToClose: ActiveTab, e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (tabToClose === 'dashboard') return;
+    setOpenTabs((prev) => {
+      const next = prev.filter((t) => t !== tabToClose);
+      if (activeTab === tabToClose) {
+        setActiveTab(next[next.length - 1] || 'dashboard');
+      }
+      return next;
+    });
+  };
   const [currentRole, setCurrentRole] = useState<UserRole>('owner');
   const [currentEmployee, setCurrentEmployee] = useState<ArmeyOfficialEmployee>(INITIAL_OFFICIAL_EMPLOYEES[0]);
   const [payrollSelectedMonth, setPayrollSelectedMonth] = useState<string>(() => new Date().toISOString().slice(0, 7));
@@ -3630,6 +3645,40 @@ export default function ArmeyErpMainPage() {
 
         {/* Main Content Area (Fluid Full-Width Modern ERP Canvas) */}
         <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 lg:p-7 pb-36 md:pb-8 transition-all duration-300 overflow-x-hidden">
+          {/* Accurate-Style Open Tabs Strip */}
+          {openTabs.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-3 border-b border-slate-200/80 no-scrollbar">
+              {openTabs.map((tabItem) => {
+                const isCurr = activeTab === tabItem;
+                const label = TAB_DISPLAY_LABELS[tabItem] || tabItem;
+                return (
+                  <div
+                    key={tabItem}
+                    onClick={() => setActiveTab(tabItem)}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all border shrink-0 ${
+                      isCurr
+                        ? 'bg-[#2A1810] text-white border-[#2A1810] shadow-xs'
+                        : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50 hover:text-slate-900'
+                    }`}
+                  >
+                    <span>{label}</span>
+                    {tabItem !== 'dashboard' && (
+                      <button
+                        type="button"
+                        onClick={(e) => handleCloseOpenTab(tabItem, e)}
+                        className={`rounded-full p-0.5 transition-colors cursor-pointer ${
+                          isCurr ? 'hover:bg-white/20 text-orange-200' : 'hover:bg-slate-200 text-slate-400'
+                        }`}
+                        title="Tutup Tab"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
           <div className="w-full max-w-full space-y-5 md:space-y-6">
           {/* Strict RBAC Guard: Jika Tab Tidak Diizinkan untuk Role Ini */}
           {!isAllowedTab && (
