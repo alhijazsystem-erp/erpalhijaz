@@ -74,6 +74,11 @@ export type ActiveTab =
   | 'hr_recruitment'
   | 'employee_calendar'
   | 'marketing_sales_hub'
+  | 'mkt_tracking_calendar'
+  | 'mkt_quotation'
+  | 'mkt_po_fix_order'
+  | 'mkt_buyer_brand'
+  | 'mkt_ar_pnl'
   | 'marketing'
   | 'content_creator'
   | 'reseller'
@@ -121,6 +126,11 @@ export const TAB_DISPLAY_LABELS: Partial<Record<ActiveTab, string>> = {
   dashboard: 'Dashboard',
   relay: 'Rantai Estafet',
   marketing_sales_hub: 'Gerbang Sales & Marketing',
+  mkt_tracking_calendar: 'Order Tracking & Delivery',
+  mkt_quotation: 'Quotation / Waiting List',
+  mkt_po_fix_order: 'PO / Fix Order (Matrix)',
+  mkt_buyer_brand: 'Master Buyer & Brand',
+  mkt_ar_pnl: 'Monitoring AR & P&L PO',
   marketing: 'Ranking Marketing',
   customer_database: 'Database Buyer & CRM',
   om_order_list: 'Order List',
@@ -388,13 +398,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: 'marketing',
           shortLabel: 'Marketing',
           title: 'Gerbang Sales & Marketing',
-          subtitle: 'Quotation, PO, Buyer & AR',
+          subtitle: 'Quotation CMT, PO Matrix, Master Buyer/Brand & AR',
           icon: TrendingUp,
           tiles: [
-            { id: 'hub', label: 'Gerbang Sales & Marketing', icon: TrendingUp, tab: 'marketing_sales_hub', tone: 'orange' },
-            { id: 'rank', label: 'Ranking Tim Marketing', icon: Award, tab: 'marketing', tone: 'purple' },
-            { id: 'crm', label: 'Database Konsumen CRM', icon: Database, tab: 'customer_database', tone: 'blue' },
-            { id: 'sop', label: 'Alur Persiapan & SOP CMT', icon: Factory, tab: 'garment_sop', tone: 'green' },
+            { id: 'm_trk', label: 'Order Tracking & Delivery', icon: Calendar, tab: 'mkt_tracking_calendar', tone: 'purple' },
+            { id: 'm_quo', label: 'Quotation / Waiting List', icon: ClipboardList, tab: 'mkt_quotation', tone: 'green' },
+            { id: 'm_po', label: 'PO / Fix Order (Matrix)', icon: FileText, tab: 'mkt_po_fix_order', tone: 'green' },
+            { id: 'm_byr', label: 'Master Buyer & Brand', icon: Users, tab: 'mkt_buyer_brand', tone: 'blue' },
+            { id: 'm_ar', label: 'Monitoring AR & P&L PO', icon: Wallet, tab: 'mkt_ar_pnl', tone: 'orange' },
+            { id: 'm_rank', label: 'Ranking Tim Marketing', icon: Award, tab: 'marketing', tone: 'purple' },
+            { id: 'm_crm', label: 'Database Konsumen CRM', icon: Database, tab: 'customer_database', tone: 'blue' },
+            { id: 'm_sop', label: 'Alur Persiapan & SOP CMT', icon: Factory, tab: 'garment_sop', tone: 'orange' },
           ],
         });
       }
@@ -476,7 +490,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         subtitle: 'Quotation CMT, PO Matrix, Master Buyer/Brand & AR',
         icon: TrendingUp,
         tiles: [
-          { id: 'm_hub', label: 'Gerbang Sales & Marketing', icon: TrendingUp, tab: 'marketing_sales_hub', tone: 'orange' },
+          { id: 'm_trk', label: 'Order Tracking & Delivery', icon: Calendar, tab: 'mkt_tracking_calendar', tone: 'purple' },
+          { id: 'm_quo', label: 'Quotation / Waiting List', icon: ClipboardList, tab: 'mkt_quotation', tone: 'green' },
+          { id: 'm_po', label: 'PO / Fix Order (Matrix)', icon: FileText, tab: 'mkt_po_fix_order', tone: 'green' },
+          { id: 'm_byr', label: 'Master Buyer & Brand', icon: Users, tab: 'mkt_buyer_brand', tone: 'blue' },
+          { id: 'm_ar', label: 'Monitoring AR & P&L PO', icon: Wallet, tab: 'mkt_ar_pnl', tone: 'orange' },
           { id: 'm_ord', label: 'Order List', icon: ShoppingBag, tab: 'om_order_list', tone: 'green' },
           { id: 'm_book', label: 'Booking List', icon: Calendar, tab: 'om_booking_list', tone: 'green' },
           { id: 'm_crm', label: 'Database Konsumen CRM', icon: Database, tab: 'customer_database', tone: 'blue' },

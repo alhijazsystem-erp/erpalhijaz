@@ -55,12 +55,18 @@ export type MarketingHubSubTab =
 
 interface MarketingSalesHubViewProps {
   initialSubTab?: MarketingHubSubTab;
+  onJumpToPoTab?: () => void;
 }
 
 export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   initialSubTab = 'tracking_calendar',
+  onJumpToPoTab,
 }) => {
   const [subTab, setSubTab] = useState<MarketingHubSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
   const [sopData, setSopData] = useState<GarmentSopStatePayload>(INITIAL_GARMENT_SOP_DATA);
   const [selectedOrderId, setSelectedOrderId] = useState<string>(
     INITIAL_GARMENT_SOP_DATA.orders[0]?.id || ''
@@ -343,7 +349,11 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       },
       `Quotation ${q.quotationNo} dikonversi menjadi Fix Order ${newPoCode}!`
     );
-    setSubTab('po_fix_order');
+    if (onJumpToPoTab) {
+      onJumpToPoTab();
+    } else {
+      setSubTab('po_fix_order');
+    }
   };
 
   return (
@@ -391,35 +401,6 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
             </div>
           </div>
         </div>
-      </div>
-
-      {/* SUB-NAVIGATION */}
-      <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs">
-        {[
-          { id: 'tracking_calendar', label: '1. Order Tracking & Delivery Calendar', icon: Calendar },
-          { id: 'quotation', label: '2. Quotation / Waiting List', icon: ClipboardList },
-          { id: 'po_fix_order', label: '3. PO / Fix Order (Matrix)', icon: FileSignature },
-          { id: 'buyer_brand', label: '4. Master Buyer & Brand', icon: Users },
-          { id: 'ar_pnl', label: '5. Monitoring AR & P&L PO', icon: CreditCard },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const active = subTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setSubTab(tab.id as MarketingHubSubTab)}
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                active
-                  ? 'bg-orange-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-              }`}
-            >
-              <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-slate-400'}`} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
       </div>
 
       {isLoading ? (
