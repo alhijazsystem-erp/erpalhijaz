@@ -3,7 +3,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
   X,
-  Save,
   Printer,
   FileText,
   Edit3,
@@ -12,6 +11,9 @@ import {
   Camera,
   Check,
   UserPlus,
+  AlertTriangle,
+  RotateCcw,
+  ShieldAlert,
 } from 'lucide-react';
 import {
   BUYER_ORDER_CATEGORY_OPTIONS,
@@ -22,6 +24,7 @@ import {
   CommercialBuyerProfile,
   createDefaultCmtAgreement,
   QuotationApprovalStatus,
+  QuotationArticleRow,
   QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
 import { formatRupiah } from '@/lib/utils';
@@ -87,8 +90,20 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   onSave,
 }) => {
   const [viewMode, setViewMode] = useState<'form' | 'preview'>(initialView);
+  const [validationError, setValidationError] = useState<string | null>(null);
   const [draft, setDraft] = useState<QuotationWaitingListItem>(() => ({
     ...initialItem,
+    revisionNo: initialItem.revisionNo || 1,
+    revisionReason: initialItem.revisionReason || '',
+    revisionHistory: initialItem.revisionHistory || [],
+    validUntil:
+      initialItem.validUntil || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+    businessModel: initialItem.businessModel || 'CMT',
+    fabricInHouseDate: initialItem.fabricInHouseDate || '',
+    estHppPerPcs: initialItem.estHppPerPcs ?? 0,
+    minPricePerPcs: initialItem.minPricePerPcs ?? 0,
+    sizeBreakdown: initialItem.sizeBreakdown || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
+    extraArticles: initialItem.extraArticles || [],
     detailPhotos:
       initialItem.detailPhotos && initialItem.detailPhotos.length > 0
         ? initialItem.detailPhotos
@@ -113,6 +128,39 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     [buyerProfiles, draft.buyerName]
   );
 
+  const totalOrderQtyAllRows = useMemo(() => {
+    const extra = (draft.extraArticles || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+    return (Number(draft.estimatedQty) || 0) + extra;
+  }, [draft.estimatedQty, draft.extraArticles]);
+
+  const totalContractValueAllRows = useMemo(() => {
+    const mainVal = (Number(draft.estimatedQty) || 0) * (Number(draft.unitPrice) || 0);
+    const extraVal = (draft.extraArticles || []).reduce(
+      (s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0),
+      0
+    );
+    return mainVal + extraVal;
+  }, [draft.estimatedQty, draft.unitPrice, draft.extraArticles]);
+
+  const sizeTotal = useMemo(() => {
+    const sb = draft.sizeBreakdown || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 };
+    return (
+      (Number(sb.S) || 0) +
+      (Number(sb.M) || 0) +
+      (Number(sb.L) || 0) +
+      (Number(sb.XL) || 0) +
+      (Number(sb.XXL) || 0)
+    );
+  }, [draft.sizeBreakdown]);
+
+  const isBelowMinPrice =
+    (Number(draft.minPricePerPcs) || 0) > 0 &&
+    (Number(draft.unitPrice) || 0) < (Number(draft.minPricePerPcs) || 0);
+
+  const isBelowHpp =
+    (Number(draft.estHppPerPcs) || 0) > 0 &&
+    (Number(draft.unitPrice) || 0) < (Number(draft.estHppPerPcs) || 0);
+
   const updateAgreement = (updater: (prev: CmtAgreementData) => CmtAgreementData) => {
     setDraft((prev) => ({
       ...prev,
@@ -124,6 +172,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   const handleSelectExistingBuyer = (buyerId: string) => {
     const found = buyerProfiles.find((b) => b.id === buyerId);
     if (!found) return;
+    setValidationError(null);
     setDraft((prev) => ({
       ...prev,
       buyerName: found.ownerName,
@@ -139,7 +188,36 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     }));
   };
 
+  const handleCreateRevision = () => {
+    const currentRev = draft.revisionNo || 1;
+    const nextRev = currentRev + 1;
+    const snapshot = {
+      rev: currentRev,
+      date: new Date().toISOString().slice(0, 10),
+      unitPrice: Number(draft.unitPrice) || 0,
+      estimatedQty: totalOrderQtyAllRows,
+      note: draft.revisionReason || 'Pengajuan ulang penawaran',
+    };
+    setDraft((prev) => ({
+      ...prev,
+      revisionNo: nextRev,
+      buyerApproval: 'REVISION',
+      revisionHistory: [snapshot, ...(prev.revisionHistory || [])],
+      updatedAt: new Date().toISOString(),
+    }));
+  };
+
   const handleSubmitSave = () => {
+    const missing: string[] = [];
+    if (!draft.buyerName.trim()) missing.push('Factory / Buyer');
+    if (!draft.articleName.trim()) missing.push('Nama Pekerjaan / Artikel');
+    if (missing.length > 0) {
+      setValidationError(`Wajib isi ${missing.join(' dan ')} sebelum menyimpan ke database.`);
+      setViewMode('form');
+      return;
+    }
+    setValidationError(null);
+
     let newBuyerProfile: CommercialBuyerProfile | undefined;
     if (!buyerExistsInMaster && saveNewBuyerToMaster && draft.buyerName.trim()) {
       const seq = String(buyerProfiles.length + 1).padStart(3, '0');
@@ -184,7 +262,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Form Perjanjian Pekerjaan CMT - ${draft.quotationNo}</title>
+  <title>Form Perjanjian Pekerjaan CMT - ${draft.quotationNo} Rev #${draft.revisionNo || 1}</title>
   <style>
     @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
@@ -334,10 +412,18 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
         {/* Modal Header */}
         <div className="bg-[#2A1810] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
-            <span className="text-[11px] font-bold uppercase tracking-wider text-orange-300">
-              {isNew ? 'Buat Penawaran / Quotation Baru' : `Edit Quotation • ${draft.quotationNo}`}
-            </span>
-            <h2 className="text-base sm:text-lg font-extrabold">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-300">
+                {isNew ? 'Buat Penawaran / Quotation Baru' : `Edit Quotation • ${draft.quotationNo}`}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-bold">
+                Rev #{draft.revisionNo || 1}
+              </span>
+              <span className="px-2 py-0.5 rounded-md bg-orange-600 text-white text-[10px] font-bold">
+                {draft.businessModel || 'CMT'}
+              </span>
+            </div>
+            <h2 className="text-base sm:text-lg font-extrabold mt-0.5">
               Form Penawaran Sales &amp; Perjanjian Pekerjaan CMT
             </h2>
           </div>
@@ -377,6 +463,13 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
         {/* Modal Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
+          {validationError && (
+            <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
+              <span>{validationError}</span>
+            </div>
+          )}
+
           {viewMode === 'form' ? (
             <>
               {/* 1. INFORMASI BUYER */}
@@ -406,16 +499,21 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Factory / Buyer *
+                      Factory / Buyer <span className="text-rose-600">*</span>
                     </label>
                     <input
                       type="text"
                       value={draft.buyerName}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, buyerName: e.target.value }))
-                      }
+                      onChange={(e) => {
+                        setValidationError(null);
+                        setDraft((p) => ({ ...p, buyerName: e.target.value }));
+                      }}
                       placeholder="Nama PT / Brand / Owner..."
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white font-semibold"
+                      className={`w-full h-9 px-3 rounded-xl border bg-white font-semibold ${
+                        validationError && !draft.buyerName.trim()
+                          ? 'border-rose-400 ring-2 ring-rose-200'
+                          : 'border-slate-200'
+                      }`}
                     />
                   </div>
                   <div>
@@ -423,9 +521,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     <input
                       type="text"
                       value={draft.buyerPhone || ''}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, buyerPhone: e.target.value }))
-                      }
+                      onChange={(e) => setDraft((p) => ({ ...p, buyerPhone: e.target.value }))}
                       placeholder="08xx-xxxx-xxxx"
                       className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
                     />
@@ -435,9 +531,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     <input
                       type="text"
                       value={draft.buyerAddress || ''}
-                      onChange={(e) =>
-                        setDraft((p) => ({ ...p, buyerAddress: e.target.value }))
-                      }
+                      onChange={(e) => setDraft((p) => ({ ...p, buyerAddress: e.target.value }))}
                       placeholder="Alamat lengkap buyer..."
                       className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
                     />
@@ -460,12 +554,21 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 )}
               </div>
 
-              {/* 2. DETAIL PENAWARAN & TABEL PEKERJAAN */}
+              {/* 2. DETAIL PENAWARAN, MULTI-ARTIKEL & VALIDITY */}
               <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
-                <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                  2. Detail Penawaran Pekerjaan, Warna &amp; Status
-                </h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-bold text-slate-900 uppercase tracking-wide">
+                    2. Detail Penawaran Pekerjaan, Masa Berlaku &amp; Status
+                  </h3>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-lg bg-orange-100 text-orange-900 font-bold">
+                      Total: {totalOrderQtyAllRows.toLocaleString('id-ID')} Pcs &bull;{' '}
+                      {formatRupiah(totalContractValueAllRows)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">No. Quotation</label>
                     <input
@@ -475,15 +578,86 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-mono font-bold"
                     />
                   </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Model Bisnis</label>
+                    <select
+                      value={draft.businessModel || 'CMT'}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, businessModel: e.target.value as 'CMT' | 'FOB' }))
+                      }
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-bold"
+                    >
+                      <option value="CMT">CMT (Makloon)</option>
+                      <option value="FOB">FOB (Full Order)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Berlaku Sampai</label>
+                    <input
+                      type="date"
+                      value={draft.validUntil || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, validUntil: e.target.value }))}
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">Est. Bahan Masuk</label>
+                    <input
+                      type="date"
+                      value={draft.fabricInHouseDate || ''}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, fabricInHouseDate: e.target.value }))
+                      }
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Status Approval Buyer
+                    </label>
+                    <select
+                      value={draft.buyerApproval}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          buyerApproval: e.target.value as QuotationApprovalStatus,
+                        }))
+                      }
+                      className={`w-full h-9 px-2.5 rounded-xl border font-bold ${
+                        draft.buyerApproval === 'APPROVED'
+                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                          : draft.buyerApproval === 'REJECTED'
+                            ? 'bg-rose-50 border-rose-300 text-rose-700'
+                            : 'bg-amber-50 border-amber-300 text-amber-800'
+                      }`}
+                    >
+                      <option value="PENDING">PENDING</option>
+                      <option value="APPROVED">APPROVED (ACC)</option>
+                      <option value="REVISION">PENGAJUAN ULANG (REVISI)</option>
+                      <option value="REJECTED">DITOLAK / BATAL</option>
+                    </select>
+                  </div>
+                </div>
+
+                {/* Artikel Utama (Baris #1) */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
                   <div className="col-span-2 sm:col-span-2">
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Nama Pekerjaan / Artikel *
+                      Nama Pekerjaan / Artikel #1 <span className="text-rose-600">*</span>
                     </label>
                     <input
                       type="text"
                       value={draft.articleName}
-                      onChange={(e) => setDraft((p) => ({ ...p, articleName: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                      onChange={(e) => {
+                        setValidationError(null);
+                        setDraft((p) => ({ ...p, articleName: e.target.value }));
+                      }}
+                      placeholder="Contoh: Gamis Twill Series A..."
+                      className={`w-full h-9 px-2.5 rounded-xl border bg-white font-semibold ${
+                        validationError && !draft.articleName.trim()
+                          ? 'border-rose-400 ring-2 ring-rose-200'
+                          : 'border-slate-200'
+                      }`}
                     />
                   </div>
                   <div>
@@ -515,7 +689,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Jumlah / QTY (Pcs)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Jumlah / QTY (Pcs)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -527,7 +703,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Harga (Rp / Pcs)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Harga Penawaran (Rp/Pcs)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -548,7 +726,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Date Line (Kirim)</label>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Date Line (Kirim)
+                    </label>
                     <input
                       type="date"
                       value={draft.targetDeliveryDate}
@@ -558,57 +738,216 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
                     />
                   </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      WL / Booking Line
-                    </label>
+                </div>
+
+                {/* Tambahan Multi-Artikel (Baris #2, #3, ...) */}
+                {(draft.extraArticles || []).length > 0 && (
+                  <div className="space-y-2 pt-2">
+                    {(draft.extraArticles || []).map((row: QuotationArticleRow, idx: number) => (
+                      <div
+                        key={row.id}
+                        className="grid grid-cols-2 sm:grid-cols-8 gap-2 items-center bg-white p-2.5 rounded-xl border border-slate-200"
+                      >
+                        <input
+                          type="text"
+                          placeholder={`Artikel #${idx + 2}...`}
+                          value={row.articleName}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).map((x) =>
+                                x.id === row.id ? { ...x, articleName: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          className="col-span-2 h-8 px-2 rounded-lg border border-slate-200 font-semibold"
+                        />
+                        <input
+                          type="text"
+                          placeholder="Brand"
+                          value={row.brandName}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).map((x) =>
+                                x.id === row.id ? { ...x, brandName: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          className="h-8 px-2 rounded-lg border border-slate-200"
+                        />
+                        <select
+                          value={row.category}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).map((x) =>
+                                x.id === row.id
+                                  ? { ...x, category: e.target.value as BuyerOrderCategory }
+                                  : x
+                              ),
+                            }))
+                          }
+                          className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                        >
+                          {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
+                            <option key={c} value={c}>
+                              {c}
+                            </option>
+                          ))}
+                        </select>
+                        <input
+                          type="number"
+                          placeholder="Qty"
+                          value={row.qty}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).map((x) =>
+                                x.id === row.id ? { ...x, qty: Number(e.target.value) || 0 } : x
+                              ),
+                            }))
+                          }
+                          className="h-8 px-2 rounded-lg border border-slate-200 font-mono text-right"
+                        />
+                        <input
+                          type="number"
+                          placeholder="Harga"
+                          value={row.unitPrice}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).map((x) =>
+                                x.id === row.id
+                                  ? { ...x, unitPrice: Number(e.target.value) || 0 }
+                                  : x
+                              ),
+                            }))
+                          }
+                          className="h-8 px-2 rounded-lg border border-slate-200 font-mono text-right"
+                        />
+                        <input
+                          type="date"
+                          value={row.targetDeliveryDate}
+                          onChange={(e) =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).map((x) =>
+                                x.id === row.id ? { ...x, targetDeliveryDate: e.target.value } : x
+                              ),
+                            }))
+                          }
+                          className="h-8 px-2 rounded-lg border border-slate-200"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setDraft((p) => ({
+                              ...p,
+                              extraArticles: (p.extraArticles || []).filter((x) => x.id !== row.id),
+                            }))
+                          }
+                          className="h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDraft((p) => ({
+                        ...p,
+                        extraArticles: [
+                          ...(p.extraArticles || []),
+                          {
+                            id: `art-${Date.now()}`,
+                            articleName: '',
+                            brandName: p.brandName,
+                            category: p.category,
+                            qty: 300,
+                            unitPrice: p.unitPrice,
+                            estTurunJob: p.estTurunJob || '',
+                            targetDeliveryDate: p.targetDeliveryDate,
+                          },
+                        ],
+                      }))
+                    }
+                    className="h-8 px-3 rounded-xl bg-[#2A1810] text-white font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Tambah Baris Pekerjaan / Artikel
+                  </button>
+
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-slate-500">WL / Booking Line:</span>
                     <input
                       type="text"
                       value={draft.bookingLine}
                       onChange={(e) => setDraft((p) => ({ ...p, bookingLine: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-28 h-8 px-2 rounded-lg border border-slate-200 bg-white font-semibold"
                     />
                   </div>
-                  <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Status Approval Buyer
-                    </label>
-                    <select
-                      value={draft.buyerApproval}
-                      onChange={(e) =>
-                        setDraft((p) => ({
-                          ...p,
-                          buyerApproval: e.target.value as QuotationApprovalStatus,
-                        }))
-                      }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-bold"
-                    >
-                      <option value="PENDING">PENDING</option>
-                      <option value="APPROVED">APPROVED (ACC)</option>
-                      <option value="REVISION">REVISI</option>
-                      <option value="REJECTED">BATAL</option>
-                    </select>
-                  </div>
-                  <div className="col-span-2 sm:col-span-2">
+                </div>
+
+                {/* Warna, Size & Foto Detail */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-200">
+                  <div className="md:col-span-4">
                     <label className="block font-semibold text-slate-700 mb-1">
                       Jumlah Order Warna
                     </label>
                     <input
                       type="text"
-                      placeholder="Contoh: Black (400), Sage (300), Cream (300)"
+                      placeholder="Contoh: Black (400), Sage (500)"
                       value={draft.colorBreakdown}
                       onChange={(e) => setDraft((p) => ({ ...p, colorBreakdown: e.target.value }))}
                       className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
                     />
                   </div>
-                  <div className="col-span-2 sm:col-span-2">
+                  <div className="md:col-span-5">
                     <label className="block font-semibold text-slate-700 mb-1">
-                      Foto Detail Produk (Bisa Multi-Foto)
+                      Estimasi Size Breakdown (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
+                    </label>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {(['S', 'M', 'L', 'XL', 'XXL'] as const).map((sz) => (
+                        <div key={sz} className="relative">
+                          <span className="absolute left-1.5 top-2 text-[10px] font-bold text-slate-400">
+                            {sz}
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={draft.sizeBreakdown?.[sz] ?? 0}
+                            onChange={(e) =>
+                              setDraft((p) => ({
+                                ...p,
+                                sizeBreakdown: {
+                                  S: p.sizeBreakdown?.S ?? 0,
+                                  M: p.sizeBreakdown?.M ?? 0,
+                                  L: p.sizeBreakdown?.L ?? 0,
+                                  XL: p.sizeBreakdown?.XL ?? 0,
+                                  XXL: p.sizeBreakdown?.XXL ?? 0,
+                                  [sz]: Number(e.target.value) || 0,
+                                },
+                              }))
+                            }
+                            className="w-full h-9 pl-6 pr-1.5 rounded-xl border border-slate-200 bg-white text-right font-mono font-bold"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                  <div className="md:col-span-3">
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      Foto Detail Produk
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
                       <label className="h-9 px-3 rounded-xl bg-[#2A1810] text-white font-semibold flex items-center gap-1.5 cursor-pointer">
                         <Camera className="h-3.5 w-3.5" />
-                        <span>Upload Foto Detail</span>
+                        <span>Upload Foto</span>
                         <input
                           type="file"
                           accept="image/*"
@@ -631,7 +970,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           <img
                             src={src}
                             alt={`Detail ${idx + 1}`}
-                            className="h-10 w-10 object-cover rounded-lg border border-slate-300"
+                            className="h-9 w-9 object-cover rounded-lg border border-slate-300"
                           />
                           <button
                             type="button"
@@ -648,6 +987,74 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         </div>
                       ))}
                     </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2B. GUARDRAIL INTERNAL SALES (TIDAK TERCETAK DI FORM BUYER) */}
+              <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <ShieldAlert className="h-4 w-4 text-amber-700" />
+                    <h3 className="font-bold text-amber-950 uppercase tracking-wide">
+                      Kontrol Margin Internal &amp; Catatan Revisi (Tidak Tercetak ke Buyer)
+                    </h3>
+                  </div>
+                  {isBelowHpp ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">
+                      BAHAYA: Harga di Bawah HPP!
+                    </span>
+                  ) : isBelowMinPrice ? (
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-bold">
+                      Di Bawah Harga Min Owner (Butuh ACC)
+                    </span>
+                  ) : (
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                      Margin Aman
+                    </span>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-semibold text-amber-900 mb-1">
+                      Est. HPP / Pcs (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={draft.estHppPerPcs ?? 0}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, estHppPerPcs: Number(e.target.value) || 0 }))
+                      }
+                      className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white font-mono"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold text-amber-900 mb-1">
+                      Harga Minimal Owner (Rp)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={draft.minPricePerPcs ?? 0}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, minPricePerPcs: Number(e.target.value) || 0 }))
+                      }
+                      className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white font-mono"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block font-semibold text-amber-900 mb-1">
+                      Alasan Revisi / Alasan Ditolak
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Misal: Buyer minta nego Rp 19.000 / Slot line penuh..."
+                      value={draft.revisionReason || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, revisionReason: e.target.value }))}
+                      className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white"
+                    />
                   </div>
                 </div>
               </div>
@@ -799,9 +1206,18 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   />
                 </div>
 
-                <div className="font-extrabold text-xs sm:text-sm mb-2">
-                  FORM PERJANJIAN PEKERJAAN CMT &bull;{' '}
-                  <span className="font-mono font-semibold">{draft.quotationNo}</span>
+                <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-xs sm:text-sm mb-2">
+                  <span>
+                    FORM PERJANJIAN PEKERJAAN {draft.businessModel || 'CMT'} &bull;{' '}
+                    <span className="font-mono font-semibold">
+                      {draft.quotationNo} (Rev #{draft.revisionNo || 1})
+                    </span>
+                  </span>
+                  {draft.validUntil && (
+                    <span className="text-[11px] font-semibold text-slate-600">
+                      Berlaku s/d: {draft.validUntil}
+                    </span>
+                  )}
                 </div>
 
                 {/* Informasi Factory / Buyer */}
@@ -834,7 +1250,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     <tr>
                       <td className="border border-slate-700 p-1.5 text-center">1.</td>
                       <td className="border border-slate-700 p-1.5 font-semibold">
-                        {draft.articleName}
+                        {draft.articleName || '-'}
                       </td>
                       <td className="border border-slate-700 p-1.5">{draft.brandName || '-'}</td>
                       <td className="border border-slate-700 p-1.5">{draft.category}</td>
@@ -851,15 +1267,51 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         {draft.targetDeliveryDate || '-'}
                       </td>
                     </tr>
+                    {(draft.extraArticles || []).map((row, idx) => (
+                      <tr key={row.id}>
+                        <td className="border border-slate-700 p-1.5 text-center">{idx + 2}.</td>
+                        <td className="border border-slate-700 p-1.5 font-semibold">
+                          {row.articleName || '-'}
+                        </td>
+                        <td className="border border-slate-700 p-1.5">{row.brandName || '-'}</td>
+                        <td className="border border-slate-700 p-1.5">{row.category}</td>
+                        <td className="border border-slate-700 p-1.5 text-right font-mono">
+                          {row.qty.toLocaleString('id-ID')} Pcs
+                        </td>
+                        <td className="border border-slate-700 p-1.5 text-right font-mono">
+                          {formatRupiah(row.unitPrice)}
+                        </td>
+                        <td className="border border-slate-700 p-1.5 text-center">
+                          {row.estTurunJob || '-'}
+                        </td>
+                        <td className="border border-slate-700 p-1.5 text-center">
+                          {row.targetDeliveryDate || '-'}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
 
-                {draft.colorBreakdown && (
-                  <div className="text-[11px] mb-3 px-1">
-                    <b>Rincian Warna &amp; Qty:</b> {draft.colorBreakdown} &bull;{' '}
-                    <b>Booking Line:</b> {draft.bookingLine || '-'}
-                  </div>
-                )}
+                <div className="text-[11px] mb-3 px-1 space-y-0.5">
+                  {draft.colorBreakdown && (
+                    <div>
+                      <b>Rincian Warna:</b> {draft.colorBreakdown} &bull; <b>Booking Line:</b>{' '}
+                      {draft.bookingLine || '-'}
+                    </div>
+                  )}
+                  {sizeTotal > 0 && draft.sizeBreakdown && (
+                    <div>
+                      <b>Estimasi Size:</b> S ({draft.sizeBreakdown.S}), M ({draft.sizeBreakdown.M}),
+                      L ({draft.sizeBreakdown.L}), XL ({draft.sizeBreakdown.XL}), XXL (
+                      {draft.sizeBreakdown.XXL})
+                    </div>
+                  )}
+                  {draft.fabricInHouseDate && (
+                    <div>
+                      <b>Est. Bahan Masuk:</b> {draft.fabricInHouseDate}
+                    </div>
+                  )}
+                </div>
 
                 {/* Kesepakatan Produk Rijekt */}
                 <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
@@ -996,13 +1448,26 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
         {/* Modal Footer */}
         <div className="border-t border-slate-200 bg-slate-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={onClose}
-            className="h-9 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold cursor-pointer"
-          >
-            Tutup
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold cursor-pointer"
+            >
+              Tutup
+            </button>
+            {!isNew && (
+              <button
+                type="button"
+                onClick={handleCreateRevision}
+                className="h-9 px-3.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1.5 cursor-pointer"
+                title="Buat revisi baru (pengajuan ulang)"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span>Ajukan Ulang (Rev #{(draft.revisionNo || 1) + 1})</span>
+              </button>
+            )}
+          </div>
 
           <div className="flex items-center gap-2">
             {viewMode === 'form' && (
@@ -1017,7 +1482,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
             )}
             <button
               type="button"
-              disabled={isSaving || !draft.buyerName.trim() || !draft.articleName.trim()}
+              disabled={isSaving}
               onClick={handleSubmitSave}
               className="h-9 px-5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >

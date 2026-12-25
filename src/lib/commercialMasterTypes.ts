@@ -338,9 +338,36 @@ export function createDefaultCmtAgreement(): CmtAgreementData {
   };
 }
 
+export interface QuotationArticleRow {
+  id: string;
+  articleName: string;
+  brandName: string;
+  category: BuyerOrderCategory;
+  qty: number;
+  unitPrice: number;
+  estTurunJob: string;
+  targetDeliveryDate: string;
+}
+
+export interface QuotationRevisionSnapshot {
+  rev: number;
+  date: string;
+  unitPrice: number;
+  estimatedQty: number;
+  note: string;
+}
+
 export interface QuotationWaitingListItem {
   id: string;
   quotationNo: string;
+  revisionNo?: number;
+  revisionReason?: string;
+  revisionHistory?: QuotationRevisionSnapshot[];
+  validUntil?: string;
+  businessModel?: 'CMT' | 'FOB';
+  fabricInHouseDate?: string;
+  estHppPerPcs?: number;
+  minPricePerPcs?: number;
   buyerName: string;
   buyerPhone?: string;
   buyerAddress?: string;
@@ -348,6 +375,8 @@ export interface QuotationWaitingListItem {
   articleName: string;
   category: BuyerOrderCategory;
   estimatedQty: number;
+  sizeBreakdown?: { S: number; M: number; L: number; XL: number; XXL: number };
+  extraArticles?: QuotationArticleRow[];
   colorBreakdown: string;
   bookingLine: string;
   unitPrice: number;
@@ -367,6 +396,14 @@ export function createInitialQuotationItems(): QuotationWaitingListItem[] {
     {
       id: 'quo-001',
       quotationNo: 'QUO/AHG/2026/12-001',
+      revisionNo: 1,
+      revisionReason: '',
+      revisionHistory: [],
+      validUntil: '2027-01-05',
+      businessModel: 'CMT',
+      fabricInHouseDate: '2026-12-26',
+      estHppPerPcs: 16500,
+      minPricePerPcs: 21000,
       buyerName: 'PT Busana Syariah Nusantara',
       buyerPhone: '0812-8899-1122',
       buyerAddress: 'Jl. Soekarno Hatta No. 120, Bandung, Jawa Barat',
@@ -374,6 +411,8 @@ export function createInitialQuotationItems(): QuotationWaitingListItem[] {
       articleName: 'One Set Tunik Linen Series B',
       category: 'One set',
       estimatedQty: 800,
+      sizeBreakdown: { S: 150, M: 250, L: 250, XL: 100, XXL: 50 },
+      extraArticles: [],
       colorBreakdown: 'Sage (300), Cream (300), Espresso (200)',
       bookingLine: 'Line 2',
       unitPrice: 24000,

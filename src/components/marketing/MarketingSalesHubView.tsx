@@ -283,36 +283,86 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   const handleConvertQuotationToPo = (q: QuotationWaitingListItem) => {
     const newId = `sop-ord-${Date.now()}`;
     const newPoCode = `PO-AHG-${new Date().getFullYear()}-${String(sopData.orders.length + 1).padStart(3, '0')}`;
+    const totalQty =
+      (Number(q.estimatedQty) || 0) +
+      (q.extraArticles || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+    const model = q.businessModel === 'FOB' ? 'BRAND' : 'CMT';
+
     const newOrder: GarmentSopOrder = {
       id: newId,
       code: newPoCode,
       buyerName: q.buyerName,
-      productName: q.articleName,
+      productName:
+        (q.extraArticles || []).length > 0
+          ? `${q.articleName} (+${q.extraArticles?.length} artikel)`
+          : q.articleName,
       orderCategory: 'NEW',
-      businessModel: 'CMT',
-      estimatedQty: q.estimatedQty || 500,
+      businessModel: model,
+      estimatedQty: totalQty || 500,
       dueDate: q.targetDeliveryDate || new Date().toISOString().slice(0, 10),
       estManPower: 12,
       estTargetPerDay: 200,
-      hppPerPcs: Math.round((q.unitPrice || 0) * 0.75),
-      minPricePerPcs: Math.round((q.unitPrice || 0) * 0.9),
+      hppPerPcs: q.estHppPerPcs || Math.round((q.unitPrice || 0) * 0.75),
+      minPricePerPcs: q.minPricePerPcs || Math.round((q.unitPrice || 0) * 0.9),
       normalPricePerPcs: q.unitPrice || 0,
       negotiatedPricePerPcs: q.unitPrice || 0,
       status: 'APPROVED_TO_PPIC',
-      cmtAgreementNo: q.quotationNo,
+      cmtAgreementNo: `${q.quotationNo} (Rev #${q.revisionNo || 1})`,
       cmtNotes: `Konversi dari Quotation ${q.quotationNo}. Warna: ${q.colorBreakdown}. ${q.notes}`,
       buyerFabricReceived: false,
       buyerAccessoriesReceived: false,
-      ppicScheduledDate: new Date().toISOString().slice(0, 10),
+      ppicScheduledDate: q.estTurunJob || new Date().toISOString().slice(0, 10),
       createdAt: new Date().toISOString(),
     };
 
+    const baseFix = createInitialCommercialFixOrder(newOrder);
+    const cmtAgree = q.cmtAgreement;
+    const sb = q.sizeBreakdown;
+    const hasSizeBreakdown = sb && sb.S + sb.M + sb.L + sb.XL + sb.XXL > 0;
+
     const newFixRec: CommercialFixOrderRecord = {
-      ...createInitialCommercialFixOrder(newOrder),
+      ...baseFix,
+      buyerPhone: q.buyerPhone || '',
       brandName: q.brandName || q.buyerName,
       category: q.category === 'One set' ? 'One set' : (q.category as CommercialFixOrderRecord['category']),
+      incoterm: q.businessModel === 'FOB' ? 'FOB' : 'CMT',
       offerStatus: 'PENAWARAN_FIX',
+      offerRevisionNo: q.revisionNo || 1,
+      productDetailPhotos: q.detailPhotos && q.detailPhotos.length > 0 ? q.detailPhotos : q.photoUrl ? [q.photoUrl] : [],
+      ...(hasSizeBreakdown
+        ? {
+            targetQty: {
+              S: sb.S,
+              M: sb.M,
+              L: sb.L,
+              XL: sb.XL,
+              XXL: sb.XXL,
+              allSize: 0,
+            },
+          }
+        : {}),
+      ...(cmtAgree
+        ? {
+            rejectJadiRule: `${cmtAgree.rejectJadiPrice} — ${cmtAgree.rejectJadiInstruction}`,
+            rejectTidakJadiRule: `${cmtAgree.rejectTidakJadiPrice} — ${cmtAgree.rejectTidakJadiInstruction}`,
+            deliveryRawHandler:
+              cmtAgree.delivery.items[0]?.handler === 'Garment' ? 'Garment' : 'Buyer',
+            deliveryFinishedHandler:
+              cmtAgree.delivery.items[1]?.handler === 'Buyer' ? 'Buyer' : 'Garment',
+            conditionalHandlingPoints: cmtAgree.bahanBaku.items.slice(0, 6).map((item, idx) => ({
+              id: `hp-quo-${idx}`,
+              label: item.label.replace(/\s*disediakan oleh/i, ''),
+              handler: item.handler === 'Buyer' ? 'Buyer' : 'Garment',
+              note: 'Sinkron dari Form CMT Quotation',
+            })),
+            generalNote: `Termin: ${cmtAgree.paymentSystem}. ${cmtAgree.paymentSpecialInstruction || ''}`.trim(),
+          }
+        : {}),
     };
+
+    const totalContract =
+      (Number(q.estimatedQty) || 0) * (Number(q.unitPrice) || 0) +
+      (q.extraArticles || []).reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
 
     const newAr: CustomerArMonitoringItem = {
       id: `ar-${Date.now()}`,
@@ -320,7 +370,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       buyerName: q.buyerName,
       brandName: q.brandName || q.buyerName,
       invoiceNumber: `INV/AHG/${new Date().getFullYear()}/${String(arItems.length + 1).padStart(3, '0')}`,
-      totalInvoice: (q.estimatedQty || 0) * (q.unitPrice || 0),
+      totalInvoice: totalContract,
       paidDp: 0,
       dueDate: q.targetDeliveryDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
       collectionTargetDate: q.targetDeliveryDate || new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
@@ -579,6 +629,12 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                     <div className="space-y-1 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-mono font-bold text-slate-900">{q.quotationNo}</span>
+                        <span className="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">
+                          Rev #{q.revisionNo || 1}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold">
+                          {q.businessModel || 'CMT'}
+                        </span>
                         <span
                           className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             q.buyerApproval === 'APPROVED'
@@ -593,7 +649,17 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                         <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-semibold">
                           {q.bookingLine || 'Belum Booking Line'}
                         </span>
+                        {q.validUntil && (
+                          <span className="text-[11px] text-slate-500">
+                            Valid s/d <b>{q.validUntil}</b>
+                          </span>
+                        )}
                       </div>
+                      {q.revisionReason && (
+                        <div className="text-[11px] text-amber-800 font-medium">
+                          Catatan Revisi/Status: {q.revisionReason}
+                        </div>
+                      )}
                       <div className="text-sm font-bold text-slate-900">
                         {q.articleName} <span className="font-normal text-slate-500">({q.category})</span>
                       </div>
