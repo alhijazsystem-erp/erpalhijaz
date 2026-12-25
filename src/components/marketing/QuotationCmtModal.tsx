@@ -580,11 +580,18 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       No. HP / WhatsApp
                     </label>
                     <input
-                      type="text"
+                      type="tel"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       value={draft.buyerPhone || ''}
-                      onChange={(e) => setDraft((p) => ({ ...p, buyerPhone: e.target.value }))}
-                      placeholder="08xx-xxxx-xxxx"
-                      className={INPUT_BASE}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          buyerPhone: e.target.value.replace(/\D/g, ''),
+                        }))
+                      }
+                      placeholder="08xxxxxxxxxx (hanya angka)"
+                      className={`${INPUT_BASE} font-mono`}
                     />
                   </div>
                   <div>
