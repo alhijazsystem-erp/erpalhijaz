@@ -5,7 +5,6 @@ import {
   X,
   Printer,
   FileText,
-  Edit3,
   Plus,
   Trash2,
   Camera,
@@ -14,6 +13,11 @@ import {
   AlertTriangle,
   RotateCcw,
   ShieldAlert,
+  ArrowRight,
+  ArrowLeft,
+  Users,
+  Wallet,
+  ClipboardCheck,
 } from 'lucide-react';
 import {
   BUYER_ORDER_CATEGORY_OPTIONS,
@@ -73,6 +77,7 @@ async function compressPhoto(file: File, maxDim = 800, quality = 0.72): Promise<
 }
 
 type SectionKey = 'persiapan' | 'bahanBaku' | 'proses' | 'delivery';
+type WizardStep = 1 | 2 | 3 | 4;
 
 const SECTION_LABELS: Record<SectionKey, string> = {
   persiapan: 'Persiapan',
@@ -90,7 +95,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   onClose,
   onSave,
 }) => {
-  const [viewMode, setViewMode] = useState<'form' | 'preview'>(initialView);
+  const [step, setStep] = useState<WizardStep>(initialView === 'preview' ? 4 : 1);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [newSizeLabel, setNewSizeLabel] = useState('');
   const [draft, setDraft] = useState<QuotationWaitingListItem>(() => {
@@ -228,7 +233,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     if (!draft.articleName.trim()) missing.push('Nama Pekerjaan / Artikel');
     if (missing.length > 0) {
       setValidationError(`Wajib isi ${missing.join(' dan ')} sebelum menyimpan ke database.`);
-      setViewMode('form');
+      setStep(1);
       return;
     }
     setValidationError(null);
@@ -323,9 +328,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   const renderChecklistEditor = (secKey: SectionKey) => {
     const section = agreement[secKey];
     return (
-      <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <h4 className="font-bold text-slate-900 uppercase tracking-wide text-xs">
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+        <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+          <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wide">
             {SECTION_LABELS[secKey]}
           </h4>
           <button
@@ -342,18 +347,15 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 },
               }))
             }
-            className="px-2 py-1 rounded-lg bg-[#2A1810] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg bg-[#2A1810] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
           >
-            <Plus className="h-3 w-3" /> Tambah Baris
+            <Plus className="h-3 w-3" /> Tambah
           </button>
         </div>
 
-        <div className="space-y-1.5">
+        <div className="divide-y divide-slate-100">
           {section.items.map((row: CmtChecklistRow) => (
-            <div
-              key={row.id}
-              className="grid grid-cols-12 gap-2 items-center bg-white p-1.5 rounded-xl border border-slate-200"
-            >
+            <div key={row.id} className="px-3 py-2 flex items-center gap-2 hover:bg-slate-50/70">
               <input
                 type="text"
                 value={row.label}
@@ -368,9 +370,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     },
                   }))
                 }
-                className="col-span-7 h-7 px-2 rounded-lg border border-slate-200 text-xs"
+                className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white text-xs text-slate-800"
               />
-              <div className="col-span-4 flex items-center gap-1">
+              <div className="flex items-center gap-1 shrink-0">
                 {(['Buyer', 'Garment'] as const).map((opt) => (
                   <button
                     key={opt}
@@ -386,41 +388,42 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         },
                       }))
                     }
-                    className={`flex-1 h-7 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
+                    className={`px-2.5 h-7 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
                       row.handler === opt
                         ? opt === 'Buyer'
                           ? 'bg-sky-600 text-white border-sky-600'
                           : 'bg-orange-600 text-white border-orange-600'
-                        : 'bg-slate-50 text-slate-600 border-slate-200'
+                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
                     }`}
                   >
                     {opt}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateAgreement((prev) => ({
+                      ...prev,
+                      [secKey]: {
+                        ...prev[secKey],
+                        items: prev[secKey].items.filter((x) => x.id !== row.id),
+                      },
+                    }))
+                  }
+                  className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                  title="Hapus baris"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
-              <button
-                type="button"
-                onClick={() =>
-                  updateAgreement((prev) => ({
-                    ...prev,
-                    [secKey]: {
-                      ...prev[secKey],
-                      items: prev[secKey].items.filter((x) => x.id !== row.id),
-                    },
-                  }))
-                }
-                className="col-span-1 flex justify-center text-rose-500 hover:text-rose-700 cursor-pointer"
-              >
-                <Trash2 className="h-3.5 w-3.5" />
-              </button>
             </div>
           ))}
         </div>
 
-        <div>
+        <div className="p-2.5 bg-slate-50/70 border-t border-slate-200">
           <input
             type="text"
-            placeholder={`Instruksi khusus ${SECTION_LABELS[secKey]}...`}
+            placeholder={`Catatan khusus ${SECTION_LABELS[secKey]} (opsional)...`}
             value={section.specialInstruction}
             onChange={(e) =>
               updateAgreement((prev) => ({
@@ -439,11 +442,11 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
       <div className="bg-white w-full max-w-5xl rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden">
         {/* Modal Header */}
-        <div className="bg-[#2A1810] text-white px-5 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[#2A1810] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-orange-300">
-                {isNew ? 'Buat Penawaran / Quotation Baru' : `Edit Quotation • ${draft.quotationNo}`}
+                {isNew ? 'Penawaran Baru' : draft.quotationNo}
               </span>
               <span className="px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-bold">
                 Rev #{draft.revisionNo || 1}
@@ -451,47 +454,55 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
               <span className="px-2 py-0.5 rounded-md bg-orange-600 text-white text-[10px] font-bold">
                 {draft.businessModel || 'CMT'}
               </span>
+              <span className="text-[11px] text-orange-100/80">
+                {totalOrderQtyAllRows.toLocaleString('id-ID')} Pcs &bull;{' '}
+                {formatRupiah(totalContractValueAllRows)}
+              </span>
             </div>
             <h2 className="text-base sm:text-lg font-extrabold mt-0.5">
-              Form Penawaran Sales &amp; Perjanjian Pekerjaan CMT
+              Form Penawaran &amp; Perjanjian Pekerjaan CMT
             </h2>
           </div>
 
-          <div className="flex items-center gap-2">
-            <div className="flex bg-white/10 p-1 rounded-xl text-xs">
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Clean 4-Step Stepper Bar */}
+        <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+          {[
+            { num: 1 as WizardStep, label: '1. Buyer & Artikel', icon: Users },
+            { num: 2 as WizardStep, label: '2. Harga, Reject & Bayar', icon: Wallet },
+            { num: 3 as WizardStep, label: '3. Rincian Pengerjaan', icon: ClipboardCheck },
+            { num: 4 as WizardStep, label: '4. Output Form CMT', icon: FileText },
+          ].map((s) => {
+            const Icon = s.icon;
+            const active = step === s.num;
+            return (
               <button
+                key={s.num}
                 type="button"
-                onClick={() => setViewMode('form')}
-                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
-                  viewMode === 'form' ? 'bg-orange-600 text-white' : 'text-orange-100'
+                onClick={() => setStep(s.num)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                  active
+                    ? 'bg-orange-600 text-white shadow-xs'
+                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <Edit3 className="h-3.5 w-3.5" />
-                <span>Isi Data &amp; Penawaran</span>
+                <Icon className="h-3.5 w-3.5" />
+                <span>{s.label}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setViewMode('preview')}
-                className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
-                  viewMode === 'preview' ? 'bg-orange-600 text-white' : 'text-orange-100'
-                }`}
-              >
-                <FileText className="h-3.5 w-3.5" />
-                <span>Output Form CMT</span>
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
+            );
+          })}
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-5 text-xs">
+        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs bg-slate-50/40">
           {validationError && (
             <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold flex items-center gap-2">
               <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
@@ -499,13 +510,14 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
             </div>
           )}
 
-          {viewMode === 'form' ? (
-            <>
-              {/* 1. INFORMASI BUYER */}
-              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
+          {/* STEP 1: BUYER, ARTIKEL, WARNA & SIZE */}
+          {step === 1 && (
+            <div className="space-y-4">
+              {/* Data Buyer */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                    1. Informasi Factory / Buyer
+                    Data Factory / Buyer
                   </h3>
                   {buyerProfiles.length > 0 && (
                     <select
@@ -546,7 +558,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Phone</label>
+                    <label className="block font-semibold text-slate-700 mb-1">No. HP / WhatsApp</label>
                     <input
                       type="text"
                       value={draft.buyerPhone || ''}
@@ -576,74 +588,62 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       className="accent-emerald-600"
                     />
                     <UserPlus className="h-3.5 w-3.5" />
-                    <span>
-                      Buyer baru — otomatis simpan ke Database Master Buyer saat Quotation disimpan
-                    </span>
+                    <span>Simpan buyer baru ini otomatis ke Master Buyer</span>
                   </label>
                 )}
               </div>
 
-              {/* 2. DETAIL PENAWARAN, MULTI-ARTIKEL & VALIDITY */}
-              <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                    2. Detail Penawaran Pekerjaan, Masa Berlaku &amp; Status
-                  </h3>
-                  <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-1 rounded-lg bg-orange-100 text-orange-900 font-bold">
-                      Total: {totalOrderQtyAllRows.toLocaleString('id-ID')} Pcs &bull;{' '}
-                      {formatRupiah(totalContractValueAllRows)}
-                    </span>
-                  </div>
-                </div>
+              {/* Detail Artikel & Jadwal */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
+                <h3 className="font-bold text-slate-900 uppercase tracking-wide">
+                  Detail Penawaran, Artikel &amp; Jadwal
+                </h3>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">No. Quotation</label>
+                    <label className="block font-semibold text-slate-600 mb-1">No. Quotation</label>
                     <input
                       type="text"
                       value={draft.quotationNo}
                       onChange={(e) => setDraft((p) => ({ ...p, quotationNo: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-mono font-bold"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Model Bisnis</label>
+                    <label className="block font-semibold text-slate-600 mb-1">Model</label>
                     <select
                       value={draft.businessModel || 'CMT'}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, businessModel: e.target.value as 'CMT' | 'FOB' }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-bold"
+                      className="w-full h-9 px-2 rounded-xl border border-slate-200 bg-white font-bold"
                     >
                       <option value="CMT">CMT (Makloon)</option>
                       <option value="FOB">FOB (Full Order)</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Berlaku Sampai</label>
+                    <label className="block font-semibold text-slate-600 mb-1">Berlaku Sampai</label>
                     <input
                       type="date"
                       value={draft.validUntil || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, validUntil: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Est. Bahan Masuk</label>
+                    <label className="block font-semibold text-slate-600 mb-1">Est. Bahan Masuk</label>
                     <input
                       type="date"
                       value={draft.fabricInHouseDate || ''}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, fabricInHouseDate: e.target.value }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Status Approval Buyer
-                    </label>
+                    <label className="block font-semibold text-slate-600 mb-1">Status Buyer</label>
                     <select
                       value={draft.buyerApproval}
                       onChange={(e) =>
@@ -652,7 +652,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           buyerApproval: e.target.value as QuotationApprovalStatus,
                         }))
                       }
-                      className={`w-full h-9 px-2.5 rounded-xl border font-bold ${
+                      className={`w-full h-9 px-2 rounded-xl border font-bold ${
                         draft.buyerApproval === 'APPROVED'
                           ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
                           : draft.buyerApproval === 'REJECTED'
@@ -662,15 +662,14 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     >
                       <option value="PENDING">PENDING</option>
                       <option value="APPROVED">APPROVED (ACC)</option>
-                      <option value="REVISION">PENGAJUAN ULANG (REVISI)</option>
+                      <option value="REVISION">PENGAJUAN ULANG</option>
                       <option value="REJECTED">DITOLAK / BATAL</option>
                     </select>
                   </div>
                 </div>
 
-                {/* Artikel Utama (Baris #1) */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200">
-                  <div className="col-span-2 sm:col-span-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+                  <div className="col-span-2">
                     <label className="block font-semibold text-slate-700 mb-1">
                       Nama Pekerjaan / Artikel #1 <span className="text-rose-600">*</span>
                     </label>
@@ -682,7 +681,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         setDraft((p) => ({ ...p, articleName: e.target.value }));
                       }}
                       placeholder="Contoh: Gamis Twill Series A..."
-                      className={`w-full h-9 px-2.5 rounded-xl border bg-white font-semibold ${
+                      className={`w-full h-9 px-2.5 rounded-xl border font-semibold ${
                         validationError && !draft.articleName.trim()
                           ? 'border-rose-400 ring-2 ring-rose-200'
                           : 'border-slate-200'
@@ -690,16 +689,16 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Brand / Label</label>
+                    <label className="block font-semibold text-slate-600 mb-1">Brand / Label</label>
                     <input
                       type="text"
                       value={draft.brandName}
                       onChange={(e) => setDraft((p) => ({ ...p, brandName: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Kategori</label>
+                    <label className="block font-semibold text-slate-600 mb-1">Kategori</label>
                     <select
                       value={draft.category}
                       onChange={(e) =>
@@ -708,7 +707,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           category: e.target.value as BuyerOrderCategory,
                         }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2 rounded-xl border border-slate-200 bg-white"
                     >
                       {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
                         <option key={c} value={c}>
@@ -718,9 +717,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Jumlah / QTY (Pcs)
-                    </label>
+                    <label className="block font-semibold text-slate-600 mb-1">Jumlah / QTY (Pcs)</label>
                     <input
                       type="number"
                       min={0}
@@ -728,13 +725,11 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, estimatedQty: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-mono font-bold"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Harga Penawaran (Rp/Pcs)
-                    </label>
+                    <label className="block font-semibold text-slate-600 mb-1">Harga (Rp / Pcs)</label>
                     <input
                       type="number"
                       min={0}
@@ -746,146 +741,138 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Est Turun Job</label>
+                    <label className="block font-semibold text-slate-600 mb-1">Est Turun Job</label>
                     <input
                       type="date"
                       value={draft.estTurunJob || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, estTurunJob: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Date Line (Kirim)
-                    </label>
+                    <label className="block font-semibold text-slate-600 mb-1">Date Line (Kirim)</label>
                     <input
                       type="date"
                       value={draft.targetDeliveryDate}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, targetDeliveryDate: e.target.value }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
                     />
                   </div>
                 </div>
 
-                {/* Tambahan Multi-Artikel (Baris #2, #3, ...) */}
-                {(draft.extraArticles || []).length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    {(draft.extraArticles || []).map((row: QuotationArticleRow, idx: number) => (
-                      <div
-                        key={row.id}
-                        className="grid grid-cols-2 sm:grid-cols-8 gap-2 items-center bg-white p-2.5 rounded-xl border border-slate-200"
-                      >
-                        <input
-                          type="text"
-                          placeholder={`Artikel #${idx + 2}...`}
-                          value={row.articleName}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).map((x) =>
-                                x.id === row.id ? { ...x, articleName: e.target.value } : x
-                              ),
-                            }))
-                          }
-                          className="col-span-2 h-8 px-2 rounded-lg border border-slate-200 font-semibold"
-                        />
-                        <input
-                          type="text"
-                          placeholder="Brand"
-                          value={row.brandName}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).map((x) =>
-                                x.id === row.id ? { ...x, brandName: e.target.value } : x
-                              ),
-                            }))
-                          }
-                          className="h-8 px-2 rounded-lg border border-slate-200"
-                        />
-                        <select
-                          value={row.category}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).map((x) =>
-                                x.id === row.id
-                                  ? { ...x, category: e.target.value as BuyerOrderCategory }
-                                  : x
-                              ),
-                            }))
-                          }
-                          className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
-                        >
-                          {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
-                            <option key={c} value={c}>
-                              {c}
-                            </option>
-                          ))}
-                        </select>
-                        <input
-                          type="number"
-                          placeholder="Qty"
-                          value={row.qty}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).map((x) =>
-                                x.id === row.id ? { ...x, qty: Number(e.target.value) || 0 } : x
-                              ),
-                            }))
-                          }
-                          className="h-8 px-2 rounded-lg border border-slate-200 font-mono text-right"
-                        />
-                        <input
-                          type="number"
-                          placeholder="Harga"
-                          value={row.unitPrice}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).map((x) =>
-                                x.id === row.id
-                                  ? { ...x, unitPrice: Number(e.target.value) || 0 }
-                                  : x
-                              ),
-                            }))
-                          }
-                          className="h-8 px-2 rounded-lg border border-slate-200 font-mono text-right"
-                        />
-                        <input
-                          type="date"
-                          value={row.targetDeliveryDate}
-                          onChange={(e) =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).map((x) =>
-                                x.id === row.id ? { ...x, targetDeliveryDate: e.target.value } : x
-                              ),
-                            }))
-                          }
-                          className="h-8 px-2 rounded-lg border border-slate-200"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setDraft((p) => ({
-                              ...p,
-                              extraArticles: (p.extraArticles || []).filter((x) => x.id !== row.id),
-                            }))
-                          }
-                          className="h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                {/* Extra Articles */}
+                {(draft.extraArticles || []).map((row: QuotationArticleRow, idx: number) => (
+                  <div
+                    key={row.id}
+                    className="grid grid-cols-2 sm:grid-cols-8 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200"
+                  >
+                    <input
+                      type="text"
+                      placeholder={`Artikel #${idx + 2}...`}
+                      value={row.articleName}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).map((x) =>
+                            x.id === row.id ? { ...x, articleName: e.target.value } : x
+                          ),
+                        }))
+                      }
+                      className="col-span-2 h-8 px-2 rounded-lg border border-slate-200 bg-white font-semibold"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Brand"
+                      value={row.brandName}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).map((x) =>
+                            x.id === row.id ? { ...x, brandName: e.target.value } : x
+                          ),
+                        }))
+                      }
+                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                    />
+                    <select
+                      value={row.category}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).map((x) =>
+                            x.id === row.id
+                              ? { ...x, category: e.target.value as BuyerOrderCategory }
+                              : x
+                          ),
+                        }))
+                      }
+                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                    >
+                      {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="number"
+                      placeholder="Qty"
+                      value={row.qty}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).map((x) =>
+                            x.id === row.id ? { ...x, qty: Number(e.target.value) || 0 } : x
+                          ),
+                        }))
+                      }
+                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono text-right"
+                    />
+                    <input
+                      type="number"
+                      placeholder="Harga"
+                      value={row.unitPrice}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).map((x) =>
+                            x.id === row.id ? { ...x, unitPrice: Number(e.target.value) || 0 } : x
+                          ),
+                        }))
+                      }
+                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono text-right"
+                    />
+                    <input
+                      type="date"
+                      value={row.targetDeliveryDate}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).map((x) =>
+                            x.id === row.id ? { ...x, targetDeliveryDate: e.target.value } : x
+                          ),
+                        }))
+                      }
+                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((p) => ({
+                          ...p,
+                          extraArticles: (p.extraArticles || []).filter((x) => x.id !== row.id),
+                        }))
+                      }
+                      className="h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
                   </div>
-                )}
+                ))}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() =>
@@ -908,7 +895,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     }
                     className="h-8 px-3 rounded-xl bg-[#2A1810] text-white font-semibold flex items-center gap-1 cursor-pointer"
                   >
-                    <Plus className="h-3.5 w-3.5" /> Tambah Baris Pekerjaan / Artikel
+                    <Plus className="h-3.5 w-3.5" /> Tambah Baris Artikel
                   </button>
 
                   <div className="flex items-center gap-2">
@@ -917,13 +904,13 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       type="text"
                       value={draft.bookingLine}
                       onChange={(e) => setDraft((p) => ({ ...p, bookingLine: e.target.value }))}
-                      className="w-28 h-8 px-2 rounded-lg border border-slate-200 bg-white font-semibold"
+                      className="w-28 h-8 px-2 rounded-lg border border-slate-200 font-semibold"
                     />
                   </div>
                 </div>
 
-                {/* Warna, Size & Foto Detail */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-200">
+                {/* Warna, Size Dinamis, Foto */}
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
                   <div className="md:col-span-4">
                     <label className="block font-semibold text-slate-700 mb-1">
                       Jumlah Order Warna
@@ -933,18 +920,19 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       placeholder="Contoh: Black (400), Sage (500)"
                       value={draft.colorBreakdown}
                       onChange={(e) => setDraft((p) => ({ ...p, colorBreakdown: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                     />
                   </div>
+
                   <div className="md:col-span-5 space-y-1.5">
                     <label className="block font-semibold text-slate-700">
-                      Estimasi Size Breakdown (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
+                      Size Breakdown (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {(draft.customSizes || []).map((sz) => (
                         <div
                           key={sz.id}
-                          className="flex items-center bg-white border border-slate-200 rounded-xl px-2 py-1 gap-1"
+                          className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 gap-1"
                         >
                           <span className="text-[11px] font-bold text-slate-700">{sz.label}</span>
                           <input
@@ -959,7 +947,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                                 ),
                               }))
                             }
-                            className="w-12 h-7 px-1 rounded-lg bg-slate-50 border border-slate-200 text-right font-mono font-bold text-xs"
+                            className="w-12 h-7 px-1 rounded-lg bg-white border border-slate-200 text-right font-mono font-bold text-xs"
                           />
                           <button
                             type="button"
@@ -970,17 +958,16 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                               }))
                             }
                             className="text-slate-400 hover:text-rose-600 text-xs font-bold px-0.5 cursor-pointer"
-                            title={`Hapus size ${sz.label}`}
                           >
                             &times;
                           </button>
                         </div>
                       ))}
                     </div>
-                    <div className="flex items-center gap-1.5 pt-0.5">
+                    <div className="flex items-center gap-1.5">
                       <input
                         type="text"
-                        placeholder="Tambah size (misal: 3XL, 4XL, All Size)..."
+                        placeholder="Tambah size (3XL, 4XL, All Size)..."
                         value={newSizeLabel}
                         onChange={(e) => setNewSizeLabel(e.target.value)}
                         onKeyDown={(e) => {
@@ -997,7 +984,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                             setNewSizeLabel('');
                           }
                         }}
-                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 text-xs"
                       />
                       <button
                         type="button"
@@ -1019,6 +1006,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       </button>
                     </div>
                   </div>
+
                   <div className="md:col-span-3">
                     <label className="block font-semibold text-slate-700 mb-1">
                       Foto Detail Produk
@@ -1044,7 +1032,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         />
                       </label>
                       {(draft.detailPhotos || []).map((src, idx) => (
-                        <div key={idx} className="relative group">
+                        <div key={idx} className="relative">
                           {/* eslint-disable-next-line @next/next/no-img-element */}
                           <img
                             src={src}
@@ -1069,9 +1057,14 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </div>
                 </div>
               </div>
+            </div>
+          )}
 
-              {/* 2B. GUARDRAIL INTERNAL SALES (TIDAK TERCETAK DI FORM BUYER) */}
-              <div className="bg-amber-50/70 border border-amber-200 rounded-2xl p-4 space-y-2.5">
+          {/* STEP 2: HARGA, MARGIN INTERNAL, REJECT & PEMBAYARAN */}
+          {step === 2 && (
+            <div className="space-y-4">
+              {/* Guardrail Internal */}
+              <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldAlert className="h-4 w-4 text-amber-700" />
@@ -1096,9 +1089,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                   <div>
-                    <label className="block font-semibold text-amber-900 mb-1">
-                      Est. HPP / Pcs (Rp)
-                    </label>
+                    <label className="block font-semibold text-amber-900 mb-1">Est. HPP / Pcs (Rp)</label>
                     <input
                       type="number"
                       min={0}
@@ -1106,13 +1097,11 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, estHppPerPcs: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white font-mono"
+                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-white font-mono"
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-amber-900 mb-1">
-                      Harga Minimal Owner (Rp)
-                    </label>
+                    <label className="block font-semibold text-amber-900 mb-1">Harga Min Owner (Rp)</label>
                     <input
                       type="number"
                       min={0}
@@ -1120,7 +1109,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, minPricePerPcs: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white font-mono"
+                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-white font-mono"
                     />
                   </div>
                   <div className="sm:col-span-2">
@@ -1132,19 +1121,18 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       placeholder="Misal: Buyer minta nego Rp 19.000 / Slot line penuh..."
                       value={draft.revisionReason || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, revisionReason: e.target.value }))}
-                      className="w-full h-8 px-2.5 rounded-lg border border-amber-300 bg-white"
+                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-white"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* 3. KESEPAKATAN PRODUK RIJEKT & SYSTEM PEMBAYARAN */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
                   <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                    3. Kesepakatan Produk Rijekt
+                    Kesepakatan Produk Rijekt
                   </h3>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-2 gap-2.5">
                     <div>
                       <label className="block font-semibold text-slate-600 mb-1">
                         Rijekt Barang Jadi (Harga)
@@ -1155,7 +1143,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         onChange={(e) =>
                           updateAgreement((p) => ({ ...p, rejectJadiPrice: e.target.value }))
                         }
-                        className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                       />
                     </div>
                     <div>
@@ -1166,12 +1154,12 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         onChange={(e) =>
                           updateAgreement((p) => ({ ...p, rejectJadiInstruction: e.target.value }))
                         }
-                        className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                       />
                     </div>
                     <div>
                       <label className="block font-semibold text-slate-600 mb-1">
-                        Rijekt Barang Tidak Jadi (Harga)
+                        Rijekt Tidak Jadi (Harga)
                       </label>
                       <input
                         type="text"
@@ -1179,7 +1167,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         onChange={(e) =>
                           updateAgreement((p) => ({ ...p, rejectTidakJadiPrice: e.target.value }))
                         }
-                        className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                       />
                     </div>
                     <div>
@@ -1193,15 +1181,15 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                             rejectTidakJadiInstruction: e.target.value,
                           }))
                         }
-                        className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                       />
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-slate-50/80 border border-slate-200 rounded-2xl p-4 space-y-2.5">
+                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
                   <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                    4. System Pembayaran dan Catatan
+                    System Pembayaran &amp; Catatan
                   </h3>
                   <div>
                     <label className="block font-semibold text-slate-600 mb-1">
@@ -1213,7 +1201,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         updateAgreement((p) => ({ ...p, paymentSystem: e.target.value }))
                       }
-                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-semibold"
                     />
                   </div>
                   <div>
@@ -1227,27 +1215,26 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         updateAgreement((p) => ({ ...p, paymentSpecialInstruction: e.target.value }))
                       }
                       placeholder="Catatan pembayaran / termin khusus..."
-                      className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white"
+                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
                     />
                   </div>
                 </div>
               </div>
+            </div>
+          )}
 
-              {/* 4. RINCIAN PENGERJAAN (CHECKLIST BUYER vs GARMENT) */}
-              <div className="space-y-3">
-                <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                  5. Rincian Pengerjaan (Pilih Buyer atau Garment)
-                </h3>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {renderChecklistEditor('persiapan')}
-                  {renderChecklistEditor('bahanBaku')}
-                  {renderChecklistEditor('proses')}
-                  {renderChecklistEditor('delivery')}
-                </div>
-              </div>
-            </>
-          ) : (
-            /* TAB 2: PREVIEW OUTPUT FORM PERJANJIAN PEKERJAAN CMT */
+          {/* STEP 3: RINCIAN PENGERJAAN (CHECKLIST BUYER vs GARMENT) */}
+          {step === 3 && (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {renderChecklistEditor('persiapan')}
+              {renderChecklistEditor('bahanBaku')}
+              {renderChecklistEditor('proses')}
+              {renderChecklistEditor('delivery')}
+            </div>
+          )}
+
+          {/* STEP 4: OUTPUT FORM PERJANJIAN PEKERJAAN CMT */}
+          {step === 4 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between bg-orange-50 border border-orange-200 rounded-2xl p-3">
                 <span className="font-semibold text-orange-900">
@@ -1267,7 +1254,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 ref={printAreaRef}
                 className="bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-slate-900 shadow-xs max-w-4xl mx-auto"
               >
-                {/* Header Resmi CV. ALHIJAZ BERKAH BERSAMA */}
                 <div className="hdr flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
                   <div>
                     <div className="text-base sm:text-lg font-extrabold tracking-tight">
@@ -1299,7 +1285,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   )}
                 </div>
 
-                {/* Informasi Factory / Buyer */}
                 <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
                   Informasi Factory / Buyer
                 </div>
@@ -1391,7 +1376,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   )}
                 </div>
 
-                {/* Kesepakatan Produk Rijekt */}
                 <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
                   Kesepakatan Produk Rijekt
                 </div>
@@ -1426,7 +1410,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </tbody>
                 </table>
 
-                {/* System Pembayaran dan Catatan */}
                 <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
                   System Pembayaran dan Catatan
                 </div>
@@ -1437,7 +1420,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   <div className="col-span-9">: {agreement.paymentSpecialInstruction || '-'}</div>
                 </div>
 
-                {/* Rincian Pengerjaan */}
                 <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
                   Rincian Pengerjaan
                 </div>
@@ -1482,7 +1464,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   )
                 )}
 
-                {/* Foto Detail Produk jika ada */}
                 {draft.detailPhotos && draft.detailPhotos.length > 0 && (
                   <div className="mt-3">
                     <div className="font-bold text-[11px] mb-1">Lampiran Foto Detail Produk:</div>
@@ -1500,7 +1481,6 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </div>
                 )}
 
-                {/* Tanda Tangan */}
                 <div className="sign flex justify-between mt-8 pt-4 text-[11px]">
                   <div className="sign-col w-48 text-center">
                     <div className="font-bold">Garment</div>
@@ -1525,37 +1505,47 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
         </div>
 
         {/* Modal Footer */}
-        <div className="border-t border-slate-200 bg-slate-50 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="border-t border-slate-200 bg-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="h-9 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold cursor-pointer"
-            >
-              Tutup
-            </button>
+            {step > 1 ? (
+              <button
+                type="button"
+                onClick={() => setStep((s) => (s - 1) as WizardStep)}
+                className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Sebelumnya</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                className="h-9 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold cursor-pointer"
+              >
+                Tutup
+              </button>
+            )}
             {!isNew && (
               <button
                 type="button"
                 onClick={handleCreateRevision}
-                className="h-9 px-3.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1.5 cursor-pointer"
-                title="Buat revisi baru (pengajuan ulang)"
+                className="h-9 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1 cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
-                <span>Ajukan Ulang (Rev #{(draft.revisionNo || 1) + 1})</span>
+                <span>Revisi (#{(draft.revisionNo || 1) + 1})</span>
               </button>
             )}
           </div>
 
           <div className="flex items-center gap-2">
-            {viewMode === 'form' && (
+            {step < 4 && (
               <button
                 type="button"
-                onClick={() => setViewMode('preview')}
-                className="h-9 px-4 rounded-xl border border-orange-300 bg-orange-50 text-orange-900 font-bold flex items-center gap-1.5 cursor-pointer"
+                onClick={() => setStep((s) => (s + 1) as WizardStep)}
+                className="h-9 px-4 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
               >
-                <FileText className="h-4 w-4" />
-                <span>Lihat Output Form CMT</span>
+                <span>{step === 3 ? 'Output Form CMT' : 'Selanjutnya'}</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
             )}
             <button
@@ -1565,7 +1555,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
               className="h-9 px-5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
             >
               <Check className="h-4 w-4" />
-              <span>Simpan Quotation ke Database</span>
+              <span>Simpan ke Database</span>
             </button>
           </div>
         </div>
