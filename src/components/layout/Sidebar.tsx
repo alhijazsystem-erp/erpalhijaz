@@ -856,6 +856,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     })}
                   </div>
 
+                  {/* SEKSI 1B: GERBANG AWAL MARKETING & SALES */}
+                  <div className="space-y-0.5">
+                    <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">
+                      Gerbang Awal &amp; Marketing
+                    </p>
+
+                    {renderAccordionGroup({
+                      id: 'marketing',
+                      label: 'Marketing & Sales',
+                      icon: TrendingUp,
+                      childTabs: ['marketing_sales_hub', 'marketing'],
+                      children: (
+                        <>
+                          {renderMenuItem({ tab: 'marketing_sales_hub', label: 'Gerbang Sales & Marketing', icon: TrendingUp })}
+                          {renderMenuItem({ tab: 'marketing', label: 'Ranking Tim Marketing', icon: Award })}
+                        </>
+                      ),
+                    })}
+                  </div>
+
                   {/* SEKSI 2: ALUR PRODUKSI & GUDANG */}
                   <div className="space-y-0.5">
                     <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">
@@ -970,24 +990,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     })}
                   </div>
 
-                  {/* SEKSI 3: BISNIS, KEUANGAN & HRD */}
+                  {/* SEKSI 3: KEUANGAN, HRD & MANAJEMEN */}
                   <div className="space-y-0.5">
                     <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-white/45">
-                      Bisnis, Keuangan &amp; HRD
+                      Keuangan, HRD &amp; Manajemen
                     </p>
-
-                    {renderAccordionGroup({
-                      id: 'marketing',
-                      label: 'Marketing & Sales',
-                      icon: TrendingUp,
-                      childTabs: ['marketing_sales_hub', 'marketing'],
-                      children: (
-                        <>
-                          {renderMenuItem({ tab: 'marketing_sales_hub', label: 'Gerbang Sales & Marketing', icon: TrendingUp })}
-                          {renderMenuItem({ tab: 'marketing', label: 'Ranking Tim Marketing', icon: Award })}
-                        </>
-                      ),
-                    })}
 
                     {renderAccordionGroup({
                       id: 'finance',
