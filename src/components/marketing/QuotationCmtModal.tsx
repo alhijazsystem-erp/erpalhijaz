@@ -25,6 +25,7 @@ import {
   createDefaultCmtAgreement,
   QuotationApprovalStatus,
   QuotationArticleRow,
+  QuotationOrderNature,
   QuotationSizeEntry,
   QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
@@ -111,6 +112,8 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
           ];
     return {
       ...initialItem,
+      orderNature: initialItem.orderNature || 'NEW',
+      ownerApprovalStatus: initialItem.ownerApprovalStatus || 'DRAFT',
       revisionNo: initialItem.revisionNo || 1,
       revisionReason: initialItem.revisionReason || '',
       revisionHistory: initialItem.revisionHistory || [],
@@ -288,8 +291,18 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
         .filter((s) => s.label.trim().toUpperCase() === lbl)
         .reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
 
+    const nextOrderNature = draft.orderNature || 'NEW';
+    const nextOwnerStatus =
+      nextOrderNature === 'REPEAT'
+        ? 'APPROVED_OWNER'
+        : !draft.ownerApprovalStatus || draft.ownerApprovalStatus === 'DRAFT'
+          ? 'WAITING_OWNER'
+          : draft.ownerApprovalStatus;
+
     const finalItem: QuotationWaitingListItem = {
       ...draft,
+      orderNature: nextOrderNature,
+      ownerApprovalStatus: nextOwnerStatus,
       customSizes: sizes,
       sizeBreakdown: {
         S: getQtyByLabel('S'),
@@ -547,6 +560,59 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
             </div>
           )}
 
+          {draft.ownerApprovalStatus === 'REVISE_PRICE_OWNER' && (
+            <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-xs flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-bold">
+                  Revisi Harga dari Owner: {formatRupiah(draft.ownerRevisedPrice || 0)}/pcs
+                </div>
+                {draft.ownerApprovalNote && (
+                  <div className="text-amber-800 mt-0.5">Catatan Owner: {draft.ownerApprovalNote}</div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft((p) => ({
+                    ...p,
+                    unitPrice: p.ownerRevisedPrice || p.unitPrice,
+                    ownerApprovalStatus: 'WAITING_OWNER',
+                    revisionNo: (p.revisionNo || 1) + 1,
+                    buyerApproval: 'PENDING',
+                  }))
+                }
+                className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold cursor-pointer"
+              >
+                Terapkan Harga Revisi &amp; Ajukan Ulang
+              </button>
+            </div>
+          )}
+
+          {draft.ownerApprovalStatus === 'REJECTED_OWNER' && (
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-900 text-xs flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="font-bold">Quotation Ditolak oleh Owner</div>
+                {draft.ownerApprovalNote && (
+                  <div className="text-rose-700 mt-0.5">Alasan: {draft.ownerApprovalNote}</div>
+                )}
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft((p) => ({
+                    ...p,
+                    ownerApprovalStatus: 'WAITING_OWNER',
+                    revisionNo: (p.revisionNo || 1) + 1,
+                    buyerApproval: 'PENDING',
+                  }))
+                }
+                className="h-8 px-3 rounded-lg bg-slate-900 text-white font-semibold cursor-pointer"
+              >
+                Ajukan Ulang ke Owner
+              </button>
+            </div>
+          )}
+
           {/* STEP 1: BUYER, ARTIKEL, WARNA & SIZE */}
           {step === 1 && (
             <div className="space-y-5">
@@ -653,7 +719,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </p>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       No. Quotation
@@ -701,6 +767,24 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       }
                       className={INPUT_BASE}
                     />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Tipe Order
+                    </label>
+                    <select
+                      value={draft.orderNature || 'NEW'}
+                      onChange={(e) =>
+                        setDraft((p) => ({
+                          ...p,
+                          orderNature: e.target.value as QuotationOrderNature,
+                        }))
+                      }
+                      className={`${INPUT_BASE} font-semibold`}
+                    >
+                      <option value="NEW">Order Baru (Wajib ACC Owner)</option>
+                      <option value="REPEAT">Repeat Order</option>
+                    </select>
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1.5">

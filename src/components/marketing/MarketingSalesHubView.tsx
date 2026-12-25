@@ -236,6 +236,8 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     const draftItem: QuotationWaitingListItem = {
       id: `quo-${Date.now()}`,
       quotationNo: `QUO/AHG/${new Date().getFullYear()}/${seq}`,
+      orderNature: 'NEW',
+      ownerApprovalStatus: 'WAITING_OWNER',
       buyerName: '',
       buyerPhone: '',
       buyerAddress: '',
@@ -276,7 +278,22 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
         quotationItems: nextQuotations,
         ...(newBuyerProfile ? { buyerProfiles: nextBuyers } : {}),
       },
-      `Quotation ${savedItem.quotationNo} tersimpan ke database!`
+      savedItem.orderNature === 'NEW' && savedItem.ownerApprovalStatus === 'WAITING_OWNER'
+        ? `Quotation ${savedItem.quotationNo} tersimpan & notifikasi ACC dikirim ke Dashboard Owner!`
+        : `Quotation ${savedItem.quotationNo} tersimpan ke database!`
+    );
+  };
+
+  const handleRequestOwnerApproval = (q: QuotationWaitingListItem) => {
+    const nextQuotations = quotations.map((item) =>
+      item.id === q.id
+        ? { ...item, ownerApprovalStatus: 'WAITING_OWNER' as const, updatedAt: new Date().toISOString() }
+        : item
+    );
+    setQuotations(nextQuotations);
+    persistSopData(
+      { ...sopData, quotationItems: nextQuotations },
+      `Permintaan ACC Quotation ${q.quotationNo} dikirim ke Dashboard Owner!`
     );
   };
 
@@ -633,8 +650,37 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                           Rev #{q.revisionNo || 1}
                         </span>
                         <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold">
-                          {q.businessModel || 'CMT'}
+                          {q.businessModel || 'CMT'} &bull; {(q.orderNature || 'NEW') === 'NEW' ? 'ORDER BARU' : 'REPEAT'}
                         </span>
+                        {(() => {
+                          const ownerSt = q.ownerApprovalStatus || ((q.orderNature || 'NEW') === 'REPEAT' ? 'APPROVED_OWNER' : 'WAITING_OWNER');
+                          if (ownerSt === 'APPROVED_OWNER') {
+                            return (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                                ACC Owner &check;
+                              </span>
+                            );
+                          }
+                          if (ownerSt === 'REVISE_PRICE_OWNER') {
+                            return (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900">
+                                Revisi Harga Owner: {formatRupiah(q.ownerRevisedPrice || 0)}
+                              </span>
+                            );
+                          }
+                          if (ownerSt === 'REJECTED_OWNER') {
+                            return (
+                              <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
+                                Ditolak Owner
+                              </span>
+                            );
+                          }
+                          return (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 text-sky-800">
+                              Menunggu ACC Owner
+                            </span>
+                          );
+                        })()}
                         <span
                           className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             q.buyerApproval === 'APPROVED'
@@ -655,6 +701,11 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                           </span>
                         )}
                       </div>
+                      {q.ownerApprovalNote && (
+                        <div className="text-[11px] text-rose-700 font-semibold">
+                          Catatan Owner: {q.ownerApprovalNote}
+                        </div>
+                      )}
                       {q.revisionReason && (
                         <div className="text-[11px] text-amber-800 font-medium">
                           Catatan Revisi/Status: {q.revisionReason}
@@ -696,6 +747,32 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                         <span className="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold">
                           PO: {q.convertedToPoCode}
                         </span>
+                      ) : (q.orderNature || 'NEW') === 'NEW' && q.ownerApprovalStatus !== 'APPROVED_OWNER' ? (
+                        <>
+                          {q.ownerApprovalStatus !== 'WAITING_OWNER' && (
+                            <button
+                              type="button"
+                              onClick={() => handleRequestOwnerApproval(q)}
+                              className="h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                            >
+                              <span>Ajukan ACC Owner</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled
+                            title="Order baru wajib di-approve Owner terlebih dahulu sebelum masuk ke Fix Order"
+                            className="h-8 px-3 rounded-lg bg-slate-200 text-slate-500 font-bold flex items-center gap-1.5 cursor-not-allowed"
+                          >
+                            <span>
+                              {q.ownerApprovalStatus === 'REJECTED_OWNER'
+                                ? 'Ditolak Owner'
+                                : q.ownerApprovalStatus === 'REVISE_PRICE_OWNER'
+                                  ? 'Perlu Revisi Harga'
+                                  : 'Terkunci (ACC Owner)'}
+                            </span>
+                          </button>
+                        </>
                       ) : (
                         <button
                           type="button"

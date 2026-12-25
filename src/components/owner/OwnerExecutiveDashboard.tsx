@@ -91,6 +91,7 @@ import {
 } from '@/lib/hppService';
 import { DataTablePagination } from '@/components/common/DataTablePagination';
 import { WebsiteVisitorAnalyticsSuite } from '@/components/analytics/WebsiteVisitorAnalyticsSuite';
+import { OwnerQuotationApprovalBanner } from '@/components/owner/OwnerQuotationApprovalBanner';
 
 interface OwnerExecutiveDashboardProps {
   orders: MockOrder[];
@@ -992,6 +993,13 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
           </div>
         </div>
       </div>
+
+      {/* Notifikasi Approval Quotation Order Baru untuk Owner */}
+      {['owner', 'admin'].includes(currentRole) && (
+        <OwnerQuotationApprovalBanner
+          onOpenQuotations={onNavigateTab ? () => onNavigateTab('mkt_quotation') : undefined}
+        />
+      )}
 
       {/* Mobile-Friendly Period Selector Bar (Khusus Layar HP / Smartphone) */}
       <div className="md:hidden flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-2xl bg-[#2A1810] border border-[#3E2418] shadow-sm text-xs">

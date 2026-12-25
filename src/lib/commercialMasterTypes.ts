@@ -264,6 +264,13 @@ export function createInitialArMonitoringItems(): CustomerArMonitoringItem[] {
 }
 
 export type QuotationApprovalStatus = 'PENDING' | 'APPROVED' | 'REVISION' | 'REJECTED';
+export type QuotationOrderNature = 'NEW' | 'REPEAT';
+export type OwnerQuotationApprovalStatus =
+  | 'DRAFT'
+  | 'WAITING_OWNER'
+  | 'APPROVED_OWNER'
+  | 'REVISE_PRICE_OWNER'
+  | 'REJECTED_OWNER';
 
 export interface CmtChecklistRow {
   id: string;
@@ -366,6 +373,11 @@ export interface QuotationSizeEntry {
 export interface QuotationWaitingListItem {
   id: string;
   quotationNo: string;
+  orderNature?: QuotationOrderNature;
+  ownerApprovalStatus?: OwnerQuotationApprovalStatus;
+  ownerRevisedPrice?: number;
+  ownerApprovalNote?: string;
+  ownerReviewedAt?: string;
   revisionNo?: number;
   revisionReason?: string;
   revisionHistory?: QuotationRevisionSnapshot[];
@@ -403,6 +415,8 @@ export function createInitialQuotationItems(): QuotationWaitingListItem[] {
     {
       id: 'quo-001',
       quotationNo: 'QUO/AHG/2026/12-001',
+      orderNature: 'NEW',
+      ownerApprovalStatus: 'WAITING_OWNER',
       revisionNo: 1,
       revisionReason: '',
       revisionHistory: [],
