@@ -4,7 +4,6 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   X,
   Printer,
-  FileText,
   Plus,
   Trash2,
   Camera,
@@ -15,9 +14,6 @@ import {
   ShieldAlert,
   ArrowRight,
   ArrowLeft,
-  Users,
-  Wallet,
-  ClipboardCheck,
 } from 'lucide-react';
 import {
   BUYER_ORDER_CATEGORY_OPTIONS,
@@ -85,6 +81,9 @@ const SECTION_LABELS: Record<SectionKey, string> = {
   proses: 'Proses',
   delivery: 'Delivery',
 };
+
+const INPUT_BASE =
+  'w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-50/60 text-[13px] text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-slate-400 focus:outline-hidden transition-colors';
 
 export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   initialItem,
@@ -232,7 +231,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     if (!draft.buyerName.trim()) missing.push('Factory / Buyer');
     if (!draft.articleName.trim()) missing.push('Nama Pekerjaan / Artikel');
     if (missing.length > 0) {
-      setValidationError(`Wajib isi ${missing.join(' dan ')} sebelum menyimpan ke database.`);
+      setValidationError(`Mohon lengkapi ${missing.join(' dan ')} terlebih dahulu.`);
       setStep(1);
       return;
     }
@@ -328,11 +327,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   const renderChecklistEditor = (secKey: SectionKey) => {
     const section = agreement[secKey];
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
-        <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-          <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wide">
-            {SECTION_LABELS[secKey]}
-          </h4>
+      <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden shadow-2xs">
+        <div className="bg-slate-50/80 px-4 py-2.5 border-b border-slate-200/80 flex items-center justify-between">
+          <h4 className="font-semibold text-slate-800 text-[13px]">{SECTION_LABELS[secKey]}</h4>
           <button
             type="button"
             onClick={() =>
@@ -347,7 +344,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 },
               }))
             }
-            className="px-2.5 py-1 rounded-lg bg-[#2A1810] text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+            className="px-2.5 py-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold flex items-center gap-1 cursor-pointer transition-colors"
           >
             <Plus className="h-3 w-3" /> Tambah
           </button>
@@ -355,7 +352,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
         <div className="divide-y divide-slate-100">
           {section.items.map((row: CmtChecklistRow) => (
-            <div key={row.id} className="px-3 py-2 flex items-center gap-2 hover:bg-slate-50/70">
+            <div key={row.id} className="px-3.5 py-2 flex items-center gap-2.5 hover:bg-slate-50/60">
               <input
                 type="text"
                 value={row.label}
@@ -370,57 +367,61 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     },
                   }))
                 }
-                className="flex-1 min-w-0 h-8 px-2 rounded-lg border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white text-xs text-slate-800"
+                className="flex-1 min-w-0 h-8 px-2 rounded-md border border-transparent hover:border-slate-200 focus:border-slate-300 focus:bg-white text-[12.5px] text-slate-700 focus:outline-hidden"
               />
-              <div className="flex items-center gap-1 shrink-0">
-                {(['Buyer', 'Garment'] as const).map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() =>
-                      updateAgreement((prev) => ({
-                        ...prev,
-                        [secKey]: {
-                          ...prev[secKey],
-                          items: prev[secKey].items.map((x) =>
-                            x.id === row.id ? { ...x, handler: opt } : x
-                          ),
-                        },
-                      }))
-                    }
-                    className={`px-2.5 h-7 rounded-lg text-[11px] font-bold border cursor-pointer transition ${
-                      row.handler === opt
-                        ? opt === 'Buyer'
-                          ? 'bg-sky-600 text-white border-sky-600'
-                          : 'bg-orange-600 text-white border-orange-600'
-                        : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-100'
-                    }`}
-                  >
-                    {opt}
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateAgreement((prev) => ({
-                      ...prev,
-                      [secKey]: {
-                        ...prev[secKey],
-                        items: prev[secKey].items.filter((x) => x.id !== row.id),
-                      },
-                    }))
-                  }
-                  className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
-                  title="Hapus baris"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+              {/* Segmented Control Lembut: Buyer / Garment */}
+              <div className="inline-flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200/70 shrink-0">
+                {(['Buyer', 'Garment'] as const).map((opt) => {
+                  const active = row.handler === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() =>
+                        updateAgreement((prev) => ({
+                          ...prev,
+                          [secKey]: {
+                            ...prev[secKey],
+                            items: prev[secKey].items.map((x) =>
+                              x.id === row.id ? { ...x, handler: opt } : x
+                            ),
+                          },
+                        }))
+                      }
+                      className={`px-2.5 h-6 rounded-md text-[11px] font-semibold cursor-pointer transition-all ${
+                        active
+                          ? opt === 'Buyer'
+                            ? 'bg-white text-sky-700 shadow-xs ring-1 ring-slate-200'
+                            : 'bg-white text-orange-700 shadow-xs ring-1 ring-slate-200'
+                          : 'text-slate-500 hover:text-slate-800'
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  );
+                })}
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  updateAgreement((prev) => ({
+                    ...prev,
+                    [secKey]: {
+                      ...prev[secKey],
+                      items: prev[secKey].items.filter((x) => x.id !== row.id),
+                    },
+                  }))
+                }
+                className="p-1 text-slate-300 hover:text-rose-600 cursor-pointer transition-colors"
+                title="Hapus baris"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
             </div>
           ))}
         </div>
 
-        <div className="p-2.5 bg-slate-50/70 border-t border-slate-200">
+        <div className="p-2.5 bg-slate-50/50 border-t border-slate-100">
           <input
             type="text"
             placeholder={`Catatan khusus ${SECTION_LABELS[secKey]} (opsional)...`}
@@ -431,7 +432,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 [secKey]: { ...prev[secKey], specialInstruction: e.target.value },
               }))
             }
-            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs text-slate-700 placeholder:text-slate-400 focus:border-slate-400 focus:outline-hidden"
           />
         </div>
       </div>
@@ -439,27 +440,29 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
-      <div className="bg-white w-full max-w-5xl rounded-3xl shadow-2xl border border-slate-200 flex flex-col max-h-[94vh] overflow-hidden">
-        {/* Modal Header */}
-        <div className="bg-[#2A1810] text-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-orange-300">
-                {isNew ? 'Penawaran Baru' : draft.quotationNo}
+    <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+      <div className="bg-white w-full max-w-5xl rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden">
+        {/* Clean, Calm Enterprise Modal Header */}
+        <div className="bg-white border-b border-slate-200 px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500">
+              <span className="font-mono font-semibold text-slate-800">
+                {isNew ? 'Quotation Baru' : draft.quotationNo}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-white/15 text-white text-[10px] font-bold">
+              <span>&bull;</span>
+              <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-medium">
                 Rev #{draft.revisionNo || 1}
               </span>
-              <span className="px-2 py-0.5 rounded-md bg-orange-600 text-white text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-md bg-orange-50 text-orange-700 font-medium border border-orange-200/70">
                 {draft.businessModel || 'CMT'}
               </span>
-              <span className="text-[11px] text-orange-100/80">
+              <span className="hidden sm:inline text-slate-400">|</span>
+              <span className="hidden sm:inline font-medium text-slate-600">
                 {totalOrderQtyAllRows.toLocaleString('id-ID')} Pcs &bull;{' '}
                 {formatRupiah(totalContractValueAllRows)}
               </span>
             </div>
-            <h2 className="text-base sm:text-lg font-extrabold mt-0.5">
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
               Form Penawaran &amp; Perjanjian Pekerjaan CMT
             </h2>
           </div>
@@ -467,44 +470,56 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer transition-colors"
           >
-            <X className="h-4 w-4" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Clean 4-Step Stepper Bar */}
-        <div className="bg-slate-50 border-b border-slate-200 px-4 sm:px-5 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
+        {/* Calm Numbered Stepper */}
+        <div className="bg-slate-50/80 border-b border-slate-200 px-5 sm:px-6 py-2.5 flex items-center gap-2 overflow-x-auto no-scrollbar">
           {[
-            { num: 1 as WizardStep, label: '1. Buyer & Artikel', icon: Users },
-            { num: 2 as WizardStep, label: '2. Harga, Reject & Bayar', icon: Wallet },
-            { num: 3 as WizardStep, label: '3. Rincian Pengerjaan', icon: ClipboardCheck },
-            { num: 4 as WizardStep, label: '4. Output Form CMT', icon: FileText },
-          ].map((s) => {
-            const Icon = s.icon;
+            { num: 1 as WizardStep, label: 'Buyer & Artikel' },
+            { num: 2 as WizardStep, label: 'Harga, Reject & Bayar' },
+            { num: 3 as WizardStep, label: 'Rincian Pengerjaan' },
+            { num: 4 as WizardStep, label: 'Output Form CMT' },
+          ].map((s, idx) => {
             const active = step === s.num;
+            const passed = step > s.num;
             return (
-              <button
-                key={s.num}
-                type="button"
-                onClick={() => setStep(s.num)}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
-                  active
-                    ? 'bg-orange-600 text-white shadow-xs'
-                    : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                <span>{s.label}</span>
-              </button>
+              <React.Fragment key={s.num}>
+                <button
+                  type="button"
+                  onClick={() => setStep(s.num)}
+                  className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-all cursor-pointer shrink-0 ${
+                    active
+                      ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200'
+                      : 'text-slate-500 hover:text-slate-800 hover:bg-white/60'
+                  }`}
+                >
+                  <span
+                    className={`w-5 h-5 rounded-full inline-flex items-center justify-center text-[11px] font-bold ${
+                      active
+                        ? 'bg-orange-600 text-white'
+                        : passed
+                          ? 'bg-emerald-100 text-emerald-700'
+                          : 'bg-slate-200 text-slate-600'
+                    }`}
+                  >
+                    {passed ? <Check className="h-3 w-3" /> : s.num}
+                  </span>
+                  <span>{s.label}</span>
+                </button>
+                {idx < 3 && <div className="h-px w-4 bg-slate-200 shrink-0 hidden sm:block" />}
+              </React.Fragment>
             );
           })}
         </div>
 
-        {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 text-xs bg-slate-50/40">
+        {/* Modal Body — Soft Surface & Generous Breathing Room */}
+        <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-5 bg-slate-50/50">
           {validationError && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-800 font-bold flex items-center gap-2">
+            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center gap-2.5">
               <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0" />
               <span>{validationError}</span>
             </div>
@@ -512,18 +527,21 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
           {/* STEP 1: BUYER, ARTIKEL, WARNA & SIZE */}
           {step === 1 && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* Data Buyer */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                    Data Factory / Buyer
-                  </h3>
+              <section className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100">
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">Informasi Factory / Buyer</h3>
+                    <p className="text-xs text-slate-500">
+                      Pilih dari database buyer atau isi data baru di bawah.
+                    </p>
+                  </div>
                   {buyerProfiles.length > 0 && (
                     <select
                       defaultValue=""
                       onChange={(e) => handleSelectExistingBuyer(e.target.value)}
-                      className="h-8 px-2.5 rounded-lg border border-orange-300 bg-orange-50 text-orange-900 font-semibold text-xs"
+                      className="h-9 px-3 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 font-medium text-xs focus:bg-white focus:border-slate-400 focus:outline-hidden"
                     >
                       <option value="" disabled>
                         Ambil dari Database Buyer...
@@ -537,10 +555,10 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Factory / Buyer <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Factory / Buyer <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -549,38 +567,40 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         setValidationError(null);
                         setDraft((p) => ({ ...p, buyerName: e.target.value }));
                       }}
-                      placeholder="Nama PT / Brand / Owner..."
-                      className={`w-full h-9 px-3 rounded-xl border bg-white font-semibold ${
+                      placeholder="Nama PT / Brand / Owner"
+                      className={`${INPUT_BASE} font-medium ${
                         validationError && !draft.buyerName.trim()
-                          ? 'border-rose-400 ring-2 ring-rose-200'
-                          : 'border-slate-200'
+                          ? 'border-rose-400 bg-rose-50/30'
+                          : ''
                       }`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">No. HP / WhatsApp</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      No. HP / WhatsApp
+                    </label>
                     <input
                       type="text"
                       value={draft.buyerPhone || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, buyerPhone: e.target.value }))}
                       placeholder="08xx-xxxx-xxxx"
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
+                      className={INPUT_BASE}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-700 mb-1">Alamat</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Alamat</label>
                     <input
                       type="text"
                       value={draft.buyerAddress || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, buyerAddress: e.target.value }))}
-                      placeholder="Alamat lengkap buyer..."
-                      className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
+                      placeholder="Alamat lengkap buyer"
+                      className={INPUT_BASE}
                     />
                   </div>
                 </div>
 
                 {!buyerExistsInMaster && draft.buyerName.trim() && (
-                  <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl cursor-pointer">
+                  <label className="inline-flex items-center gap-2 text-xs font-medium text-emerald-800 bg-emerald-50/70 border border-emerald-200/80 px-3 py-1.5 rounded-lg cursor-pointer">
                     <input
                       type="checkbox"
                       checked={saveNewBuyerToMaster}
@@ -591,59 +611,72 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     <span>Simpan buyer baru ini otomatis ke Master Buyer</span>
                   </label>
                 )}
-              </div>
+              </section>
 
               {/* Detail Artikel & Jadwal */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-                <h3 className="font-bold text-slate-900 uppercase tracking-wide">
-                  Detail Penawaran, Artikel &amp; Jadwal
-                </h3>
+              <section className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+                <div className="pb-3 border-b border-slate-100">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Detail Penawaran, Artikel &amp; Jadwal
+                  </h3>
+                  <p className="text-xs text-slate-500">
+                    Nomor quotation, model bisnis, daftar artikel, warna, dan rincian size.
+                  </p>
+                </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">No. Quotation</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      No. Quotation
+                    </label>
                     <input
                       type="text"
                       value={draft.quotationNo}
                       onChange={(e) => setDraft((p) => ({ ...p, quotationNo: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
+                      className={`${INPUT_BASE} font-mono font-semibold`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Model</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">Model</label>
                     <select
                       value={draft.businessModel || 'CMT'}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, businessModel: e.target.value as 'CMT' | 'FOB' }))
                       }
-                      className="w-full h-9 px-2 rounded-xl border border-slate-200 bg-white font-bold"
+                      className={`${INPUT_BASE} font-medium`}
                     >
                       <option value="CMT">CMT (Makloon)</option>
                       <option value="FOB">FOB (Full Order)</option>
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Berlaku Sampai</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Berlaku Sampai
+                    </label>
                     <input
                       type="date"
                       value={draft.validUntil || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, validUntil: e.target.value }))}
-                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Est. Bahan Masuk</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Est. Bahan Masuk
+                    </label>
                     <input
                       type="date"
                       value={draft.fabricInHouseDate || ''}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, fabricInHouseDate: e.target.value }))
                       }
-                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Status Buyer</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Status Buyer
+                    </label>
                     <select
                       value={draft.buyerApproval}
                       onChange={(e) =>
@@ -652,13 +685,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           buyerApproval: e.target.value as QuotationApprovalStatus,
                         }))
                       }
-                      className={`w-full h-9 px-2 rounded-xl border font-bold ${
-                        draft.buyerApproval === 'APPROVED'
-                          ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                          : draft.buyerApproval === 'REJECTED'
-                            ? 'bg-rose-50 border-rose-300 text-rose-700'
-                            : 'bg-amber-50 border-amber-300 text-amber-800'
-                      }`}
+                      className={`${INPUT_BASE} font-semibold`}
                     >
                       <option value="PENDING">PENDING</option>
                       <option value="APPROVED">APPROVED (ACC)</option>
@@ -668,10 +695,10 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-3 border-t border-slate-100">
                   <div className="col-span-2">
-                    <label className="block font-semibold text-slate-700 mb-1">
-                      Nama Pekerjaan / Artikel #1 <span className="text-rose-600">*</span>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Nama Pekerjaan / Artikel #1 <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
@@ -680,25 +707,29 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         setValidationError(null);
                         setDraft((p) => ({ ...p, articleName: e.target.value }));
                       }}
-                      placeholder="Contoh: Gamis Twill Series A..."
-                      className={`w-full h-9 px-2.5 rounded-xl border font-semibold ${
+                      placeholder="Contoh: Gamis Twill Series A"
+                      className={`${INPUT_BASE} font-medium ${
                         validationError && !draft.articleName.trim()
-                          ? 'border-rose-400 ring-2 ring-rose-200'
-                          : 'border-slate-200'
+                          ? 'border-rose-400 bg-rose-50/30'
+                          : ''
                       }`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Brand / Label</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Brand / Label
+                    </label>
                     <input
                       type="text"
                       value={draft.brandName}
                       onChange={(e) => setDraft((p) => ({ ...p, brandName: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Kategori</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Kategori
+                    </label>
                     <select
                       value={draft.category}
                       onChange={(e) =>
@@ -707,7 +738,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           category: e.target.value as BuyerOrderCategory,
                         }))
                       }
-                      className="w-full h-9 px-2 rounded-xl border border-slate-200 bg-white"
+                      className={INPUT_BASE}
                     >
                       {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
                         <option key={c} value={c}>
@@ -717,7 +748,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Jumlah / QTY (Pcs)</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Jumlah / QTY (Pcs)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -725,11 +758,13 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, estimatedQty: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-mono font-bold"
+                      className={`${INPUT_BASE} font-mono font-semibold`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Harga (Rp / Pcs)</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Harga Penawaran (Rp/Pcs)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -737,27 +772,31 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, unitPrice: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-emerald-300 bg-emerald-50/40 font-mono font-bold"
+                      className={`${INPUT_BASE} font-mono font-semibold`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Est Turun Job</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Est Turun Job
+                    </label>
                     <input
                       type="date"
                       value={draft.estTurunJob || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, estTurunJob: e.target.value }))}
-                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">Date Line (Kirim)</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Date Line (Kirim)
+                    </label>
                     <input
                       type="date"
                       value={draft.targetDeliveryDate}
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, targetDeliveryDate: e.target.value }))
                       }
-                      className="w-full h-9 px-2 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
                 </div>
@@ -766,11 +805,11 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 {(draft.extraArticles || []).map((row: QuotationArticleRow, idx: number) => (
                   <div
                     key={row.id}
-                    className="grid grid-cols-2 sm:grid-cols-8 gap-2 items-center bg-slate-50 p-2 rounded-xl border border-slate-200"
+                    className="grid grid-cols-2 sm:grid-cols-8 gap-2 items-center bg-slate-50 p-2.5 rounded-lg border border-slate-200"
                   >
                     <input
                       type="text"
-                      placeholder={`Artikel #${idx + 2}...`}
+                      placeholder={`Artikel #${idx + 2}`}
                       value={row.articleName}
                       onChange={(e) =>
                         setDraft((p) => ({
@@ -780,7 +819,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           ),
                         }))
                       }
-                      className="col-span-2 h-8 px-2 rounded-lg border border-slate-200 bg-white font-semibold"
+                      className="col-span-2 h-8 px-2.5 rounded-md border border-slate-200 bg-white text-xs font-medium"
                     />
                     <input
                       type="text"
@@ -794,7 +833,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           ),
                         }))
                       }
-                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                      className="h-8 px-2 rounded-md border border-slate-200 bg-white text-xs"
                     />
                     <select
                       value={row.category}
@@ -808,7 +847,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           ),
                         }))
                       }
-                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                      className="h-8 px-2 rounded-md border border-slate-200 bg-white text-xs"
                     >
                       {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
                         <option key={c} value={c}>
@@ -828,7 +867,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           ),
                         }))
                       }
-                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono text-right"
+                      className="h-8 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono text-right"
                     />
                     <input
                       type="number"
@@ -842,7 +881,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           ),
                         }))
                       }
-                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono text-right"
+                      className="h-8 px-2 rounded-md border border-slate-200 bg-white text-xs font-mono text-right"
                     />
                     <input
                       type="date"
@@ -855,7 +894,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           ),
                         }))
                       }
-                      className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                      className="h-8 px-2 rounded-md border border-slate-200 bg-white text-xs"
                     />
                     <button
                       type="button"
@@ -865,14 +904,14 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           extraArticles: (p.extraArticles || []).filter((x) => x.id !== row.id),
                         }))
                       }
-                      className="h-8 flex items-center justify-center text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer"
+                      className="h-8 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-md cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
                 ))}
 
-                <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() =>
@@ -893,26 +932,26 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         ],
                       }))
                     }
-                    className="h-8 px-3 rounded-xl bg-[#2A1810] text-white font-semibold flex items-center gap-1 cursor-pointer"
+                    className="h-8 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <Plus className="h-3.5 w-3.5" /> Tambah Baris Artikel
                   </button>
 
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] text-slate-500">WL / Booking Line:</span>
+                    <span className="text-xs text-slate-500">WL / Booking Line:</span>
                     <input
                       type="text"
                       value={draft.bookingLine}
                       onChange={(e) => setDraft((p) => ({ ...p, bookingLine: e.target.value }))}
-                      className="w-28 h-8 px-2 rounded-lg border border-slate-200 font-semibold"
+                      className="w-28 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs font-semibold text-slate-800"
                     />
                   </div>
                 </div>
 
                 {/* Warna, Size Dinamis, Foto */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-slate-100">
                   <div className="md:col-span-4">
-                    <label className="block font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       Jumlah Order Warna
                     </label>
                     <input
@@ -920,21 +959,26 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       placeholder="Contoh: Black (400), Sage (500)"
                       value={draft.colorBreakdown}
                       onChange={(e) => setDraft((p) => ({ ...p, colorBreakdown: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
 
-                  <div className="md:col-span-5 space-y-1.5">
-                    <label className="block font-semibold text-slate-700">
-                      Size Breakdown (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
+                  <div className="md:col-span-5 space-y-2">
+                    <label className="block text-xs font-medium text-slate-600">
+                      Size Breakdown{' '}
+                      <span className="text-slate-400">
+                        (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
+                      </span>
                     </label>
                     <div className="flex flex-wrap gap-1.5">
                       {(draft.customSizes || []).map((sz) => (
                         <div
                           key={sz.id}
-                          className="flex items-center bg-slate-50 border border-slate-200 rounded-xl px-2 py-1 gap-1"
+                          className="inline-flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 gap-1.5"
                         >
-                          <span className="text-[11px] font-bold text-slate-700">{sz.label}</span>
+                          <span className="text-[11px] font-semibold text-slate-700">
+                            {sz.label}
+                          </span>
                           <input
                             type="number"
                             min={0}
@@ -947,7 +991,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                                 ),
                               }))
                             }
-                            className="w-12 h-7 px-1 rounded-lg bg-white border border-slate-200 text-right font-mono font-bold text-xs"
+                            className="w-12 h-6 px-1 rounded-md bg-white border border-slate-200 text-right font-mono font-semibold text-xs text-slate-800"
                           />
                           <button
                             type="button"
@@ -957,7 +1001,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                                 customSizes: (p.customSizes || []).filter((x) => x.id !== sz.id),
                               }))
                             }
-                            className="text-slate-400 hover:text-rose-600 text-xs font-bold px-0.5 cursor-pointer"
+                            className="text-slate-400 hover:text-rose-600 text-xs font-bold cursor-pointer"
                           >
                             &times;
                           </button>
@@ -984,7 +1028,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                             setNewSizeLabel('');
                           }
                         }}
-                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 text-xs"
+                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-hidden"
                       />
                       <button
                         type="button"
@@ -1000,7 +1044,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           }));
                           setNewSizeLabel('');
                         }}
-                        className="h-8 px-2.5 rounded-lg bg-[#2A1810] text-white font-semibold text-[11px] flex items-center gap-1 cursor-pointer shrink-0"
+                        className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Plus className="h-3 w-3" /> Size
                       </button>
@@ -1008,12 +1052,12 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </div>
 
                   <div className="md:col-span-3">
-                    <label className="block font-semibold text-slate-700 mb-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       Foto Detail Produk
                     </label>
                     <div className="flex flex-wrap items-center gap-2">
-                      <label className="h-9 px-3 rounded-xl bg-[#2A1810] text-white font-semibold flex items-center gap-1.5 cursor-pointer">
-                        <Camera className="h-3.5 w-3.5" />
+                      <label className="h-9 px-3 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors">
+                        <Camera className="h-3.5 w-3.5 text-slate-500" />
                         <span>Upload Foto</span>
                         <input
                           type="file"
@@ -1037,7 +1081,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                           <img
                             src={src}
                             alt={`Detail ${idx + 1}`}
-                            className="h-9 w-9 object-cover rounded-lg border border-slate-300"
+                            className="h-9 w-9 object-cover rounded-lg border border-slate-200"
                           />
                           <button
                             type="button"
@@ -1047,7 +1091,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                                 detailPhotos: (p.detailPhotos || []).filter((_, i) => i !== idx),
                               }))
                             }
-                            className="absolute -top-1.5 -right-1.5 bg-rose-600 text-white rounded-full w-4 h-4 flex items-center justify-center text-[10px] cursor-pointer"
+                            className="absolute -top-1.5 -right-1.5 bg-slate-800 text-white rounded-full w-4 h-4 flex items-center justify-center text-[10px] cursor-pointer"
                           >
                             &times;
                           </button>
@@ -1056,40 +1100,47 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     </div>
                   </div>
                 </div>
-              </div>
+              </section>
             </div>
           )}
 
           {/* STEP 2: HARGA, MARGIN INTERNAL, REJECT & PEMBAYARAN */}
           {step === 2 && (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {/* Guardrail Internal */}
-              <div className="bg-amber-50/80 border border-amber-200 rounded-2xl p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <section className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                   <div className="flex items-center gap-2">
-                    <ShieldAlert className="h-4 w-4 text-amber-700" />
-                    <h3 className="font-bold text-amber-950 uppercase tracking-wide">
-                      Kontrol Margin Internal &amp; Catatan Revisi (Tidak Tercetak ke Buyer)
-                    </h3>
+                    <ShieldAlert className="h-4 w-4 text-slate-500" />
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Kontrol Margin Internal &amp; Catatan Revisi
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Data ini hanya untuk internal Sales &amp; Owner (tidak ikut tercetak ke Buyer).
+                      </p>
+                    </div>
                   </div>
                   {isBelowHpp ? (
-                    <span className="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-bold">
-                      BAHAYA: Harga di Bawah HPP!
+                    <span className="px-2.5 py-1 rounded-md bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                      Harga di Bawah HPP
                     </span>
                   ) : isBelowMinPrice ? (
-                    <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[11px] font-bold">
-                      Di Bawah Harga Min Owner (Butuh ACC)
+                    <span className="px-2.5 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                      Di Bawah Harga Min Owner
                     </span>
                   ) : (
-                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">
+                    <span className="px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-semibold">
                       Margin Aman
                     </span>
                   )}
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                   <div>
-                    <label className="block font-semibold text-amber-900 mb-1">Est. HPP / Pcs (Rp)</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Est. HPP / Pcs (Rp)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -1097,11 +1148,13 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, estHppPerPcs: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-white font-mono"
+                      className={`${INPUT_BASE} font-mono`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-amber-900 mb-1">Harga Min Owner (Rp)</label>
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                      Harga Min Owner (Rp)
+                    </label>
                     <input
                       type="number"
                       min={0}
@@ -1109,11 +1162,11 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         setDraft((p) => ({ ...p, minPricePerPcs: Number(e.target.value) || 0 }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-white font-mono"
+                      className={`${INPUT_BASE} font-mono`}
                     />
                   </div>
                   <div className="sm:col-span-2">
-                    <label className="block font-semibold text-amber-900 mb-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       Alasan Revisi / Alasan Ditolak
                     </label>
                     <input
@@ -1121,20 +1174,20 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       placeholder="Misal: Buyer minta nego Rp 19.000 / Slot line penuh..."
                       value={draft.revisionReason || ''}
                       onChange={(e) => setDraft((p) => ({ ...p, revisionReason: e.target.value }))}
-                      className="w-full h-9 px-2.5 rounded-xl border border-amber-300 bg-white"
+                      className={INPUT_BASE}
                     />
                   </div>
                 </div>
-              </div>
+              </section>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wide">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <section className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+                  <h3 className="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">
                     Kesepakatan Produk Rijekt
                   </h3>
-                  <div className="grid grid-cols-2 gap-2.5">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1.5">
                         Rijekt Barang Jadi (Harga)
                       </label>
                       <input
@@ -1143,22 +1196,24 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         onChange={(e) =>
                           updateAgreement((p) => ({ ...p, rejectJadiPrice: e.target.value }))
                         }
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                        className={INPUT_BASE}
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">Instruksi</label>
+                      <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                        Instruksi
+                      </label>
                       <input
                         type="text"
                         value={agreement.rejectJadiInstruction}
                         onChange={(e) =>
                           updateAgreement((p) => ({ ...p, rejectJadiInstruction: e.target.value }))
                         }
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                        className={INPUT_BASE}
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1.5">
                         Rijekt Tidak Jadi (Harga)
                       </label>
                       <input
@@ -1167,11 +1222,13 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         onChange={(e) =>
                           updateAgreement((p) => ({ ...p, rejectTidakJadiPrice: e.target.value }))
                         }
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                        className={INPUT_BASE}
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">Instruksi</label>
+                      <label className="block text-xs font-medium text-slate-600 mb-1.5">
+                        Instruksi
+                      </label>
                       <input
                         type="text"
                         value={agreement.rejectTidakJadiInstruction}
@@ -1181,18 +1238,18 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                             rejectTidakJadiInstruction: e.target.value,
                           }))
                         }
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                        className={INPUT_BASE}
                       />
                     </div>
                   </div>
-                </div>
+                </section>
 
-                <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-                  <h3 className="font-bold text-slate-900 uppercase tracking-wide">
+                <section className="bg-white border border-slate-200/90 rounded-xl p-5 space-y-4 shadow-2xs">
+                  <h3 className="text-sm font-bold text-slate-900 pb-2 border-b border-slate-100">
                     System Pembayaran &amp; Catatan
                   </h3>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       System Pembayaran
                     </label>
                     <input
@@ -1201,11 +1258,11 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       onChange={(e) =>
                         updateAgreement((p) => ({ ...p, paymentSystem: e.target.value }))
                       }
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-semibold"
+                      className={`${INPUT_BASE} font-medium`}
                     />
                   </div>
                   <div>
-                    <label className="block font-semibold text-slate-600 mb-1">
+                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       Instruksi Khusus
                     </label>
                     <input
@@ -1215,35 +1272,37 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                         updateAgreement((p) => ({ ...p, paymentSpecialInstruction: e.target.value }))
                       }
                       placeholder="Catatan pembayaran / termin khusus..."
-                      className="w-full h-9 px-2.5 rounded-xl border border-slate-200"
+                      className={INPUT_BASE}
                     />
                   </div>
-                </div>
+                </section>
               </div>
             </div>
           )}
 
-          {/* STEP 3: RINCIAN PENGERJAAN (CHECKLIST BUYER vs GARMENT) */}
+          {/* STEP 3: RINCIAN PENGERJAAN (SEIMBANG 2 KOLOM TANPA RUANG KOSONG) */}
           {step === 3 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {renderChecklistEditor('persiapan')}
-              {renderChecklistEditor('bahanBaku')}
-              {renderChecklistEditor('proses')}
-              {renderChecklistEditor('delivery')}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start">
+              <div className="space-y-5">
+                {renderChecklistEditor('persiapan')}
+                {renderChecklistEditor('proses')}
+                {renderChecklistEditor('delivery')}
+              </div>
+              <div>{renderChecklistEditor('bahanBaku')}</div>
             </div>
           )}
 
           {/* STEP 4: OUTPUT FORM PERJANJIAN PEKERJAAN CMT */}
           {step === 4 && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between bg-orange-50 border border-orange-200 rounded-2xl p-3">
-                <span className="font-semibold text-orange-900">
-                  Preview Surat Penawaran &amp; Perjanjian Pekerjaan CMT — siap cetak atau simpan PDF.
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 bg-white border border-slate-200 rounded-xl px-4 py-3">
+                <span className="text-xs font-medium text-slate-600">
+                  Preview dokumen resmi siap cetak atau simpan PDF.
                 </span>
                 <button
                   type="button"
                   onClick={handlePrintCmtForm}
-                  className="h-9 px-4 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-4 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
                   <Printer className="h-4 w-4" />
                   <span>Cetak / Download PDF</span>
@@ -1252,7 +1311,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
               <div
                 ref={printAreaRef}
-                className="bg-white border border-slate-300 rounded-xl p-6 sm:p-8 text-slate-900 shadow-xs max-w-4xl mx-auto"
+                className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-slate-900 shadow-2xs max-w-4xl mx-auto"
               >
                 <div className="hdr flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
                   <div>
@@ -1504,14 +1563,14 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
           )}
         </div>
 
-        {/* Modal Footer */}
-        <div className="border-t border-slate-200 bg-white px-5 py-3.5 flex flex-wrap items-center justify-between gap-2">
+        {/* Clean Modal Footer */}
+        <div className="border-t border-slate-200 bg-white px-5 sm:px-6 py-3.5 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             {step > 1 ? (
               <button
                 type="button"
                 onClick={() => setStep((s) => (s - 1) as WizardStep)}
-                className="h-9 px-3.5 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold flex items-center gap-1 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <ArrowLeft className="h-3.5 w-3.5" />
                 <span>Sebelumnya</span>
@@ -1520,7 +1579,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="h-9 px-4 rounded-xl border border-slate-300 bg-white text-slate-700 font-semibold cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 text-xs font-semibold cursor-pointer transition-colors"
               >
                 Tutup
               </button>
@@ -1529,7 +1588,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
               <button
                 type="button"
                 onClick={handleCreateRevision}
-                className="h-9 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold flex items-center gap-1 cursor-pointer"
+                className="h-9 px-3.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Revisi (#{(draft.revisionNo || 1) + 1})</span>
@@ -1542,7 +1601,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
               <button
                 type="button"
                 onClick={() => setStep((s) => (s + 1) as WizardStep)}
-                className="h-9 px-4 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <span>{step === 3 ? 'Output Form CMT' : 'Selanjutnya'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -1552,7 +1611,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
               type="button"
               disabled={isSaving}
               onClick={handleSubmitSave}
-              className="h-9 px-5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              className="h-9 px-5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs transition-colors"
             >
               <Check className="h-4 w-4" />
               <span>Simpan ke Database</span>
