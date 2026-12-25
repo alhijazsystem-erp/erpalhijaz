@@ -25,6 +25,7 @@ import {
   createDefaultCmtAgreement,
   QuotationApprovalStatus,
   QuotationArticleRow,
+  QuotationSizeEntry,
   QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
 import { formatRupiah } from '@/lib/utils';
@@ -91,27 +92,42 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<'form' | 'preview'>(initialView);
   const [validationError, setValidationError] = useState<string | null>(null);
-  const [draft, setDraft] = useState<QuotationWaitingListItem>(() => ({
-    ...initialItem,
-    revisionNo: initialItem.revisionNo || 1,
-    revisionReason: initialItem.revisionReason || '',
-    revisionHistory: initialItem.revisionHistory || [],
-    validUntil:
-      initialItem.validUntil || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
-    businessModel: initialItem.businessModel || 'CMT',
-    fabricInHouseDate: initialItem.fabricInHouseDate || '',
-    estHppPerPcs: initialItem.estHppPerPcs ?? 0,
-    minPricePerPcs: initialItem.minPricePerPcs ?? 0,
-    sizeBreakdown: initialItem.sizeBreakdown || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
-    extraArticles: initialItem.extraArticles || [],
-    detailPhotos:
-      initialItem.detailPhotos && initialItem.detailPhotos.length > 0
-        ? initialItem.detailPhotos
-        : initialItem.photoUrl
-          ? [initialItem.photoUrl]
-          : [],
-    cmtAgreement: initialItem.cmtAgreement || createDefaultCmtAgreement(),
-  }));
+  const [newSizeLabel, setNewSizeLabel] = useState('');
+  const [draft, setDraft] = useState<QuotationWaitingListItem>(() => {
+    const sb = initialItem.sizeBreakdown || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 };
+    const defaultSizes: QuotationSizeEntry[] =
+      initialItem.customSizes && initialItem.customSizes.length > 0
+        ? initialItem.customSizes
+        : [
+            { id: 'sz-S', label: 'S', qty: sb.S || 0 },
+            { id: 'sz-M', label: 'M', qty: sb.M || 0 },
+            { id: 'sz-L', label: 'L', qty: sb.L || 0 },
+            { id: 'sz-XL', label: 'XL', qty: sb.XL || 0 },
+            { id: 'sz-XXL', label: 'XXL', qty: sb.XXL || 0 },
+          ];
+    return {
+      ...initialItem,
+      revisionNo: initialItem.revisionNo || 1,
+      revisionReason: initialItem.revisionReason || '',
+      revisionHistory: initialItem.revisionHistory || [],
+      validUntil:
+        initialItem.validUntil || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      businessModel: initialItem.businessModel || 'CMT',
+      fabricInHouseDate: initialItem.fabricInHouseDate || '',
+      estHppPerPcs: initialItem.estHppPerPcs ?? 0,
+      minPricePerPcs: initialItem.minPricePerPcs ?? 0,
+      sizeBreakdown: sb,
+      customSizes: defaultSizes,
+      extraArticles: initialItem.extraArticles || [],
+      detailPhotos:
+        initialItem.detailPhotos && initialItem.detailPhotos.length > 0
+          ? initialItem.detailPhotos
+          : initialItem.photoUrl
+            ? [initialItem.photoUrl]
+            : [],
+      cmtAgreement: initialItem.cmtAgreement || createDefaultCmtAgreement(),
+    };
+  });
   const [saveNewBuyerToMaster, setSaveNewBuyerToMaster] = useState<boolean>(true);
   const printAreaRef = useRef<HTMLDivElement | null>(null);
 
@@ -142,16 +158,15 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     return mainVal + extraVal;
   }, [draft.estimatedQty, draft.unitPrice, draft.extraArticles]);
 
-  const sizeTotal = useMemo(() => {
-    const sb = draft.sizeBreakdown || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 };
-    return (
-      (Number(sb.S) || 0) +
-      (Number(sb.M) || 0) +
-      (Number(sb.L) || 0) +
-      (Number(sb.XL) || 0) +
-      (Number(sb.XXL) || 0)
-    );
-  }, [draft.sizeBreakdown]);
+  const activeSizesList = useMemo(
+    () => (draft.customSizes || []).filter((s) => (Number(s.qty) || 0) > 0 && s.label.trim()),
+    [draft.customSizes]
+  );
+
+  const sizeTotal = useMemo(
+    () => (draft.customSizes || []).reduce((sum, s) => sum + (Number(s.qty) || 0), 0),
+    [draft.customSizes]
+  );
 
   const isBelowMinPrice =
     (Number(draft.minPricePerPcs) || 0) > 0 &&
@@ -241,8 +256,22 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
       };
     }
 
+    const sizes = draft.customSizes || [];
+    const getQtyByLabel = (lbl: string) =>
+      sizes
+        .filter((s) => s.label.trim().toUpperCase() === lbl)
+        .reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
+
     const finalItem: QuotationWaitingListItem = {
       ...draft,
+      customSizes: sizes,
+      sizeBreakdown: {
+        S: getQtyByLabel('S'),
+        M: getQtyByLabel('M'),
+        L: getQtyByLabel('L'),
+        XL: getQtyByLabel('XL'),
+        XXL: getQtyByLabel('XXL'),
+      },
       photoUrl: draft.detailPhotos?.[0] || draft.photoUrl || '',
       updatedAt: new Date().toISOString(),
     };
@@ -907,37 +936,87 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
                     />
                   </div>
-                  <div className="md:col-span-5">
-                    <label className="block font-semibold text-slate-700 mb-1">
+                  <div className="md:col-span-5 space-y-1.5">
+                    <label className="block font-semibold text-slate-700">
                       Estimasi Size Breakdown (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
                     </label>
-                    <div className="grid grid-cols-5 gap-1.5">
-                      {(['S', 'M', 'L', 'XL', 'XXL'] as const).map((sz) => (
-                        <div key={sz} className="relative">
-                          <span className="absolute left-1.5 top-2 text-[10px] font-bold text-slate-400">
-                            {sz}
-                          </span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(draft.customSizes || []).map((sz) => (
+                        <div
+                          key={sz.id}
+                          className="flex items-center bg-white border border-slate-200 rounded-xl px-2 py-1 gap-1"
+                        >
+                          <span className="text-[11px] font-bold text-slate-700">{sz.label}</span>
                           <input
                             type="number"
                             min={0}
-                            value={draft.sizeBreakdown?.[sz] ?? 0}
+                            value={sz.qty}
                             onChange={(e) =>
                               setDraft((p) => ({
                                 ...p,
-                                sizeBreakdown: {
-                                  S: p.sizeBreakdown?.S ?? 0,
-                                  M: p.sizeBreakdown?.M ?? 0,
-                                  L: p.sizeBreakdown?.L ?? 0,
-                                  XL: p.sizeBreakdown?.XL ?? 0,
-                                  XXL: p.sizeBreakdown?.XXL ?? 0,
-                                  [sz]: Number(e.target.value) || 0,
-                                },
+                                customSizes: (p.customSizes || []).map((x) =>
+                                  x.id === sz.id ? { ...x, qty: Number(e.target.value) || 0 } : x
+                                ),
                               }))
                             }
-                            className="w-full h-9 pl-6 pr-1.5 rounded-xl border border-slate-200 bg-white text-right font-mono font-bold"
+                            className="w-12 h-7 px-1 rounded-lg bg-slate-50 border border-slate-200 text-right font-mono font-bold text-xs"
                           />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft((p) => ({
+                                ...p,
+                                customSizes: (p.customSizes || []).filter((x) => x.id !== sz.id),
+                              }))
+                            }
+                            className="text-slate-400 hover:text-rose-600 text-xs font-bold px-0.5 cursor-pointer"
+                            title={`Hapus size ${sz.label}`}
+                          >
+                            &times;
+                          </button>
                         </div>
                       ))}
+                    </div>
+                    <div className="flex items-center gap-1.5 pt-0.5">
+                      <input
+                        type="text"
+                        placeholder="Tambah size (misal: 3XL, 4XL, All Size)..."
+                        value={newSizeLabel}
+                        onChange={(e) => setNewSizeLabel(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && newSizeLabel.trim()) {
+                            e.preventDefault();
+                            const lbl = newSizeLabel.trim().toUpperCase();
+                            setDraft((p) => ({
+                              ...p,
+                              customSizes: [
+                                ...(p.customSizes || []),
+                                { id: `sz-${Date.now()}`, label: lbl, qty: 0 },
+                              ],
+                            }));
+                            setNewSizeLabel('');
+                          }
+                        }}
+                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!newSizeLabel.trim()) return;
+                          const lbl = newSizeLabel.trim().toUpperCase();
+                          setDraft((p) => ({
+                            ...p,
+                            customSizes: [
+                              ...(p.customSizes || []),
+                              { id: `sz-${Date.now()}`, label: lbl, qty: 0 },
+                            ],
+                          }));
+                          setNewSizeLabel('');
+                        }}
+                        className="h-8 px-2.5 rounded-lg bg-[#2A1810] text-white font-semibold text-[11px] flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Plus className="h-3 w-3" /> Size
+                      </button>
                     </div>
                   </div>
                   <div className="md:col-span-3">
@@ -1299,11 +1378,10 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       {draft.bookingLine || '-'}
                     </div>
                   )}
-                  {sizeTotal > 0 && draft.sizeBreakdown && (
+                  {activeSizesList.length > 0 && (
                     <div>
-                      <b>Estimasi Size:</b> S ({draft.sizeBreakdown.S}), M ({draft.sizeBreakdown.M}),
-                      L ({draft.sizeBreakdown.L}), XL ({draft.sizeBreakdown.XL}), XXL (
-                      {draft.sizeBreakdown.XXL})
+                      <b>Size Dipilih:</b>{' '}
+                      {activeSizesList.map((s) => `${s.label} (${s.qty})`).join(', ')}
                     </div>
                   )}
                   {draft.fabricInHouseDate && (

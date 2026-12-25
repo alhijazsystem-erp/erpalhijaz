@@ -357,6 +357,12 @@ export interface QuotationRevisionSnapshot {
   note: string;
 }
 
+export interface QuotationSizeEntry {
+  id: string;
+  label: string;
+  qty: number;
+}
+
 export interface QuotationWaitingListItem {
   id: string;
   quotationNo: string;
@@ -376,6 +382,7 @@ export interface QuotationWaitingListItem {
   category: BuyerOrderCategory;
   estimatedQty: number;
   sizeBreakdown?: { S: number; M: number; L: number; XL: number; XXL: number };
+  customSizes?: QuotationSizeEntry[];
   extraArticles?: QuotationArticleRow[];
   colorBreakdown: string;
   bookingLine: string;
