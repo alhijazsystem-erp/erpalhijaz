@@ -16,7 +16,8 @@ import {
   CheckCircle2,
   AlertTriangle,
   Clock,
-  Camera,
+  FileText,
+  Edit3,
 } from 'lucide-react';
 import {
   GarmentSopOrder,
@@ -24,13 +25,13 @@ import {
   INITIAL_GARMENT_SOP_DATA,
 } from '@/lib/garmentSopTypes';
 import {
-  BUYER_ORDER_CATEGORY_OPTIONS,
-  BuyerOrderCategory,
   CommercialBrandMaster,
   CommercialBuyerProfile,
   CommercialSupplierProfile,
   computeArSummary,
+  createDefaultCmtAgreement,
   createInitialArMonitoringItems,
+  createInitialBuyerProfiles,
   createInitialQuotationItems,
   CustomerArMonitoringItem,
   QuotationApprovalStatus,
@@ -42,6 +43,7 @@ import {
 } from '@/lib/commercialFixOrderTypes';
 import { CommercialFixOrderView } from '@/components/production/CommercialFixOrderView';
 import { CommercialMasterDatabaseView } from '@/components/production/CommercialMasterDatabaseView';
+import { QuotationCmtModal } from '@/components/marketing/QuotationCmtModal';
 import { formatRupiah } from '@/lib/utils';
 
 export type MarketingHubSubTab =
@@ -70,7 +72,11 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   const [quotations, setQuotations] = useState<QuotationWaitingListItem[]>(() =>
     createInitialQuotationItems()
   );
-  const [quoDirty, setQuoDirty] = useState(false);
+  const [quotationModal, setQuotationModal] = useState<{
+    item: QuotationWaitingListItem;
+    isNew: boolean;
+    initialView: 'form' | 'preview';
+  } | null>(null);
 
   const lastLocalMutationAtRef = useRef<number>(0);
   const isSavingRef = useRef<boolean>(false);
@@ -211,27 +217,61 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     [orderPipelines]
   );
 
-  const handleAddQuotation = () => {
+  const buyerProfiles = useMemo(
+    () =>
+      sopData.buyerProfiles && sopData.buyerProfiles.length > 0
+        ? sopData.buyerProfiles
+        : createInitialBuyerProfiles(),
+    [sopData.buyerProfiles]
+  );
+
+  const handleOpenNewQuotationModal = () => {
     const seq = String(quotations.length + 1).padStart(3, '0');
-    const created: QuotationWaitingListItem = {
+    const draftItem: QuotationWaitingListItem = {
       id: `quo-${Date.now()}`,
       quotationNo: `QUO/AHG/${new Date().getFullYear()}/${seq}`,
-      buyerName: 'Buyer Baru',
+      buyerName: '',
+      buyerPhone: '',
+      buyerAddress: '',
       brandName: '',
-      articleName: 'Artikel Baru',
+      articleName: '',
       category: 'Gamis',
       estimatedQty: 500,
       colorBreakdown: '',
       bookingLine: 'Line 1',
       unitPrice: 20000,
+      estTurunJob: new Date().toISOString().slice(0, 10),
       targetDeliveryDate: new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10),
       buyerApproval: 'PENDING',
       photoUrl: '',
+      detailPhotos: [],
       notes: '',
+      cmtAgreement: createDefaultCmtAgreement(),
       updatedAt: new Date().toISOString(),
     };
-    setQuotations((p) => [created, ...p]);
-    setQuoDirty(true);
+    setQuotationModal({ item: draftItem, isNew: true, initialView: 'form' });
+  };
+
+  const handleSaveQuotationFromModal = (
+    savedItem: QuotationWaitingListItem,
+    newBuyerProfile?: CommercialBuyerProfile
+  ) => {
+    const exists = quotations.some((q) => q.id === savedItem.id);
+    const nextQuotations = exists
+      ? quotations.map((q) => (q.id === savedItem.id ? savedItem : q))
+      : [savedItem, ...quotations];
+    const nextBuyers = newBuyerProfile ? [newBuyerProfile, ...buyerProfiles] : buyerProfiles;
+
+    setQuotations(nextQuotations);
+    setQuotationModal(null);
+    persistSopData(
+      {
+        ...sopData,
+        quotationItems: nextQuotations,
+        ...(newBuyerProfile ? { buyerProfiles: nextBuyers } : {}),
+      },
+      `Quotation ${savedItem.quotationNo} tersimpan ke database!`
+    );
   };
 
   const handleConvertQuotationToPo = (q: QuotationWaitingListItem) => {
@@ -288,7 +328,6 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
         : item
     );
     setQuotations(updatedQuotations);
-    setQuoDirty(false);
     setSelectedOrderId(newId);
 
     persistSopData(
@@ -538,255 +577,102 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                     Quotation &amp; Waiting List (Pra-PO)
                   </h2>
                   <p className="text-[11px] text-slate-500">
-                    Catat penawaran harga, booking line, qty per warna, foto referensi, &amp; konversi 1 klik menjadi PO / Fix Order saat Buyer ACC.
+                    Klik <b>+ Buat Quotation</b> untuk mengisi data buyer &amp; penawaran dengan output <b>Form Perjanjian Pekerjaan CMT</b> dan langsung tersimpan ke database.
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleAddQuotation}
-                    className="h-9 px-3.5 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Tambah Quotation
-                  </button>
-                  <button
-                    type="button"
-                    disabled={isSaving}
-                    onClick={() => {
-                      persistSopData({ ...sopData, quotationItems: quotations }, 'Quotation / Waiting List tersimpan!');
-                      setQuoDirty(false);
-                    }}
-                    className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    {isSaving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-                    <span>{quoDirty ? 'Simpan Quotation' : 'Tersimpan'}</span>
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={handleOpenNewQuotationModal}
+                  className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                >
+                  <Plus className="h-4 w-4" /> Buat Quotation Baru
+                </button>
               </div>
 
               <div className="space-y-3">
                 {quotations.map((q) => (
-                  <div key={q.id} className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 space-y-3">
-                    <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">No. Quotation</label>
-                        <input
-                          type="text"
-                          value={q.quotationNo}
-                          onChange={(e) => {
-                            setQuotations((p) => p.map((x) => (x.id === q.id ? { ...x, quotationNo: e.target.value } : x)));
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Buyer</label>
-                        <input
-                          type="text"
-                          value={q.buyerName}
-                          onChange={(e) => {
-                            setQuotations((p) => p.map((x) => (x.id === q.id ? { ...x, buyerName: e.target.value } : x)));
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-semibold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Brand</label>
-                        <input
-                          type="text"
-                          value={q.brandName}
-                          onChange={(e) => {
-                            setQuotations((p) => p.map((x) => (x.id === q.id ? { ...x, brandName: e.target.value } : x)));
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Artikel / Produk</label>
-                        <input
-                          type="text"
-                          value={q.articleName}
-                          onChange={(e) => {
-                            setQuotations((p) => p.map((x) => (x.id === q.id ? { ...x, articleName: e.target.value } : x)));
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-semibold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Kategori</label>
-                        <select
-                          value={q.category}
-                          onChange={(e) => {
-                            setQuotations((p) =>
-                              p.map((x) => (x.id === q.id ? { ...x, category: e.target.value as BuyerOrderCategory } : x))
-                            );
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
-                        >
-                          {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
-                            <option key={c} value={c}>{c}</option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Status Approval Buyer</label>
-                        <select
-                          value={q.buyerApproval}
-                          onChange={(e) => {
-                            setQuotations((p) =>
-                              p.map((x) =>
-                                x.id === q.id ? { ...x, buyerApproval: e.target.value as QuotationApprovalStatus } : x
-                              )
-                            );
-                            setQuoDirty(true);
-                          }}
-                          className={`w-full h-8 px-2 rounded-lg border font-bold ${
+                  <div
+                    key={q.id}
+                    className="p-4 rounded-2xl border border-slate-200 bg-slate-50/70 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-slate-900">{q.quotationNo}</span>
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${
                             q.buyerApproval === 'APPROVED'
-                              ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
+                              ? 'bg-emerald-100 text-emerald-700'
                               : q.buyerApproval === 'REJECTED'
-                                ? 'bg-rose-50 border-rose-300 text-rose-700'
-                                : 'bg-amber-50 border-amber-300 text-amber-800'
+                                ? 'bg-rose-100 text-rose-700'
+                                : 'bg-amber-100 text-amber-800'
                           }`}
                         >
-                          <option value="PENDING">PENDING</option>
-                          <option value="APPROVED">APPROVED (ACC)</option>
-                          <option value="REVISION">REVISI</option>
-                          <option value="REJECTED">BATAL</option>
-                        </select>
+                          {q.buyerApproval}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-md bg-slate-200 text-slate-700 font-semibold">
+                          {q.bookingLine || 'Belum Booking Line'}
+                        </span>
                       </div>
+                      <div className="text-sm font-bold text-slate-900">
+                        {q.articleName} <span className="font-normal text-slate-500">({q.category})</span>
+                      </div>
+                      <div className="text-[11px] text-slate-600">
+                        Buyer: <b>{q.buyerName}</b>
+                        {q.brandName ? ` • Brand: ${q.brandName}` : ''} &bull; Qty:{' '}
+                        <b>{q.estimatedQty.toLocaleString('id-ID')} Pcs</b> &bull; Harga:{' '}
+                        <b className="text-emerald-700">{formatRupiah(q.unitPrice)}/pcs</b> &bull; Kirim:{' '}
+                        <b>{q.targetDeliveryDate || '-'}</b>
+                      </div>
+                      {q.colorBreakdown && (
+                        <div className="text-[11px] text-slate-500">Warna: {q.colorBreakdown}</div>
+                      )}
                     </div>
 
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Est. Qty (Pcs)</label>
-                        <input
-                          type="number"
-                          value={q.estimatedQty}
-                          onChange={(e) => {
-                            setQuotations((p) =>
-                              p.map((x) => (x.id === q.id ? { ...x, estimatedQty: Number(e.target.value) || 0 } : x))
-                            );
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Harga Penawaran (Rp/Pcs)</label>
-                        <input
-                          type="number"
-                          value={q.unitPrice}
-                          onChange={(e) => {
-                            setQuotations((p) =>
-                              p.map((x) => (x.id === q.id ? { ...x, unitPrice: Number(e.target.value) || 0 } : x))
-                            );
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white font-mono font-bold"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Booking Line</label>
-                        <input
-                          type="text"
-                          value={q.bookingLine}
-                          onChange={(e) => {
-                            setQuotations((p) => p.map((x) => (x.id === q.id ? { ...x, bookingLine: e.target.value } : x)));
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Target Kirim</label>
-                        <input
-                          type="date"
-                          value={q.targetDeliveryDate}
-                          onChange={(e) => {
-                            setQuotations((p) =>
-                              p.map((x) => (x.id === q.id ? { ...x, targetDeliveryDate: e.target.value } : x))
-                            );
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Rincian Warna &amp; Qty</label>
-                        <input
-                          type="text"
-                          placeholder="Black (300), Navy (200)..."
-                          value={q.colorBreakdown}
-                          onChange={(e) => {
-                            setQuotations((p) =>
-                              p.map((x) => (x.id === q.id ? { ...x, colorBreakdown: e.target.value } : x))
-                            );
-                            setQuoDirty(true);
-                          }}
-                          className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-200">
-                      <div className="flex items-center gap-2">
-                        <label className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white font-semibold flex items-center gap-1 cursor-pointer">
-                          <Camera className="h-3.5 w-3.5 text-slate-500" />
-                          <span>{q.photoUrl ? 'Ganti Foto' : 'Upload Foto Referensi'}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            className="hidden"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const reader = new FileReader();
-                              reader.onload = () => {
-                                setQuotations((p) =>
-                                  p.map((x) => (x.id === q.id ? { ...x, photoUrl: String(reader.result || '') } : x))
-                                );
-                                setQuoDirty(true);
-                              };
-                              reader.readAsDataURL(file);
-                            }}
-                          />
-                        </label>
-                        {q.photoUrl && (
-                          <span className="text-[11px] text-emerald-700 font-semibold">Foto terlampir</span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {q.convertedToPoCode ? (
-                          <span className="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold">
-                            Sudah Jadi PO: {q.convertedToPoCode}
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleConvertQuotationToPo(q)}
-                            className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                          >
-                            <ArrowRightCircle className="h-3.5 w-3.5" />
-                            <span>Konversi ke PO / Fix Order</span>
-                          </button>
-                        )}
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'form' })}
+                        className="h-8 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <Edit3 className="h-3.5 w-3.5" />
+                        <span>Edit Data</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'preview' })}
+                        className="h-8 px-3 rounded-lg bg-[#2A1810] text-white font-semibold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <FileText className="h-3.5 w-3.5" />
+                        <span>Output Form CMT</span>
+                      </button>
+                      {q.convertedToPoCode ? (
+                        <span className="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold">
+                          PO: {q.convertedToPoCode}
+                        </span>
+                      ) : (
                         <button
                           type="button"
-                          onClick={() => {
-                            setQuotations((p) => p.filter((x) => x.id !== q.id));
-                            setQuoDirty(true);
-                          }}
-                          className="h-8 px-2.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          onClick={() => handleConvertQuotationToPo(q)}
+                          className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <ArrowRightCircle className="h-3.5 w-3.5" />
+                          <span>Konversi ke PO</span>
                         </button>
-                      </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = quotations.filter((x) => x.id !== q.id);
+                          setQuotations(next);
+                          persistSopData(
+                            { ...sopData, quotationItems: next },
+                            `Quotation ${q.quotationNo} dihapus`
+                          );
+                        }}
+                        className="h-8 px-2.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -943,6 +829,19 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
             </div>
           )}
         </>
+      )}
+
+      {/* POP-UP MODAL QUOTATION & FORM PERJANJIAN CMT */}
+      {quotationModal && (
+        <QuotationCmtModal
+          initialItem={quotationModal.item}
+          isNew={quotationModal.isNew}
+          buyerProfiles={buyerProfiles}
+          initialView={quotationModal.initialView}
+          isSaving={isSaving}
+          onClose={() => setQuotationModal(null)}
+          onSave={handleSaveQuotationFromModal}
+        />
       )}
     </div>
   );

@@ -265,10 +265,85 @@ export function createInitialArMonitoringItems(): CustomerArMonitoringItem[] {
 
 export type QuotationApprovalStatus = 'PENDING' | 'APPROVED' | 'REVISION' | 'REJECTED';
 
+export interface CmtChecklistRow {
+  id: string;
+  label: string;
+  handler: 'Buyer' | 'Garment' | '';
+}
+
+export interface CmtChecklistSection {
+  items: CmtChecklistRow[];
+  specialInstruction: string;
+}
+
+export interface CmtAgreementData {
+  rejectJadiPrice: string;
+  rejectJadiInstruction: string;
+  rejectTidakJadiPrice: string;
+  rejectTidakJadiInstruction: string;
+  paymentSystem: string;
+  paymentSpecialInstruction: string;
+  persiapan: CmtChecklistSection;
+  bahanBaku: CmtChecklistSection;
+  proses: CmtChecklistSection;
+  delivery: CmtChecklistSection;
+}
+
+export function createDefaultCmtAgreement(): CmtAgreementData {
+  return {
+    rejectJadiPrice: 'Harga Normal / Potong Tagihan',
+    rejectJadiInstruction: 'Dikembalikan / dihitung sesuai kesepakatan',
+    rejectTidakJadiPrice: 'Diperbaiki (Rework)',
+    rejectTidakJadiInstruction: 'Wajib rework sebelum packing',
+    paymentSystem: 'DP 50% di awal, pelunasan saat barang siap kirim',
+    paymentSpecialInstruction: '',
+    persiapan: {
+      items: [
+        { id: 'prep-1', label: 'Sample disediakan oleh', handler: 'Buyer' },
+        { id: 'prep-2', label: 'Patrun disediakan oleh', handler: 'Garment' },
+        { id: 'prep-3', label: 'Spesifikasi ukuran disediakan oleh', handler: 'Buyer' },
+      ],
+      specialInstruction: '',
+    },
+    bahanBaku: {
+      items: [
+        { id: 'mat-1', label: 'Kain disediakan oleh', handler: 'Buyer' },
+        { id: 'mat-2', label: 'Benang jait disediakan oleh', handler: 'Garment' },
+        { id: 'mat-3', label: 'Resleting disediakan oleh', handler: 'Buyer' },
+        { id: 'mat-4', label: 'Kain keras/kain kapas/vislin disediakan oleh', handler: 'Garment' },
+        { id: 'mat-5', label: 'Kancing disediakan oleh', handler: 'Buyer' },
+        { id: 'mat-6', label: 'Label disediakan Oleh', handler: 'Buyer' },
+        { id: 'mat-7', label: 'Size disediakan oleh', handler: 'Buyer' },
+        { id: 'mat-8', label: 'Handtag disediakan oleh', handler: 'Buyer' },
+        { id: 'mat-9', label: 'Tali handtag disediakan oleh', handler: 'Buyer' },
+        { id: 'mat-10', label: 'Polybag/plastik disediakan oleh', handler: 'Garment' },
+      ],
+      specialInstruction: '',
+    },
+    proses: {
+      items: [
+        { id: 'proc-1', label: 'Cutting bahan dilakukan oleh', handler: 'Garment' },
+        { id: 'proc-2', label: 'Buang benang dilakukan oleh', handler: 'Garment' },
+        { id: 'proc-3', label: 'Finishing dilakukan oleh (Licin, Packing, pasang tag)', handler: 'Garment' },
+      ],
+      specialInstruction: '',
+    },
+    delivery: {
+      items: [
+        { id: 'del-1', label: 'Pengiriman bahan baku dilakukan oleh', handler: 'Buyer' },
+        { id: 'del-2', label: 'Pengiriman produk jadi dilakukan oleh', handler: 'Garment' },
+      ],
+      specialInstruction: '',
+    },
+  };
+}
+
 export interface QuotationWaitingListItem {
   id: string;
   quotationNo: string;
   buyerName: string;
+  buyerPhone?: string;
+  buyerAddress?: string;
   brandName: string;
   articleName: string;
   category: BuyerOrderCategory;
@@ -276,10 +351,13 @@ export interface QuotationWaitingListItem {
   colorBreakdown: string;
   bookingLine: string;
   unitPrice: number;
+  estTurunJob?: string;
   targetDeliveryDate: string;
   buyerApproval: QuotationApprovalStatus;
   photoUrl: string;
+  detailPhotos?: string[];
   notes: string;
+  cmtAgreement?: CmtAgreementData;
   convertedToPoCode?: string;
   updatedAt: string;
 }
@@ -290,6 +368,8 @@ export function createInitialQuotationItems(): QuotationWaitingListItem[] {
       id: 'quo-001',
       quotationNo: 'QUO/AHG/2026/12-001',
       buyerName: 'PT Busana Syariah Nusantara',
+      buyerPhone: '0812-8899-1122',
+      buyerAddress: 'Jl. Soekarno Hatta No. 120, Bandung, Jawa Barat',
       brandName: 'Nusantara Modest',
       articleName: 'One Set Tunik Linen Series B',
       category: 'One set',
@@ -297,10 +377,13 @@ export function createInitialQuotationItems(): QuotationWaitingListItem[] {
       colorBreakdown: 'Sage (300), Cream (300), Espresso (200)',
       bookingLine: 'Line 2',
       unitPrice: 24000,
+      estTurunJob: '2026-12-28',
       targetDeliveryDate: '2027-01-20',
       buyerApproval: 'PENDING',
       photoUrl: '',
+      detailPhotos: [],
       notes: 'Menunggu ACC final warna Sage & kancing batok dari Buyer',
+      cmtAgreement: createDefaultCmtAgreement(),
       updatedAt: new Date().toISOString(),
     },
   ];
