@@ -60,6 +60,7 @@ import { calculatePurchasingBonusSummary } from '@/lib/pressBonusService';
 import { calculateOfficialLatePenalty, calculateProratedBaseSalary } from '@/lib/attendancePenaltyHelper';
 import { OwnerExecutiveDashboard } from '@/components/owner/OwnerExecutiveDashboard';
 import { AdminFinanceDashboard } from '@/components/admin/AdminFinanceDashboard';
+import { MarketingSalesHubView } from '@/components/marketing/MarketingSalesHubView';
 import { getRevenueTargetConfig, RevenueTargetConfig } from '@/lib/revenueTargetService';
 import { DataTablePagination } from '@/components/common/DataTablePagination';
 import { syncEngine } from '@/lib/syncEngine';
@@ -428,7 +429,7 @@ export default function ArmeyErpMainPage() {
     ];
     if (universal.includes(activeTab)) return true;
     if (currentRole === 'desain' && ['design_studio', 'content_creator'].includes(activeTab)) return true;
-    if (['marketing', 'digital_marketing'].includes(currentRole) && ['garment_sop', 'mass_production_forms', 'production', 'production_calendar', 'content_creator', 'tracking', 'marketing', 'reseller', 'customer_database', 'orders', 'marketing_canvassing', 'sponsorship_proposals'].includes(activeTab)) return true;
+    if (['marketing', 'digital_marketing'].includes(currentRole) && ['marketing_sales_hub', 'garment_sop', 'mass_production_forms', 'production', 'production_calendar', 'content_creator', 'tracking', 'marketing', 'reseller', 'customer_database', 'orders', 'marketing_canvassing', 'sponsorship_proposals'].includes(activeTab)) return true;
     if (currentRole === 'content' && activeTab === 'content_creator') return true;
     if (['purchasing', 'shipping'].includes(currentRole) && ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_expenses'].includes(activeTab)) return true;
     if (['produksi', 'ppic', 'admin_ppic', 'sample_maker', 'admin_produksi', 'spv_cutting', 'loading', 'spv_produksi', 'spv_line', 'karu', 'helper', 'qc_inline', 'gudang', 'cutting', 'sewing', 'finishing', 'packing', 'buang_benang'].includes(currentRole) && ['garment_sop', 'mass_production_forms', 'role_update', 'ruang_produksi', 'production', 'production_calendar', 'tracking', 'inventory', 'orders'].includes(activeTab)) return true;
@@ -5962,6 +5963,11 @@ export default function ArmeyErpMainPage() {
           )}
         </div>
       )}
+
+          {/* TAB 8A: GERBANG AWAL MARKETING & SALES HUB */}
+          {activeTab === 'marketing_sales_hub' && isAllowedTab && (
+            <MarketingSalesHubView />
+          )}
 
           {/* TAB 8: MARKETING DASHBOARD */}
           {activeTab === 'marketing' && (

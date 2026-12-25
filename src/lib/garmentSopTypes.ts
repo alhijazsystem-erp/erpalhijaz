@@ -1,8 +1,15 @@
 import type { MassProductionDossier } from './massProductionFormsTypes';
 import type { CmtPrepFlowRecord } from './cmtPrepFlowTypes';
 import type { CommercialFixOrderRecord } from './commercialFixOrderTypes';
-import type { CommercialBuyerProfile, CommercialSupplierProfile } from './commercialMasterTypes';
+import type {
+  CommercialBrandMaster,
+  CommercialBuyerProfile,
+  CommercialSupplierProfile,
+  CustomerArMonitoringItem,
+  QuotationWaitingListItem,
+} from './commercialMasterTypes';
 import type { TechnicalHppSheetRecord } from './technicalHppTypes';
+import type { StyleMasterRecord } from './styleMasterTypes';
 
 export type OrderCategory = 'NEW' | 'EXISTING';
 export type OrderBusinessModel = 'CMT' | 'BRAND';
@@ -257,7 +264,11 @@ export interface GarmentSopStatePayload {
   cmtPrepFlows?: Record<string, CmtPrepFlowRecord>;
   commercialFixOrders?: Record<string, CommercialFixOrderRecord>;
   buyerProfiles?: CommercialBuyerProfile[];
+  brandMasters?: CommercialBrandMaster[];
   supplierProfiles?: CommercialSupplierProfile[];
+  arMonitoringItems?: CustomerArMonitoringItem[];
+  quotationItems?: QuotationWaitingListItem[];
+  styleMasters?: Record<string, StyleMasterRecord>;
   technicalHppSheets?: TechnicalHppSheetRecord[];
   updatedAt?: string;
 }

@@ -16,28 +16,41 @@ import {
   CreditCard,
   Search,
   Package,
+  Tag,
+  AlertTriangle,
+  CheckCircle2,
 } from 'lucide-react';
 import {
   BUYER_ORDER_CATEGORY_OPTIONS,
   BUYER_PAYMENT_SYSTEM_LABELS,
   BuyerOrderCategory,
   BuyerPaymentSystem,
+  CommercialBrandMaster,
   CommercialBuyerProfile,
   CommercialSupplierProfile,
+  computeArStatus,
+  computeArSummary,
+  createInitialArMonitoringItems,
+  createInitialBrandMasters,
   createInitialBuyerProfiles,
   createInitialSupplierProfiles,
+  CustomerArMonitoringItem,
 } from '@/lib/commercialMasterTypes';
 import { formatRupiah } from '@/lib/utils';
 
 interface CommercialMasterDatabaseViewProps {
   buyerProfiles?: CommercialBuyerProfile[];
+  brandMasters?: CommercialBrandMaster[];
   supplierProfiles?: CommercialSupplierProfile[];
+  arMonitoringItems?: CustomerArMonitoringItem[];
   isSaving?: boolean;
-  initialSubTab?: 'buyer' | 'supplier';
+  initialSubTab?: 'buyer' | 'brand' | 'supplier' | 'ar_monitoring';
   onSaveMaster: (
     nextBuyers: CommercialBuyerProfile[],
     nextSuppliers: CommercialSupplierProfile[],
-    notice?: string
+    notice?: string,
+    nextBrands?: CommercialBrandMaster[],
+    nextAr?: CustomerArMonitoringItem[]
   ) => void;
 }
 
@@ -75,17 +88,25 @@ async function compressImg(file: File, maxDim = 650, quality = 0.7): Promise<str
 
 export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseViewProps> = ({
   buyerProfiles,
+  brandMasters,
   supplierProfiles,
+  arMonitoringItems,
   isSaving = false,
   initialSubTab = 'buyer',
   onSaveMaster,
 }) => {
-  const [subTab, setSubTab] = useState<'buyer' | 'supplier'>(initialSubTab);
+  const [subTab, setSubTab] = useState<'buyer' | 'brand' | 'supplier' | 'ar_monitoring'>(initialSubTab);
   const [buyers, setBuyers] = useState<CommercialBuyerProfile[]>(() =>
     buyerProfiles && buyerProfiles.length > 0 ? buyerProfiles : createInitialBuyerProfiles()
   );
+  const [brands, setBrands] = useState<CommercialBrandMaster[]>(() =>
+    brandMasters && brandMasters.length > 0 ? brandMasters : createInitialBrandMasters()
+  );
   const [suppliers, setSuppliers] = useState<CommercialSupplierProfile[]>(() =>
     supplierProfiles && supplierProfiles.length > 0 ? supplierProfiles : createInitialSupplierProfiles()
+  );
+  const [arItems, setArItems] = useState<CustomerArMonitoringItem[]>(() =>
+    arMonitoringItems && arMonitoringItems.length > 0 ? arMonitoringItems : createInitialArMonitoringItems()
   );
   const [selectedBuyerId, setSelectedBuyerId] = useState<string>(buyers[0]?.id || '');
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(suppliers[0]?.id || '');
@@ -97,11 +118,17 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
     if (buyerProfiles && buyerProfiles.length > 0) {
       setBuyers(buyerProfiles);
     }
+    if (brandMasters && brandMasters.length > 0) {
+      setBrands(brandMasters);
+    }
     if (supplierProfiles && supplierProfiles.length > 0) {
       setSuppliers(supplierProfiles);
     }
+    if (arMonitoringItems && arMonitoringItems.length > 0) {
+      setArItems(arMonitoringItems);
+    }
     setDirty(false);
-  }, [buyerProfiles, supplierProfiles]);
+  }, [buyerProfiles, brandMasters, supplierProfiles, arMonitoringItems]);
 
   const activeBuyer = useMemo(
     () => buyers.find((b) => b.id === selectedBuyerId) || buyers[0] || null,
@@ -114,8 +141,55 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
   );
 
   const handleSaveAll = (notice?: string) => {
-    onSaveMaster(buyers, suppliers, notice || 'Master Data Buyer & Supplier tersimpan ke database');
+    onSaveMaster(
+      buyers,
+      suppliers,
+      notice || 'Master Data Buyer, Brand, Supplier & AR tersimpan ke database',
+      brands,
+      arItems
+    );
     setDirty(false);
+  };
+
+  const arSummary = useMemo(() => computeArSummary(arItems), [arItems]);
+
+  const handleAddBrandMaster = () => {
+    const seq = String(brands.length + 1).padStart(2, '0');
+    const created: CommercialBrandMaster = {
+      id: `brd-${Date.now()}`,
+      brandCode: `BRD-NEW-${seq}`,
+      brandName: `Brand Baru ${seq}`,
+      buyerId: buyers[0]?.id || '',
+      buyerName: buyers[0]?.ownerName || '',
+      category: 'Gamis',
+      country: 'Indonesia',
+      socialMedia: '',
+      status: 'ACTIVE',
+      startDate: new Date().toISOString().slice(0, 10),
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+    setBrands((prev) => [created, ...prev]);
+    setDirty(true);
+  };
+
+  const handleAddArItem = () => {
+    const seq = String(arItems.length + 1).padStart(3, '0');
+    const created: CustomerArMonitoringItem = {
+      id: `ar-${Date.now()}`,
+      codePo: `PO-AHG-${seq}`,
+      buyerName: buyers[0]?.ownerName || 'Buyer',
+      brandName: brands[0]?.brandName || '',
+      invoiceNumber: `INV/AHG/${new Date().getFullYear()}/${seq}`,
+      totalInvoice: 0,
+      paidDp: 0,
+      dueDate: new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+      collectionTargetDate: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+      notes: '',
+      updatedAt: new Date().toISOString(),
+    };
+    setArItems((prev) => [created, ...prev]);
+    setDirty(true);
   };
 
   const updateBuyer = (id: string, updater: (b: CommercialBuyerProfile) => CommercialBuyerProfile) => {
@@ -230,7 +304,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
               onClick={() => setSubTab('buyer')}
@@ -239,7 +313,17 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              <span>Database Buyer ({buyers.length})</span>
+              <span>Buyer ({buyers.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('brand')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
+                subTab === 'brand' ? 'bg-[#2A1810] text-white' : 'text-slate-600'
+              }`}
+            >
+              <Tag className="h-3.5 w-3.5" />
+              <span>Master Brand ({brands.length})</span>
             </button>
             <button
               type="button"
@@ -249,7 +333,17 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
               }`}
             >
               <Building2 className="h-3.5 w-3.5" />
-              <span>Database Supplier ({suppliers.length})</span>
+              <span>Supplier ({suppliers.length})</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSubTab('ar_monitoring')}
+              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
+                subTab === 'ar_monitoring' ? 'bg-[#2A1810] text-white' : 'text-slate-600'
+              }`}
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              <span>Monitoring AR ({arItems.length})</span>
             </button>
           </div>
 
@@ -1018,6 +1112,357 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                 </div>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB: DATA MASTER BRAND */}
+      {subTab === 'brand' && (
+        <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-slate-900">Data Master Brand (Marketing &amp; Sales)</h3>
+              <p className="text-[11px] text-slate-500">
+                Kode Brand, Kategori, Negara, Social Media, Status Aktif, &amp; Start Date sesuai XMind/PDF Klien.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleAddBrandMaster}
+              className="h-9 px-3.5 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="h-3.5 w-3.5" /> Tambah Brand
+            </button>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th className="p-2 text-left">Brand Code</th>
+                  <th className="p-2 text-left">Nama Brand</th>
+                  <th className="p-2 text-left">Buyer / Owner</th>
+                  <th className="p-2 text-left">Kategori</th>
+                  <th className="p-2 text-left">Negara</th>
+                  <th className="p-2 text-left">Social Media</th>
+                  <th className="p-2 text-left">Start Date</th>
+                  <th className="p-2 text-center">Status</th>
+                  <th className="p-2 text-center">Hapus</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {brands.map((br) => (
+                  <tr key={br.id} className="hover:bg-slate-50">
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        value={br.brandCode}
+                        onChange={(e) => {
+                          setBrands((p) => p.map((x) => (x.id === br.id ? { ...x, brandCode: e.target.value } : x)));
+                          setDirty(true);
+                        }}
+                        className="w-28 h-8 px-2 rounded-lg border border-slate-200 font-mono font-bold"
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        value={br.brandName}
+                        onChange={(e) => {
+                          setBrands((p) => p.map((x) => (x.id === br.id ? { ...x, brandName: e.target.value } : x)));
+                          setDirty(true);
+                        }}
+                        className="w-36 h-8 px-2 rounded-lg border border-slate-200 font-semibold"
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        value={br.buyerName}
+                        onChange={(e) => {
+                          setBrands((p) => p.map((x) => (x.id === br.id ? { ...x, buyerName: e.target.value } : x)));
+                          setDirty(true);
+                        }}
+                        className="w-40 h-8 px-2 rounded-lg border border-slate-200"
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <select
+                        value={br.category}
+                        onChange={(e) => {
+                          setBrands((p) =>
+                            p.map((x) =>
+                              x.id === br.id
+                                ? { ...x, category: e.target.value as CommercialBrandMaster['category'] }
+                                : x
+                            )
+                          );
+                          setDirty(true);
+                        }}
+                        className="h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                      >
+                        <option value="Multi-Kategori">Multi-Kategori</option>
+                        {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
+                          <option key={c} value={c}>{c}</option>
+                        ))}
+                      </select>
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        value={br.country}
+                        onChange={(e) => {
+                          setBrands((p) => p.map((x) => (x.id === br.id ? { ...x, country: e.target.value } : x)));
+                          setDirty(true);
+                        }}
+                        className="w-28 h-8 px-2 rounded-lg border border-slate-200"
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="text"
+                        value={br.socialMedia}
+                        onChange={(e) => {
+                          setBrands((p) => p.map((x) => (x.id === br.id ? { ...x, socialMedia: e.target.value } : x)));
+                          setDirty(true);
+                        }}
+                        className="w-32 h-8 px-2 rounded-lg border border-slate-200"
+                      />
+                    </td>
+                    <td className="p-1.5">
+                      <input
+                        type="date"
+                        value={br.startDate}
+                        onChange={(e) => {
+                          setBrands((p) => p.map((x) => (x.id === br.id ? { ...x, startDate: e.target.value } : x)));
+                          setDirty(true);
+                        }}
+                        className="h-8 px-2 rounded-lg border border-slate-200"
+                      />
+                    </td>
+                    <td className="p-1.5 text-center">
+                      <select
+                        value={br.status}
+                        onChange={(e) => {
+                          setBrands((p) =>
+                            p.map((x) =>
+                              x.id === br.id ? { ...x, status: e.target.value as 'ACTIVE' | 'INACTIVE' } : x
+                            )
+                          );
+                          setDirty(true);
+                        }}
+                        className={`h-8 px-2 rounded-lg border font-bold ${
+                          br.status === 'ACTIVE'
+                            ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                            : 'bg-slate-100 border-slate-200 text-slate-600'
+                        }`}
+                      >
+                        <option value="ACTIVE">ACTIVE</option>
+                        <option value="INACTIVE">INACTIVE</option>
+                      </select>
+                    </td>
+                    <td className="p-1.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBrands((p) => p.filter((x) => x.id !== br.id));
+                          setDirty(true);
+                        }}
+                        className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: MONITORING PEMBAYARAN CUSTOMER (AR) */}
+      {subTab === 'ar_monitoring' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div className="bg-white rounded-2xl border border-slate-200 p-3.5">
+              <div className="text-[11px] text-slate-500 font-semibold">Total Invoice</div>
+              <div className="text-sm font-bold text-slate-900 mt-1">{formatRupiah(arSummary.totalInvoice)}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-emerald-200 p-3.5">
+              <div className="text-[11px] text-emerald-700 font-semibold">Sudah Dibayar (Paid / DP)</div>
+              <div className="text-sm font-bold text-emerald-700 mt-1">{formatRupiah(arSummary.totalPaid)}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-amber-200 p-3.5">
+              <div className="text-[11px] text-amber-700 font-semibold">Piutang (Not Yet Due)</div>
+              <div className="text-sm font-bold text-amber-700 mt-1">{formatRupiah(arSummary.notYetDue)}</div>
+            </div>
+            <div className="bg-white rounded-2xl border border-rose-200 p-3.5">
+              <div className="text-[11px] text-rose-700 font-semibold">Overdue ({arSummary.overdueCount} Inv)</div>
+              <div className="text-sm font-bold text-rose-700 mt-1">{formatRupiah(arSummary.overdue)}</div>
+            </div>
+            <div className="bg-[#2A1810] text-white rounded-2xl p-3.5">
+              <div className="text-[11px] text-orange-200 font-semibold">Collection Achievement</div>
+              <div className="text-lg font-extrabold mt-1">{arSummary.collectionAchievementPct}%</div>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">Monitoring Pembayaran Customer &amp; AR Aging</h3>
+                <p className="text-[11px] text-slate-500">
+                  Pantau Invoice, DP, Sisa Tagihan (Outstanding), Jatuh Tempo (Overdue), &amp; Target Penagihan.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={handleAddArItem}
+                className="h-9 px-3.5 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah Invoice AR
+              </button>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                    <th className="p-2 text-left">No. Invoice</th>
+                    <th className="p-2 text-left">Code PO</th>
+                    <th className="p-2 text-left">Buyer / Brand</th>
+                    <th className="p-2 text-right">Total Invoice (Rp)</th>
+                    <th className="p-2 text-right">Paid / DP (Rp)</th>
+                    <th className="p-2 text-right">Outstanding</th>
+                    <th className="p-2 text-left">Jatuh Tempo</th>
+                    <th className="p-2 text-center">Status</th>
+                    <th className="p-2 text-center">Hapus</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {arItems.map((ar) => {
+                    const status = computeArStatus(ar);
+                    const outstanding = Math.max(0, (ar.totalInvoice || 0) - (ar.paidDp || 0));
+                    return (
+                      <tr key={ar.id} className="hover:bg-slate-50">
+                        <td className="p-1.5">
+                          <input
+                            type="text"
+                            value={ar.invoiceNumber}
+                            onChange={(e) => {
+                              setArItems((p) =>
+                                p.map((x) => (x.id === ar.id ? { ...x, invoiceNumber: e.target.value } : x))
+                              );
+                              setDirty(true);
+                            }}
+                            className="w-36 h-8 px-2 rounded-lg border border-slate-200 font-mono font-semibold"
+                          />
+                        </td>
+                        <td className="p-1.5">
+                          <input
+                            type="text"
+                            value={ar.codePo}
+                            onChange={(e) => {
+                              setArItems((p) => p.map((x) => (x.id === ar.id ? { ...x, codePo: e.target.value } : x)));
+                              setDirty(true);
+                            }}
+                            className="w-32 h-8 px-2 rounded-lg border border-slate-200 font-mono"
+                          />
+                        </td>
+                        <td className="p-1.5">
+                          <input
+                            type="text"
+                            value={ar.buyerName}
+                            onChange={(e) => {
+                              setArItems((p) => p.map((x) => (x.id === ar.id ? { ...x, buyerName: e.target.value } : x)));
+                              setDirty(true);
+                            }}
+                            className="w-40 h-8 px-2 rounded-lg border border-slate-200"
+                          />
+                        </td>
+                        <td className="p-1.5">
+                          <input
+                            type="number"
+                            value={ar.totalInvoice}
+                            onChange={(e) => {
+                              setArItems((p) =>
+                                p.map((x) =>
+                                  x.id === ar.id ? { ...x, totalInvoice: Number(e.target.value) || 0 } : x
+                                )
+                              );
+                              setDirty(true);
+                            }}
+                            className="w-32 h-8 px-2 rounded-lg border border-slate-200 text-right font-mono font-bold"
+                          />
+                        </td>
+                        <td className="p-1.5">
+                          <input
+                            type="number"
+                            value={ar.paidDp}
+                            onChange={(e) => {
+                              setArItems((p) =>
+                                p.map((x) => (x.id === ar.id ? { ...x, paidDp: Number(e.target.value) || 0 } : x))
+                              );
+                              setDirty(true);
+                            }}
+                            className="w-32 h-8 px-2 rounded-lg border border-emerald-200 bg-emerald-50/40 text-right font-mono font-bold"
+                          />
+                        </td>
+                        <td className="p-2 text-right font-mono font-bold text-slate-900">
+                          {formatRupiah(outstanding)}
+                        </td>
+                        <td className="p-1.5">
+                          <input
+                            type="date"
+                            value={ar.dueDate}
+                            onChange={(e) => {
+                              setArItems((p) => p.map((x) => (x.id === ar.id ? { ...x, dueDate: e.target.value } : x)));
+                              setDirty(true);
+                            }}
+                            className="h-8 px-2 rounded-lg border border-slate-200"
+                          />
+                        </td>
+                        <td className="p-1.5 text-center">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[11px] font-bold ${
+                              status === 'PAID'
+                                ? 'bg-emerald-100 text-emerald-700'
+                                : status === 'OVERDUE'
+                                  ? 'bg-rose-100 text-rose-700'
+                                  : status === 'PARTIAL'
+                                    ? 'bg-amber-100 text-amber-800'
+                                    : 'bg-sky-100 text-sky-700'
+                            }`}
+                          >
+                            {status === 'OVERDUE' && <AlertTriangle className="h-3 w-3" />}
+                            {status === 'PAID' && <CheckCircle2 className="h-3 w-3" />}
+                            {status === 'PAID'
+                              ? 'PAID'
+                              : status === 'OVERDUE'
+                                ? 'OVERDUE'
+                                : status === 'PARTIAL'
+                                  ? 'PARTIAL'
+                                  : 'NOT YET DUE'}
+                          </span>
+                        </td>
+                        <td className="p-1.5 text-center">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setArItems((p) => p.filter((x) => x.id !== ar.id));
+                              setDirty(true);
+                            }}
+                            className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

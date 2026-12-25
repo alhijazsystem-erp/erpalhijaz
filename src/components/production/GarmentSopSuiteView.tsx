@@ -54,17 +54,24 @@ import {
   createInitialCmtPrepFlow,
 } from '@/lib/cmtPrepFlowTypes';
 import { CommercialFixOrderRecord } from '@/lib/commercialFixOrderTypes';
-import { CommercialBuyerProfile, CommercialSupplierProfile } from '@/lib/commercialMasterTypes';
+import {
+  CommercialBrandMaster,
+  CommercialBuyerProfile,
+  CommercialSupplierProfile,
+  CustomerArMonitoringItem,
+} from '@/lib/commercialMasterTypes';
 import { TechnicalHppSheetRecord } from '@/lib/technicalHppTypes';
+import { StyleMasterRecord } from '@/lib/styleMasterTypes';
 import { MassProductionFormsSuite } from './MassProductionFormsSuite';
 import { CmtPrepFlowTracker } from './CmtPrepFlowTracker';
 import { CommercialFixOrderView } from './CommercialFixOrderView';
 import { CommercialMasterDatabaseView } from './CommercialMasterDatabaseView';
 import { TechnicalHppSpreadsheetView } from './TechnicalHppSpreadsheetView';
+import { StyleMasterPpicView } from './StyleMasterPpicView';
 import { UserRole } from '@/lib/types';
 import { formatRupiah } from '@/lib/utils';
 
-export type SopTabId = 'fix_order' | 'buyer_supplier_master' | 'technical_hpp' | 'order_cmt' | 'sample_balancing' | 'cutting_loading' | 'line_qc' | 'finishing_gudang' | 'mass_production_forms';
+export type SopTabId = 'fix_order' | 'buyer_supplier_master' | 'technical_hpp' | 'style_master_ppic' | 'order_cmt' | 'sample_balancing' | 'cutting_loading' | 'line_qc' | 'finishing_gudang' | 'mass_production_forms';
 
 interface GarmentSopSuiteViewProps {
   currentRole: UserRole;
@@ -727,8 +734,9 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
       <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
         {[
           { id: 'fix_order', label: '0. Penawaran & Fix Order', icon: ClipboardCheck },
-          { id: 'buyer_supplier_master', label: '0B. Buyer & Supplier', icon: Users },
+          { id: 'buyer_supplier_master', label: '0B. Buyer, Brand & AR', icon: Users },
           { id: 'technical_hpp', label: '0C. Kalkulator HPP (Pra-Fix)', icon: Calculator },
+          { id: 'style_master_ppic', label: '0D. Style Master, BOM & PPIC', icon: Layers },
           { id: 'order_cmt', label: '1. Order CMT & Harga Min', icon: FileSignature },
           { id: 'sample_balancing', label: '2. Sample & Line Balancing', icon: Calculator },
           { id: 'cutting_loading', label: '3. Pra-Cutting & Loading', icon: Scissors },
@@ -828,18 +836,48 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           {!standaloneMassProd && activeTab === 'buyer_supplier_master' && (
             <CommercialMasterDatabaseView
               buyerProfiles={sopData.buyerProfiles}
+              brandMasters={sopData.brandMasters}
               supplierProfiles={sopData.supplierProfiles}
+              arMonitoringItems={sopData.arMonitoringItems}
               isSaving={isSaving}
               onSaveMaster={(
                 nextBuyers: CommercialBuyerProfile[],
                 nextSuppliers: CommercialSupplierProfile[],
-                notice?: string
+                notice?: string,
+                nextBrands?: CommercialBrandMaster[],
+                nextAr?: CustomerArMonitoringItem[]
               ) =>
                 persistSopData(
                   {
                     ...sopData,
                     buyerProfiles: nextBuyers,
                     supplierProfiles: nextSuppliers,
+                    ...(nextBrands !== undefined ? { brandMasters: nextBrands } : {}),
+                    ...(nextAr !== undefined ? { arMonitoringItems: nextAr } : {}),
+                  },
+                  notice
+                )
+              }
+            />
+          )}
+
+          {/* ===================================================================== */}
+          {/* TAB 0D: STYLE MASTER (SINGLE SOURCE OF TRUTH), BOM & PPIC CAPACITY    */}
+          {/* ===================================================================== */}
+          {!standaloneMassProd && activeTab === 'style_master_ppic' && (
+            <StyleMasterPpicView
+              selectedOrder={selectedOrder}
+              record={sopData.styleMasters?.[selectedOrder.id]}
+              defaultSmvMinutes={balancingSummary.totalSmvMinutes || 13}
+              isSaving={isSaving}
+              onSaveStyleMaster={(nextStyle: StyleMasterRecord, notice?: string) =>
+                persistSopData(
+                  {
+                    ...sopData,
+                    styleMasters: {
+                      ...(sopData.styleMasters || {}),
+                      [selectedOrder.id]: nextStyle,
+                    },
                   },
                   notice
                 )

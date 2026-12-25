@@ -88,6 +88,7 @@ export type ActiveTab =
   | 'hrd_kpi'
   | 'hr_recruitment'
   | 'employee_calendar'
+  | 'marketing_sales_hub'
   | 'marketing'
   | 'content_creator'
   | 'reseller'
@@ -428,8 +429,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     }> = [
       { label: 'Dashboard Overview', category: 'Operasional', tab: 'dashboard', icon: LayoutDashboard },
       { label: 'Rantai Estafet', category: 'Operasional', tab: 'relay', icon: GitMerge },
-      { label: 'Reseller & Kemitraan', category: 'Marketing', tab: 'reseller', icon: Share2 },
-      { label: 'Cabang AL HIJAZ Nasional', category: 'Marketing', tab: 'armey_branches', icon: Building2 },
+      { label: 'Gerbang Marketing & Sales (Hub)', category: 'Marketing', tab: 'marketing_sales_hub', icon: TrendingUp },
       { label: 'Ranking Marketing', category: 'Marketing', tab: 'marketing', icon: Award },
       { label: 'Alur Persiapan & SOP CMT', category: 'Produksi', tab: 'garment_sop', icon: Factory },
       { label: 'Form Produksi Massal (14 SOP)', category: 'Produksi', tab: 'mass_production_forms', icon: ClipboardList },
@@ -470,11 +470,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
       { label: 'Payroll & Slip Gaji', category: 'HRD', tab: 'hr_payroll', icon: Wallet },
       { label: 'Penilaian KPI & Sanksi', category: 'HRD', tab: 'hrd_kpi', icon: Target },
       { label: 'Kalender Kerja & Libur', category: 'HRD', tab: 'employee_calendar', icon: Calendar },
-      { label: 'Sedekah Rutin Team', category: 'Sosial', action: onOpenSedekah, icon: Sparkles },
       { label: 'VISI MISI AL HIJAZ', category: 'Papan Info', tab: 'vision_mission', icon: Compass },
       { label: 'Meeting & Libur', category: 'Papan Info', tab: 'meeting_schedule', icon: BellRing },
       { label: 'Aktivitas & Logbook', category: 'Papan Info', tab: 'daily_activity', icon: ClipboardList },
-      { label: 'Kotak Aduan & Saran', category: 'Papan Info', tab: 'feedback_center', icon: MessageSquare },
       { label: 'Order List', category: 'Order Management', tab: 'om_order_list', icon: ShoppingBag },
       { label: 'Booking List', category: 'Order Management', tab: 'om_booking_list', icon: Calendar },
       { label: 'Budget List', category: 'Order Management', tab: 'om_budget_list', icon: Wallet },
@@ -785,13 +783,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       id: 'informationBoard',
                       label: 'Papan Informasi',
                       icon: Compass,
-                      childTabs: ['vision_mission', 'meeting_schedule', 'daily_activity', 'feedback_center'],
+                      childTabs: ['vision_mission', 'meeting_schedule', 'daily_activity'],
                       children: (
                         <>
                           {renderMenuItem({ tab: 'vision_mission', label: 'Visi Misi AL HIJAZ', icon: Compass })}
                           {renderMenuItem({ tab: 'meeting_schedule', label: 'Meeting & Libur', icon: BellRing })}
                           {renderMenuItem({ tab: 'daily_activity', label: 'Aktivitas & Logbook', icon: ClipboardList })}
-                          {renderMenuItem({ tab: 'feedback_center', label: 'Kotak Aduan & Saran', icon: MessageSquare })}
                         </>
                       ),
                     })}
@@ -848,13 +845,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       id: 'informationBoard',
                       label: 'Papan Informasi',
                       icon: Compass,
-                      childTabs: ['vision_mission', 'meeting_schedule', 'daily_activity', 'feedback_center'],
+                      childTabs: ['vision_mission', 'meeting_schedule', 'daily_activity'],
                       children: (
                         <>
                           {renderMenuItem({ tab: 'vision_mission', label: 'Visi Misi AL HIJAZ', icon: Compass })}
                           {renderMenuItem({ tab: 'meeting_schedule', label: 'Meeting & Libur', icon: BellRing })}
                           {renderMenuItem({ tab: 'daily_activity', label: 'Aktivitas & Logbook', icon: ClipboardList })}
-                          {renderMenuItem({ tab: 'feedback_center', label: 'Kotak Aduan & Saran', icon: MessageSquare })}
                         </>
                       ),
                     })}
@@ -984,12 +980,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       id: 'marketing',
                       label: 'Marketing & Sales',
                       icon: TrendingUp,
-                      childTabs: ['reseller', 'marketing', 'armey_branches'],
+                      childTabs: ['marketing_sales_hub', 'marketing'],
                       children: (
                         <>
-                          {renderMenuItem({ tab: 'reseller', label: 'Reseller & Kemitraan', icon: Share2 })}
+                          {renderMenuItem({ tab: 'marketing_sales_hub', label: 'Gerbang Sales & Marketing', icon: TrendingUp })}
                           {renderMenuItem({ tab: 'marketing', label: 'Ranking Tim Marketing', icon: Award })}
-                          {renderMenuItem({ tab: 'armey_branches', label: 'Cabang AL HIJAZ Nasional', icon: Building2 })}
                         </>
                       ),
                     })}
@@ -1047,7 +1042,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
                           {renderMenuItem({ tab: 'hr_payroll', label: 'Payroll & Slip Gaji', icon: Wallet })}
                           {renderMenuItem({ tab: 'hrd_kpi', label: 'Penilaian KPI & Sanksi', icon: Target })}
                           {renderMenuItem({ tab: 'employee_calendar', label: 'Kalender Kerja & Libur', icon: Calendar })}
-                          {onOpenSedekah && renderMenuItem({ label: 'Sedekah Rutin Team', icon: Sparkles, onClick: onOpenSedekah })}
                         </>
                       ),
                     })}

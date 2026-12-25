@@ -49,6 +49,21 @@ export const FIX_ORDER_PROCESS_OPTIONS = [
   'Pengebalan',
 ] as const;
 
+export interface ColorSizeMatrixRow {
+  id: string;
+  colorName: string;
+  S: number;
+  M: number;
+  L: number;
+  XL: number;
+  XXL: number;
+}
+
+export type PoIncoterm = 'CMT' | 'FOB' | 'CIF';
+export type PoPaymentTerms = 'COD' | 'NET_30' | 'NET_60' | 'DP_50' | 'CUSTOM';
+export type PoPriority = 'NORMAL' | 'HIGH' | 'URGENT';
+export type StyleGender = 'Women' | 'Men' | 'Kids' | 'Unisex';
+
 export interface CommercialFixOrderRecord {
   orderId: string;
   updatedAt: string;
@@ -66,12 +81,25 @@ export interface CommercialFixOrderRecord {
   brandName: string;
   salesName: string;
   codePo: string;
+  internalPoNumber?: string;
+  customerPoNumber?: string;
+  poDate?: string;
+  receivedDate?: string;
+  paymentTerms?: PoPaymentTerms;
+  incoterm?: PoIncoterm;
+  priority?: PoPriority;
+  gender?: StyleGender;
+  season?: string;
+  year?: string;
   typeOrder: 'Repeat' | 'New' | 'Sample';
   category: 'Gamis' | 'Jaket' | 'Kemeja' | 'One set' | 'Celana' | 'Lainnya';
   datelineMassalOrSample: string;
   priceCmtOrSample: number;
+  taxPercent?: number;
+  additionalCost?: number;
 
-  // 3. Target Produksi (Est Qty per Size)
+  // 3. Target Produksi (Est Qty per Size & Matrix Warna x Size)
+  colorSizeMatrix?: ColorSizeMatrixRow[];
   targetQty: {
     S: number;
     M: number;
@@ -102,6 +130,14 @@ export interface CommercialFixOrderRecord {
   deliveryRawHandler: 'Buyer' | 'Garment';
   deliveryFinishedHandler: 'Garment' | 'Buyer';
   deliveryPartialMaxGarment: number;
+  exFactoryDate?: string;
+  shipmentDate?: string;
+  deliveryDate?: string;
+  shipToAddress?: string;
+  shipToMapLink?: string;
+  allowPartialShipment?: boolean;
+  buyerPoAttachmentUrl?: string;
+  buyerPoAttachmentName?: string;
   generalNote: string;
 }
 
@@ -125,10 +161,43 @@ export function createInitialCommercialFixOrder(order: GarmentSopOrder): Commerc
     brandName: order.buyerName || '',
     salesName: '',
     codePo: order.code,
+    internalPoNumber: order.code,
+    customerPoNumber: '',
+    poDate: new Date().toISOString().slice(0, 10),
+    receivedDate: new Date().toISOString().slice(0, 10),
+    paymentTerms: 'DP_50',
+    incoterm: order.businessModel === 'CMT' ? 'CMT' : 'FOB',
+    priority: 'NORMAL',
+    gender: 'Women',
+    season: 'All Season',
+    year: String(new Date().getFullYear()),
     typeOrder: order.orderCategory === 'EXISTING' ? 'Repeat' : 'New',
     category: 'Gamis',
     datelineMassalOrSample: order.dueDate || '',
     priceCmtOrSample: order.negotiatedPricePerPcs || 0,
+    taxPercent: 0,
+    additionalCost: 0,
+
+    colorSizeMatrix: [
+      {
+        id: 'mtx-1',
+        colorName: 'Black',
+        S: Math.round((order.estimatedQty || 0) * 0.15),
+        M: Math.round((order.estimatedQty || 0) * 0.2),
+        L: Math.round((order.estimatedQty || 0) * 0.15),
+        XL: Math.round((order.estimatedQty || 0) * 0.1),
+        XXL: 0,
+      },
+      {
+        id: 'mtx-2',
+        colorName: 'Navy',
+        S: Math.round((order.estimatedQty || 0) * 0.1),
+        M: Math.round((order.estimatedQty || 0) * 0.15),
+        L: Math.round((order.estimatedQty || 0) * 0.1),
+        XL: Math.round((order.estimatedQty || 0) * 0.05),
+        XXL: 0,
+      },
+    ],
 
     targetQty: {
       S: Math.round((order.estimatedQty || 0) * 0.25),
@@ -171,6 +240,14 @@ export function createInitialCommercialFixOrder(order: GarmentSopOrder): Commerc
     deliveryRawHandler: 'Buyer',
     deliveryFinishedHandler: 'Garment',
     deliveryPartialMaxGarment: 2,
+    exFactoryDate: order.dueDate || '',
+    shipmentDate: order.dueDate || '',
+    deliveryDate: order.dueDate || '',
+    shipToAddress: '',
+    shipToMapLink: '',
+    allowPartialShipment: true,
+    buyerPoAttachmentUrl: '',
+    buyerPoAttachmentName: '',
     generalNote: '',
   };
 }

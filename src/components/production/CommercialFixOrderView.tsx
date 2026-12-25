@@ -18,10 +18,15 @@ import {
 } from 'lucide-react';
 import { GarmentSopOrder } from '@/lib/garmentSopTypes';
 import {
+  ColorSizeMatrixRow,
   CommercialFixOrderRecord,
   createInitialCommercialFixOrder,
   FIX_ORDER_PROCESS_OPTIONS,
   OfferStatus,
+  PoIncoterm,
+  PoPaymentTerms,
+  PoPriority,
+  StyleGender,
 } from '@/lib/commercialFixOrderTypes';
 import { formatRupiah } from '@/lib/utils';
 
@@ -129,6 +134,29 @@ export const CommercialFixOrderView: React.FC<CommercialFixOrderViewProps> = ({
       (Number(t.allSize) || 0)
     );
   }, [draft.targetQty]);
+
+  const matrixRows: ColorSizeMatrixRow[] = useMemo(() => draft.colorSizeMatrix || [], [draft.colorSizeMatrix]);
+
+  const matrixTotals = useMemo(() => {
+    return matrixRows.reduce(
+      (acc, r) => {
+        acc.S += Number(r.S) || 0;
+        acc.M += Number(r.M) || 0;
+        acc.L += Number(r.L) || 0;
+        acc.XL += Number(r.XL) || 0;
+        acc.XXL += Number(r.XXL) || 0;
+        return acc;
+      },
+      { S: 0, M: 0, L: 0, XL: 0, XXL: 0 }
+    );
+  }, [matrixRows]);
+
+  const matrixGrandTotal =
+    matrixTotals.S + matrixTotals.M + matrixTotals.L + matrixTotals.XL + matrixTotals.XXL;
+
+  const subtotalValue = targetQtyTotal * (draft.priceCmtOrSample || 0);
+  const taxValue = Math.round(subtotalValue * ((Number(draft.taxPercent) || 0) / 100));
+  const totalPoValue = subtotalValue + taxValue + (Number(draft.additionalCost) || 0);
 
   const handleSketchClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!pinMode || !draft.sketchImageUrl || !sketchContainerRef.current) return;
@@ -317,11 +345,102 @@ export const CommercialFixOrderView: React.FC<CommercialFixOrderViewProps> = ({
                   className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
                 />
               </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Customer PO No.</label>
+                <input
+                  type="text"
+                  placeholder="PO dari Buyer..."
+                  value={draft.customerPoNumber || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, customerPoNumber: e.target.value }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Tanggal PO</label>
+                <input
+                  type="date"
+                  value={draft.poDate || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, poDate: e.target.value }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Incoterm</label>
+                <select
+                  value={draft.incoterm || 'CMT'}
+                  onChange={(e) => updateDraft((p) => ({ ...p, incoterm: e.target.value as PoIncoterm }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                >
+                  <option value="CMT">CMT</option>
+                  <option value="FOB">FOB</option>
+                  <option value="CIF">CIF</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Payment Terms</label>
+                <select
+                  value={draft.paymentTerms || 'DP_50'}
+                  onChange={(e) => updateDraft((p) => ({ ...p, paymentTerms: e.target.value as PoPaymentTerms }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                >
+                  <option value="DP_50">DP 50% + Pelunasan</option>
+                  <option value="COD">COD</option>
+                  <option value="NET_30">Net 30</option>
+                  <option value="NET_60">Net 60</option>
+                  <option value="CUSTOM">Custom</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Priority</label>
+                <select
+                  value={draft.priority || 'NORMAL'}
+                  onChange={(e) => updateDraft((p) => ({ ...p, priority: e.target.value as PoPriority }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                >
+                  <option value="NORMAL">Normal</option>
+                  <option value="HIGH">High</option>
+                  <option value="URGENT">Urgent</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Gender</label>
+                <select
+                  value={draft.gender || 'Women'}
+                  onChange={(e) => updateDraft((p) => ({ ...p, gender: e.target.value as StyleGender }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-semibold"
+                >
+                  <option value="Women">Women</option>
+                  <option value="Men">Men</option>
+                  <option value="Kids">Kids</option>
+                  <option value="Unisex">Unisex</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Season</label>
+                <input
+                  type="text"
+                  placeholder="Lebaran / All Season"
+                  value={draft.season || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, season: e.target.value }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Year</label>
+                <input
+                  type="text"
+                  value={draft.year || String(new Date().getFullYear())}
+                  onChange={(e) => updateDraft((p) => ({ ...p, year: e.target.value }))}
+                  className="w-full h-9 px-2.5 rounded-xl border border-slate-200 bg-white font-mono"
+                />
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-1">
               <div>
-                <label className="block font-semibold text-slate-600 mb-1">Price CMT / Harga Khusus Sample (Rp / Pcs)</label>
+                <label className="block font-semibold text-slate-600 mb-1">Unit Price (Rp / Pcs)</label>
                 <input
                   type="number"
                   value={draft.priceCmtOrSample}
@@ -330,10 +449,31 @@ export const CommercialFixOrderView: React.FC<CommercialFixOrderViewProps> = ({
                 />
               </div>
               <div>
+                <label className="block font-semibold text-slate-600 mb-1">Tax / PPN (%)</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={draft.taxPercent ?? 0}
+                  onChange={(e) => updateDraft((p) => ({ ...p, taxPercent: Number(e.target.value) || 0 }))}
+                  className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Biaya Tambahan (Rp)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={draft.additionalCost ?? 0}
+                  onChange={(e) => updateDraft((p) => ({ ...p, additionalCost: Number(e.target.value) || 0 }))}
+                  className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white font-mono"
+                />
+              </div>
+              <div>
                 <label className="block font-semibold text-slate-600 mb-1">Catatan Revisi Penawaran</label>
                 <input
                   type="text"
-                  placeholder="Misal: Rev #2 penyesuaian harga kancing..."
+                  placeholder="Misal: Rev #2..."
                   value={draft.offerRevisionNote}
                   onChange={(e) => updateDraft((p) => ({ ...p, offerRevisionNote: e.target.value }))}
                   className="w-full h-9 px-3 rounded-xl border border-slate-200 bg-white"
@@ -369,10 +509,172 @@ export const CommercialFixOrderView: React.FC<CommercialFixOrderViewProps> = ({
                 </div>
               ))}
             </div>
-            <div className="pt-2 border-t border-orange-200 text-slate-700 flex items-center justify-between">
-              <span>Estimasi Nilai Kontrak:</span>
-              <b className="text-sm text-orange-800">{formatRupiah(targetQtyTotal * (draft.priceCmtOrSample || 0))}</b>
+            <div className="pt-2 border-t border-orange-200 space-y-1 text-slate-700">
+              <div className="flex items-center justify-between text-xs">
+                <span>Subtotal:</span>
+                <span className="font-mono font-semibold">{formatRupiah(subtotalValue)}</span>
+              </div>
+              {(taxValue > 0 || (draft.additionalCost || 0) > 0) && (
+                <div className="flex items-center justify-between text-[11px] text-slate-500">
+                  <span>Tax ({draft.taxPercent || 0}%) + Tambahan:</span>
+                  <span className="font-mono">{formatRupiah(taxValue + (Number(draft.additionalCost) || 0))}</span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="font-semibold">Total PO Value:</span>
+                <b className="text-sm text-orange-800">{formatRupiah(totalPoValue)}</b>
+              </div>
             </div>
+          </div>
+        </div>
+
+        {/* MATRIX ORDER QUANTITY (WARNA × SIZE) */}
+        <div className="bg-white p-4 rounded-2xl border border-slate-200 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-slate-900 uppercase tracking-wide">
+                2B. Matrix Order Quantity (Warna &times; Size)
+              </h3>
+              <p className="text-[11px] text-slate-500">
+                Breakdown warna &times; ukuran sesuai standar PO Garment (Black, White, Navy, dll &times; S–XXL).
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2 print:hidden">
+              <button
+                type="button"
+                onClick={() =>
+                  updateDraft((p) => ({
+                    ...p,
+                    targetQty: {
+                      ...p.targetQty,
+                      S: matrixTotals.S,
+                      M: matrixTotals.M,
+                      L: matrixTotals.L,
+                      XL: matrixTotals.XL,
+                      XXL: matrixTotals.XXL,
+                    },
+                  }))
+                }
+                className="px-3 py-1.5 rounded-lg border border-orange-300 bg-orange-50 text-orange-800 font-semibold text-xs hover:bg-orange-100 cursor-pointer"
+              >
+                Sinkronkan Matrix ({matrixGrandTotal.toLocaleString('id-ID')} Pcs) ke Target Qty
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  updateDraft((p) => ({
+                    ...p,
+                    colorSizeMatrix: [
+                      ...(p.colorSizeMatrix || []),
+                      { id: `mtx-${Date.now()}`, colorName: 'Warna Baru', S: 0, M: 0, L: 0, XL: 0, XXL: 0 },
+                    ],
+                  }))
+                }
+                className="px-3 py-1.5 rounded-lg bg-[#2A1810] text-white font-semibold text-xs flex items-center gap-1 cursor-pointer"
+              >
+                <Plus className="h-3.5 w-3.5" /> Tambah Warna
+              </button>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                  <th className="text-left p-2 font-bold">Warna / Colorway</th>
+                  {(['S', 'M', 'L', 'XL', 'XXL'] as const).map((sz) => (
+                    <th key={sz} className="text-right p-2 font-bold w-20">{sz}</th>
+                  ))}
+                  <th className="text-right p-2 font-bold w-24">Total</th>
+                  <th className="w-10 p-2 print:hidden"></th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {matrixRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-4 text-center text-slate-400">
+                      Belum ada baris warna. Klik &ldquo;Tambah Warna&rdquo; untuk mengisi matrix.
+                    </td>
+                  </tr>
+                ) : (
+                  matrixRows.map((row) => {
+                    const rowSum =
+                      (Number(row.S) || 0) +
+                      (Number(row.M) || 0) +
+                      (Number(row.L) || 0) +
+                      (Number(row.XL) || 0) +
+                      (Number(row.XXL) || 0);
+                    return (
+                      <tr key={row.id} className="hover:bg-slate-50/70">
+                        <td className="p-1.5">
+                          <input
+                            type="text"
+                            value={row.colorName}
+                            onChange={(e) =>
+                              updateDraft((p) => ({
+                                ...p,
+                                colorSizeMatrix: (p.colorSizeMatrix || []).map((r) =>
+                                  r.id === row.id ? { ...r, colorName: e.target.value } : r
+                                ),
+                              }))
+                            }
+                            className="w-full h-8 px-2 rounded-lg border border-slate-200 font-semibold"
+                          />
+                        </td>
+                        {(['S', 'M', 'L', 'XL', 'XXL'] as const).map((sz) => (
+                          <td key={sz} className="p-1.5">
+                            <input
+                              type="number"
+                              min={0}
+                              value={row[sz]}
+                              onChange={(e) =>
+                                updateDraft((p) => ({
+                                  ...p,
+                                  colorSizeMatrix: (p.colorSizeMatrix || []).map((r) =>
+                                    r.id === row.id ? { ...r, [sz]: Number(e.target.value) || 0 } : r
+                                  ),
+                                }))
+                              }
+                              className="w-full h-8 px-2 rounded-lg border border-slate-200 text-right font-mono"
+                            />
+                          </td>
+                        ))}
+                        <td className="p-2 text-right font-mono font-bold text-slate-900">
+                          {rowSum.toLocaleString('id-ID')}
+                        </td>
+                        <td className="p-1.5 text-center print:hidden">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateDraft((p) => ({
+                                ...p,
+                                colorSizeMatrix: (p.colorSizeMatrix || []).filter((r) => r.id !== row.id),
+                              }))
+                            }
+                            className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                            title="Hapus warna"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+              <tfoot>
+                <tr className="bg-orange-50/70 border-t border-orange-200 font-bold text-slate-900">
+                  <td className="p-2">Grand Total Matrix</td>
+                  <td className="p-2 text-right font-mono">{matrixTotals.S.toLocaleString('id-ID')}</td>
+                  <td className="p-2 text-right font-mono">{matrixTotals.M.toLocaleString('id-ID')}</td>
+                  <td className="p-2 text-right font-mono">{matrixTotals.L.toLocaleString('id-ID')}</td>
+                  <td className="p-2 text-right font-mono">{matrixTotals.XL.toLocaleString('id-ID')}</td>
+                  <td className="p-2 text-right font-mono">{matrixTotals.XXL.toLocaleString('id-ID')}</td>
+                  <td className="p-2 text-right font-mono text-orange-800">{matrixGrandTotal.toLocaleString('id-ID')} Pcs</td>
+                  <td className="print:hidden"></td>
+                </tr>
+              </tfoot>
+            </table>
           </div>
         </div>
 
@@ -1031,6 +1333,97 @@ export const CommercialFixOrderView: React.FC<CommercialFixOrderViewProps> = ({
             <p className="text-[11px] text-slate-600">
               *Jika pengiriman parsial, maksimal Garment hanya melakukan <b>{draft.deliveryPartialMaxGarment} kali</b>; selebihnya menjadi tanggungan Buyer.
             </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-200">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Ex-Factory Date</label>
+                <input
+                  type="date"
+                  value={draft.exFactoryDate || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, exFactoryDate: e.target.value }))}
+                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Shipment Date</label>
+                <input
+                  type="date"
+                  value={draft.shipmentDate || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, shipmentDate: e.target.value }))}
+                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Delivery Date (Tiba)</label>
+                <input
+                  type="date"
+                  value={draft.deliveryDate || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, deliveryDate: e.target.value }))}
+                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Ship To (Alamat Tujuan)</label>
+                <input
+                  type="text"
+                  placeholder="Gudang / Alamat tujuan pengiriman..."
+                  value={draft.shipToAddress || ''}
+                  onChange={(e) => updateDraft((p) => ({ ...p, shipToAddress: e.target.value }))}
+                  className="w-full h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Link Google Maps / Lampiran PO Buyer</label>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    placeholder="https://maps.google.com/..."
+                    value={draft.shipToMapLink || ''}
+                    onChange={(e) => updateDraft((p) => ({ ...p, shipToMapLink: e.target.value }))}
+                    className="flex-1 h-8 px-2 rounded-lg border border-slate-200 bg-white"
+                  />
+                  <label className="h-8 px-2.5 rounded-lg bg-[#2A1810] text-white font-semibold flex items-center gap-1 cursor-pointer shrink-0">
+                    <Upload className="h-3 w-3" />
+                    <span>{draft.buyerPoAttachmentName ? 'Ganti PO' : 'Upload PO'}</span>
+                    <input
+                      type="file"
+                      accept="image/*,.pdf"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.type.startsWith('image/')) {
+                          const dataUrl = await compressImageFileToDataUrl(file);
+                          updateDraft((p) => ({
+                            ...p,
+                            buyerPoAttachmentUrl: dataUrl,
+                            buyerPoAttachmentName: file.name,
+                          }));
+                        } else {
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            updateDraft((p) => ({
+                              ...p,
+                              buyerPoAttachmentUrl: String(reader.result || ''),
+                              buyerPoAttachmentName: file.name,
+                            }));
+                          };
+                          reader.readAsDataURL(file);
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+                {draft.buyerPoAttachmentName && (
+                  <p className="text-[10px] text-emerald-700 font-semibold mt-0.5 truncate">
+                    Terlampir: {draft.buyerPoAttachmentName}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </div>
 

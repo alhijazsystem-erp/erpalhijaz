@@ -129,3 +129,179 @@ export function createInitialSupplierProfiles(): CommercialSupplierProfile[] {
     },
   ];
 }
+
+export interface CommercialBrandMaster {
+  id: string;
+  brandCode: string;
+  brandName: string;
+  buyerId: string;
+  buyerName: string;
+  category: BuyerOrderCategory | 'Multi-Kategori';
+  country: string;
+  socialMedia: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  startDate: string;
+  notes: string;
+  updatedAt: string;
+}
+
+export type ArInvoiceStatus = 'NOT_YET_DUE' | 'PARTIAL' | 'OVERDUE' | 'PAID';
+
+export interface CustomerArMonitoringItem {
+  id: string;
+  codePo: string;
+  buyerName: string;
+  brandName: string;
+  invoiceNumber: string;
+  totalInvoice: number;
+  paidDp: number;
+  dueDate: string;
+  collectionTargetDate: string;
+  notes: string;
+  updatedAt: string;
+}
+
+export function computeArStatus(item: CustomerArMonitoringItem, todayIso = new Date().toISOString().slice(0, 10)): ArInvoiceStatus {
+  const outstanding = Math.max(0, (item.totalInvoice || 0) - (item.paidDp || 0));
+  if (outstanding <= 0 && item.totalInvoice > 0) return 'PAID';
+  if (item.dueDate && item.dueDate < todayIso && outstanding > 0) return 'OVERDUE';
+  if ((item.paidDp || 0) > 0 && outstanding > 0) return 'PARTIAL';
+  return 'NOT_YET_DUE';
+}
+
+export function computeArSummary(items: CustomerArMonitoringItem[]) {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  let totalInvoice = 0;
+  let totalPaid = 0;
+  let notYetDue = 0;
+  let overdue = 0;
+  let partialCount = 0;
+  let overdueCount = 0;
+
+  for (const item of items) {
+    const inv = Math.max(0, item.totalInvoice || 0);
+    const paid = Math.min(inv, Math.max(0, item.paidDp || 0));
+    const out = Math.max(0, inv - paid);
+    totalInvoice += inv;
+    totalPaid += paid;
+
+    const status = computeArStatus(item, todayIso);
+    if (status === 'OVERDUE') {
+      overdue += out;
+      overdueCount += 1;
+    } else if (status === 'PARTIAL') {
+      notYetDue += out;
+      partialCount += 1;
+    } else if (status === 'NOT_YET_DUE') {
+      notYetDue += out;
+    }
+  }
+
+  const totalOutstanding = Math.max(0, totalInvoice - totalPaid);
+  const collectionAchievementPct = totalInvoice > 0 ? Math.round((totalPaid / totalInvoice) * 100) : 0;
+
+  return {
+    totalInvoice,
+    totalPaid,
+    totalOutstanding,
+    notYetDue,
+    overdue,
+    partialCount,
+    overdueCount,
+    collectionAchievementPct,
+  };
+}
+
+export function createInitialBrandMasters(): CommercialBrandMaster[] {
+  return [
+    {
+      id: 'brd-001',
+      brandCode: 'BRD-BSN-01',
+      brandName: 'Busana Syariah',
+      buyerId: 'byr-001',
+      buyerName: 'PT Busana Syariah Nusantara',
+      category: 'Gamis',
+      country: 'Indonesia',
+      socialMedia: '@busanasyariah.id',
+      status: 'ACTIVE',
+      startDate: '2025-03-01',
+      notes: 'Brand utama seri gamis premium & one set',
+      updatedAt: new Date().toISOString(),
+    },
+    {
+      id: 'brd-002',
+      brandCode: 'BRD-NSM-02',
+      brandName: 'Nusantara Modest',
+      buyerId: 'byr-001',
+      buyerName: 'PT Busana Syariah Nusantara',
+      category: 'One set',
+      country: 'Malaysia & Indonesia',
+      socialMedia: '@nusantaramodest',
+      status: 'ACTIVE',
+      startDate: '2026-01-15',
+      notes: 'Lini ekspor Asia Tenggara',
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export function createInitialArMonitoringItems(): CustomerArMonitoringItem[] {
+  return [
+    {
+      id: 'ar-001',
+      codePo: 'CMT-AHG-2026-001',
+      buyerName: 'PT Busana Syariah Nusantara',
+      brandName: 'Busana Syariah',
+      invoiceNumber: 'INV/AHG/2026/12-001',
+      totalInvoice: 26400000,
+      paidDp: 13200000,
+      dueDate: '2027-01-10',
+      collectionTargetDate: '2027-01-05',
+      notes: 'DP 50% sudah masuk, pelunasan H+14 setelah kirim',
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
+
+export type QuotationApprovalStatus = 'PENDING' | 'APPROVED' | 'REVISION' | 'REJECTED';
+
+export interface QuotationWaitingListItem {
+  id: string;
+  quotationNo: string;
+  buyerName: string;
+  brandName: string;
+  articleName: string;
+  category: BuyerOrderCategory;
+  estimatedQty: number;
+  colorBreakdown: string;
+  bookingLine: string;
+  unitPrice: number;
+  targetDeliveryDate: string;
+  buyerApproval: QuotationApprovalStatus;
+  photoUrl: string;
+  notes: string;
+  convertedToPoCode?: string;
+  updatedAt: string;
+}
+
+export function createInitialQuotationItems(): QuotationWaitingListItem[] {
+  return [
+    {
+      id: 'quo-001',
+      quotationNo: 'QUO/AHG/2026/12-001',
+      buyerName: 'PT Busana Syariah Nusantara',
+      brandName: 'Nusantara Modest',
+      articleName: 'One Set Tunik Linen Series B',
+      category: 'One set',
+      estimatedQty: 800,
+      colorBreakdown: 'Sage (300), Cream (300), Espresso (200)',
+      bookingLine: 'Line 2',
+      unitPrice: 24000,
+      targetDeliveryDate: '2027-01-20',
+      buyerApproval: 'PENDING',
+      photoUrl: '',
+      notes: 'Menunggu ACC final warna Sage & kancing batok dari Buyer',
+      updatedAt: new Date().toISOString(),
+    },
+  ];
+}
