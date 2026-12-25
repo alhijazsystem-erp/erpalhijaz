@@ -677,29 +677,6 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
           </div>
         </div>
 
-        {/* Sub-navigation Pills for quick switching between the 7 lists */}
-        <div className="flex flex-wrap gap-1.5 mt-5 pt-4 border-t border-slate-100">
-          {(Object.keys(SECTION_META) as OrderManagementTab[]).map((tabKey) => {
-            const item = SECTION_META[tabKey];
-            const Icon = item.icon;
-            const active = activeSection === tabKey;
-            return (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => onChangeSection(tabKey)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-orange-600 text-white shadow-sm'
-                    : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" />
-                {item.title}
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       {/* 1. ORDER LIST */}
