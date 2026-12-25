@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   X,
   Printer,
@@ -133,7 +133,29 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     };
   });
   const [saveNewBuyerToMaster, setSaveNewBuyerToMaster] = useState<boolean>(true);
+  const [companyInfo, setCompanyInfo] = useState<{ name: string; address: string }>({
+    name: 'CV. ALHIJAZ BERKAH BERSAMA',
+    address: 'Bojong, Kec. Karangtengah, Kabupaten Cianjur, Jawa Barat 43281',
+  });
   const printAreaRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/api/settings')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json?.success || !json?.settings?.company) return;
+        const c = json.settings.company;
+        setCompanyInfo({
+          name: c.name || 'CV. ALHIJAZ BERKAH BERSAMA',
+          address: c.address || 'Bojong, Kec. Karangtengah, Kabupaten Cianjur, Jawa Barat 43281',
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const agreement: CmtAgreementData = useMemo(
     () => draft.cmtAgreement || createDefaultCmtAgreement(),
@@ -1323,11 +1345,9 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 <div className="hdr flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
                   <div>
                     <div className="text-base sm:text-lg font-extrabold tracking-tight">
-                      CV. ALHIJAZ BERKAH BERSAMA
+                      {companyInfo.name}
                     </div>
-                    <div className="text-[11px] text-slate-600">
-                      Jl. Lingkat Timur, Bojong Kec. Karangtengah Cianjur
-                    </div>
+                    <div className="text-[11px] text-slate-600">{companyInfo.address}</div>
                   </div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
