@@ -353,6 +353,15 @@ img, svg {
   background: #94a3b8;
 }
 
+/* Sembunyikan scrollbar bawaan secara bersih (untuk sidebar rail & horizontal tab strip) */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 /* ==========================================================================
    Animated Moving Gradient Text - ARMEY CUSTOM Brand
    ========================================================================== */
