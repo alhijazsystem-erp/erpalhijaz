@@ -482,7 +482,8 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
 
   return (
     <div className="space-y-4 pb-10">
-      {/* HERO HEADER GERBANG MARKETING & SALES */}
+      {/* HERO HEADER GERBANG MARKETING & SALES (Hanya di Dashboard Marketing / Tracking) */}
+      {subTab === 'tracking_calendar' ? (
       <div className="rounded-3xl bg-gradient-to-br from-[#2A1810] via-[#3A2217] to-[#1D100A] text-white p-5 sm:p-6 shadow-xl border border-[#543426]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
@@ -526,6 +527,11 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
           </div>
         </div>
       </div>
+      ) : saveNotice ? (
+        <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between">
+          <span>{saveNotice}</span>
+        </div>
+      ) : null}
 
       {isLoading ? (
         <div className="p-12 text-center bg-white rounded-3xl border border-slate-200 text-xs text-slate-500">
