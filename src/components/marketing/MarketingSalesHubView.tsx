@@ -18,6 +18,7 @@ import {
   Clock,
   FileText,
   Edit3,
+  Search,
 } from 'lucide-react';
 import {
   GarmentSopOrder,
@@ -86,6 +87,35 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     isNew: boolean;
     initialView: 'form' | 'preview';
   } | null>(null);
+  const [quotationSearch, setQuotationSearch] = useState('');
+  const [quotationStatusFilter, setQuotationStatusFilter] = useState<
+    'ALL' | 'WAITING_OWNER' | 'APPROVED_OWNER' | 'REVISE_PRICE_OWNER' | 'REJECTED_OWNER' | 'CONVERTED_PO'
+  >('ALL');
+
+  const filteredQuotations = useMemo(() => {
+    const qLower = quotationSearch.trim().toLowerCase();
+    return quotations.filter((q) => {
+      const ownerSt =
+        q.ownerApprovalStatus ||
+        ((q.orderNature || 'NEW') === 'REPEAT' ? 'APPROVED_OWNER' : 'WAITING_OWNER');
+      if (quotationStatusFilter === 'CONVERTED_PO' && !q.convertedToPoCode) return false;
+      if (
+        quotationStatusFilter !== 'ALL' &&
+        quotationStatusFilter !== 'CONVERTED_PO' &&
+        ownerSt !== quotationStatusFilter
+      ) {
+        return false;
+      }
+      if (!qLower) return true;
+      return (
+        (q.quotationNo || '').toLowerCase().includes(qLower) ||
+        (q.buyerName || '').toLowerCase().includes(qLower) ||
+        (q.brandName || '').toLowerCase().includes(qLower) ||
+        (q.articleName || '').toLowerCase().includes(qLower) ||
+        (q.bookingLine || '').toLowerCase().includes(qLower)
+      );
+    });
+  }, [quotations, quotationSearch, quotationStatusFilter]);
 
   const lastLocalMutationAtRef = useRef<number>(0);
   const isSavingRef = useRef<boolean>(false);
@@ -643,240 +673,222 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
             </div>
           )}
 
-          {/* 2. QUOTATION / WAITING LIST */}
+          {/* 2. QUOTATION / WAITING LIST (Gaya Tabel Accurate + Al Hijaz) */}
           {subTab === 'quotation' && (
-            <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-4 text-xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                    Quotation &amp; Waiting List (Pra-PO)
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    Klik <b>+ Buat Quotation</b> untuk mengisi data buyer &amp; penawaran dengan output <b>Form Perjanjian Pekerjaan CMT</b> dan langsung tersimpan ke database.
-                  </p>
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-xs">
+              {/* Accurate-style Top Filter & Action Toolbar */}
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenNewQuotationModal}
+                    className="h-8 px-3 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    title="Buat Quotation Baru"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Buat Quotation</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event('alhijaz-realtime-event'))}
+                    className="h-8 w-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
+                    title="Refresh Data"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                  </button>
+                  <select
+                    value={quotationStatusFilter}
+                    onChange={(e) =>
+                      setQuotationStatusFilter(
+                        e.target.value as
+                          | 'ALL'
+                          | 'WAITING_OWNER'
+                          | 'APPROVED_OWNER'
+                          | 'REVISE_PRICE_OWNER'
+                          | 'REJECTED_OWNER'
+                          | 'CONVERTED_PO'
+                      )
+                    }
+                    className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-[11px] font-semibold focus:outline-none focus:border-[#2A1810]"
+                  >
+                    <option value="ALL">Status: Semua</option>
+                    <option value="WAITING_OWNER">Menunggu ACC Owner</option>
+                    <option value="APPROVED_OWNER">ACC Owner ✓</option>
+                    <option value="REVISE_PRICE_OWNER">Revisi Harga Owner</option>
+                    <option value="REJECTED_OWNER">Ditolak Owner</option>
+                    <option value="CONVERTED_PO">Sudah Jadi PO</option>
+                  </select>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleOpenNewQuotationModal}
-                  className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
-                >
-                  <Plus className="h-4 w-4" /> Buat Quotation Baru
-                </button>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={quotationSearch}
+                      onChange={(e) => setQuotationSearch(e.target.value)}
+                      placeholder="Cari No. Quotation / Buyer / Artikel..."
+                      className="h-8 w-56 sm:w-64 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2A1810]"
+                    />
+                    <Search className="h-3.5 w-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                  <div
+                    className="h-8 min-w-[38px] px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-[11px] flex items-center justify-center"
+                    title="Total data ditampilkan"
+                  >
+                    {filteredQuotations.length}
+                  </div>
+                </div>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white">
-                <table className="w-full text-left border-collapse text-xs">
+              {/* Accurate-style Compact Zebra Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[12px]">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wide text-slate-600">
-                      <th className="py-3 px-3.5 whitespace-nowrap">No. Quotation</th>
-                      <th className="py-3 px-3.5">Buyer &amp; Brand</th>
-                      <th className="py-3 px-3.5">Artikel &amp; Warna</th>
-                      <th className="py-3 px-3.5 text-right whitespace-nowrap">Qty &amp; Harga</th>
-                      <th className="py-3 px-3.5 whitespace-nowrap">Line &amp; Kirim</th>
-                      <th className="py-3 px-3.5">Status ACC</th>
-                      <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
+                    <tr className="bg-[#3B261C] text-white text-[11px] font-semibold select-none">
+                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Nomor #</th>
+                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Tgl Kirim</th>
+                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
+                      <th className="py-2.5 px-3 border-r border-white/15">Keterangan / Artikel</th>
+                      <th className="py-2.5 px-3 border-r border-white/15 text-right whitespace-nowrap">Qty</th>
+                      <th className="py-2.5 px-3 border-r border-white/15 text-right whitespace-nowrap">Harga / Pcs</th>
+                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Status</th>
+                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {quotations.length === 0 ? (
+                  <tbody className="divide-y divide-slate-200">
+                    {filteredQuotations.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="py-10 text-center text-slate-400">
-                          Belum ada data Quotation. Klik <b>+ Buat Quotation Baru</b> untuk memulai.
+                        <td colSpan={8} className="py-10 text-center text-slate-400">
+                          Tidak ada data Quotation yang sesuai filter. Klik <b>+ Buat Quotation</b> untuk menambah data.
                         </td>
                       </tr>
                     ) : (
-                      quotations.map((q) => {
+                      filteredQuotations.map((q) => {
                         const ownerSt =
                           q.ownerApprovalStatus ||
                           ((q.orderNature || 'NEW') === 'REPEAT' ? 'APPROVED_OWNER' : 'WAITING_OWNER');
                         const totalQty =
                           (Number(q.estimatedQty) || 0) +
                           (q.extraArticles || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
-                        const totalNilai =
-                          (Number(q.estimatedQty) || 0) * (Number(q.unitPrice) || 0) +
-                          (q.extraArticles || []).reduce(
-                            (s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0),
-                            0
-                          );
+                        const statusText = q.convertedToPoCode
+                          ? `PO: ${q.convertedToPoCode}`
+                          : ownerSt === 'APPROVED_OWNER'
+                            ? 'ACC Owner ✓'
+                            : ownerSt === 'REVISE_PRICE_OWNER'
+                              ? `Revisi: ${formatRupiah(q.ownerRevisedPrice || 0)}`
+                              : ownerSt === 'REJECTED_OWNER'
+                                ? 'Ditolak Owner'
+                                : 'Menunggu ACC Owner';
+                        const statusColor = q.convertedToPoCode
+                          ? 'text-emerald-700 font-semibold'
+                          : ownerSt === 'APPROVED_OWNER'
+                            ? 'text-emerald-700 font-semibold'
+                            : ownerSt === 'REVISE_PRICE_OWNER'
+                              ? 'text-amber-700 font-semibold'
+                              : ownerSt === 'REJECTED_OWNER'
+                                ? 'text-rose-700 font-semibold'
+                                : 'text-sky-700 font-semibold';
+
                         return (
-                          <tr key={q.id} className="hover:bg-slate-50/70 transition-colors align-top">
-                            <td className="py-3 px-3.5 whitespace-nowrap">
-                              <div className="font-mono font-bold text-slate-900">{q.quotationNo}</div>
-                              <div className="flex items-center gap-1.5 mt-1">
-                                <span className="px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">
-                                  Rev #{q.revisionNo || 1}
-                                </span>
-                                <span className="px-1.5 py-0.5 rounded bg-orange-100 text-orange-800 text-[10px] font-bold">
-                                  {q.businessModel || 'CMT'} &bull;{' '}
-                                  {(q.orderNature || 'NEW') === 'NEW' ? 'BARU' : 'REPEAT'}
-                                </span>
-                              </div>
-                              {q.validUntil && (
-                                <div className="text-[10px] text-slate-500 mt-1">
-                                  Valid s/d {q.validUntil}
+                          <tr
+                            key={q.id}
+                            className="even:bg-slate-50/80 hover:bg-amber-50/40 transition-colors divide-x divide-slate-200/80"
+                          >
+                            <td className="py-2 px-3 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'form' })}
+                                className="font-mono font-semibold text-[#2A1810] hover:underline cursor-pointer"
+                              >
+                                {q.quotationNo}
+                              </button>
+                              <span className="ml-1.5 text-[10px] text-slate-400">Rev #{q.revisionNo || 1}</span>
+                            </td>
+
+                            <td className="py-2 px-3 whitespace-nowrap text-slate-700">
+                              {q.targetDeliveryDate || '-'}
+                            </td>
+
+                            <td className="py-2 px-3 whitespace-nowrap font-medium text-slate-800">
+                              {q.buyerName || '-'}
+                            </td>
+
+                            <td className="py-2 px-3 text-slate-700 max-w-[300px] truncate" title={`${q.articleName}${q.colorBreakdown ? ` • ${q.colorBreakdown}` : ''}`}>
+                              <span className="font-medium text-slate-900">{q.articleName}</span>
+                              {q.bookingLine ? (
+                                <span className="ml-1.5 text-[11px] text-slate-400">({q.bookingLine})</span>
+                              ) : null}
+                            </td>
+
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono text-slate-800">
+                              {totalQty.toLocaleString('id-ID')}
+                            </td>
+
+                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono text-slate-800">
+                              {formatRupiah(q.unitPrice)}
+                            </td>
+
+                            <td className="py-2 px-3 whitespace-nowrap">
+                              <span className={`text-[11px] ${statusColor}`}>{statusText}</span>
+                              {q.ownerApprovalNote && (
+                                <div className="text-[10px] text-rose-600 truncate max-w-[160px]" title={q.ownerApprovalNote}>
+                                  {q.ownerApprovalNote}
                                 </div>
                               )}
                             </td>
 
-                            <td className="py-3 px-3.5">
-                              <div className="font-semibold text-slate-900">{q.buyerName || '-'}</div>
-                              {q.brandName && (
-                                <div className="text-[11px] text-slate-500 mt-0.5">
-                                  Brand: {q.brandName}
-                                </div>
-                              )}
-                            </td>
-
-                            <td className="py-3 px-3.5 max-w-[240px]">
-                              <div className="font-semibold text-slate-900">
-                                {q.articleName}{' '}
-                                <span className="font-normal text-slate-500">({q.category})</span>
-                              </div>
-                              {q.colorBreakdown && (
-                                <div className="text-[11px] text-slate-500 mt-0.5">
-                                  Warna: {q.colorBreakdown}
-                                </div>
-                              )}
-                              {q.revisionReason && (
-                                <div className="text-[10px] text-amber-700 mt-0.5">
-                                  Catatan: {q.revisionReason}
-                                </div>
-                              )}
-                            </td>
-
-                            <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                              <div className="font-bold text-slate-900">
-                                {totalQty.toLocaleString('id-ID')} Pcs
-                              </div>
-                              <div className="text-[11px] font-semibold text-emerald-700">
-                                {formatRupiah(q.unitPrice)}/pcs
-                              </div>
-                              <div className="text-[10px] text-slate-500">
-                                Total: {formatRupiah(totalNilai)}
-                              </div>
-                            </td>
-
-                            <td className="py-3 px-3.5 whitespace-nowrap">
-                              <span className="inline-block px-2 py-0.5 rounded bg-slate-100 text-slate-700 font-semibold text-[11px]">
-                                {q.bookingLine || 'Belum Line'}
-                              </span>
-                              <div className="text-[11px] text-slate-600 mt-1">
-                                Kirim: <b>{q.targetDeliveryDate || '-'}</b>
-                              </div>
-                            </td>
-
-                            <td className="py-3 px-3.5">
-                              <div className="flex flex-col items-start gap-1">
-                                {ownerSt === 'APPROVED_OWNER' ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 whitespace-nowrap">
-                                    ACC Owner &check;
-                                  </span>
-                                ) : ownerSt === 'REVISE_PRICE_OWNER' ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 whitespace-nowrap">
-                                    Revisi Harga: {formatRupiah(q.ownerRevisedPrice || 0)}
-                                  </span>
-                                ) : ownerSt === 'REJECTED_OWNER' ? (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 whitespace-nowrap">
-                                    Ditolak Owner
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-sky-800 whitespace-nowrap">
-                                    Menunggu ACC Owner
-                                  </span>
-                                )}
-                                <span
-                                  className={`px-2 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap ${
-                                    q.buyerApproval === 'APPROVED'
-                                      ? 'bg-emerald-100 text-emerald-700'
-                                      : q.buyerApproval === 'REJECTED'
-                                        ? 'bg-rose-100 text-rose-700'
-                                        : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  Buyer: {q.buyerApproval}
-                                </span>
-                                {q.ownerApprovalNote && (
-                                  <div className="text-[10px] text-rose-700 font-medium max-w-[180px]">
-                                    Owner: {q.ownerApprovalNote}
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-
-                            <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                              <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                            <td className="py-2 px-3 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1">
                                 <button
                                   type="button"
                                   onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'form' })}
-                                  className="h-7 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                                  className="h-6 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium cursor-pointer"
+                                  title="Edit Data"
                                 >
-                                  <Edit3 className="h-3 w-3" />
-                                  <span>Edit</span>
+                                  Edit
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'preview' })}
-                                  className="h-7 px-2.5 rounded-lg bg-[#2A1810] hover:bg-[#3d2419] text-white font-semibold text-[11px] flex items-center gap-1 cursor-pointer"
+                                  className="h-6 px-2 rounded bg-[#2A1810] hover:bg-[#3d2419] text-white text-[11px] font-medium cursor-pointer"
+                                  title="Lihat / Cetak Form CMT"
                                 >
-                                  <FileText className="h-3 w-3" />
-                                  <span>Form CMT</span>
+                                  PDF
                                 </button>
-                                {q.convertedToPoCode ? (
-                                  <span className="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-[11px]">
-                                    PO: {q.convertedToPoCode}
-                                  </span>
-                                ) : (q.orderNature || 'NEW') === 'NEW' && ownerSt !== 'APPROVED_OWNER' ? (
+                                {q.convertedToPoCode ? null : (q.orderNature || 'NEW') === 'NEW' && ownerSt !== 'APPROVED_OWNER' ? (
                                   isOwnerOnly ? (
                                     <>
                                       <button
                                         type="button"
                                         onClick={() => handleOwnerQuickDecision(q, 'APPROVED_OWNER')}
-                                        className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                                        className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
                                       >
-                                        <CheckCircle2 className="h-3 w-3" />
-                                        <span>ACC Owner</span>
+                                        ACC
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleOwnerQuickDecision(q, 'REJECTED_OWNER')}
-                                        className="h-7 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-[11px] cursor-pointer"
+                                        className="h-6 px-2 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer"
                                       >
                                         Tolak
                                       </button>
                                     </>
-                                  ) : (
-                                    <>
-                                      {ownerSt !== 'WAITING_OWNER' && (
-                                        <button
-                                          type="button"
-                                          onClick={() => handleRequestOwnerApproval(q)}
-                                          className="h-7 px-2.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] cursor-pointer"
-                                        >
-                                          Ajukan ACC
-                                        </button>
-                                      )}
-                                      <button
-                                        type="button"
-                                        disabled
-                                        title="Order baru wajib di-approve Owner terlebih dahulu sebelum masuk ke Fix Order"
-                                        className="h-7 px-2.5 rounded-lg bg-slate-100 text-slate-500 font-bold text-[11px] cursor-not-allowed"
-                                      >
-                                        {ownerSt === 'REJECTED_OWNER'
-                                          ? 'Ditolak Owner'
-                                          : ownerSt === 'REVISE_PRICE_OWNER'
-                                            ? 'Revisi Harga'
-                                            : 'Terkunci (ACC Owner)'}
-                                      </button>
-                                    </>
-                                  )
+                                  ) : ownerSt !== 'WAITING_OWNER' ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleRequestOwnerApproval(q)}
+                                      className="h-6 px-2 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold cursor-pointer"
+                                    >
+                                      Ajukan
+                                    </button>
+                                  ) : null
                                 ) : (
                                   <button
                                     type="button"
                                     onClick={() => handleConvertQuotationToPo(q)}
-                                    className="h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                                    className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
                                   >
-                                    <ArrowRightCircle className="h-3 w-3" />
-                                    <span>Konversi ke PO</span>
+                                    Ke PO
                                   </button>
                                 )}
                                 <button
@@ -889,10 +901,10 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                       `Quotation ${q.quotationNo} dihapus`
                                     );
                                   }}
-                                  className="h-7 px-2 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                                  className="h-6 w-6 rounded text-rose-500 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
                                   title="Hapus Quotation"
                                 >
-                                  <Trash2 className="h-3.5 w-3.5" />
+                                  <Trash2 className="h-3 w-3" />
                                 </button>
                               </div>
                             </td>
