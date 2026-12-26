@@ -1262,10 +1262,17 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       {fixOrderModal && (() => {
         const modalOrder = sopData.orders.find((o) => o.id === fixOrderModal.orderId);
         if (!modalOrder) return null;
+        const fixRec = sopData.commercialFixOrders?.[modalOrder.id];
+        const linkedQuotation = quotations.find(
+          (q) =>
+            q.convertedToPoCode === modalOrder.code ||
+            (fixRec?.quotationRefNo && q.quotationNo === fixRec.quotationRefNo)
+        );
         return (
           <FixOrderModal
             order={modalOrder}
-            record={sopData.commercialFixOrders?.[modalOrder.id]}
+            record={fixRec}
+            sourceQuotation={linkedQuotation}
             initialTab={fixOrderModal.initialTab}
             isSaving={isSaving}
             isOwnerOrAdmin={['owner', 'admin'].includes((currentRole || '').toLowerCase())}

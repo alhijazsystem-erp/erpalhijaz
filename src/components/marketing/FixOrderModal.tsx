@@ -19,6 +19,7 @@ import {
   Send,
 } from 'lucide-react';
 import { GarmentSopOrder } from '@/lib/garmentSopTypes';
+import { QuotationWaitingListItem } from '@/lib/commercialMasterTypes';
 import {
   ColorSizeMatrixRow,
   CommercialFixOrderRecord,
@@ -31,6 +32,7 @@ type FixOrderTab = 1 | 2 | 3 | 4;
 interface FixOrderModalProps {
   order: GarmentSopOrder;
   record?: CommercialFixOrderRecord;
+  sourceQuotation?: QuotationWaitingListItem;
   initialTab?: FixOrderTab;
   isSaving?: boolean;
   isOwnerOrAdmin?: boolean;
@@ -43,6 +45,7 @@ const BASE_SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const;
 export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   order,
   record,
+  sourceQuotation,
   initialTab = 1,
   isSaving = false,
   isOwnerOrAdmin = false,
@@ -50,9 +53,24 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   onSave,
 }) => {
   const [tab, setTab] = useState<FixOrderTab>(initialTab);
-  const [draft, setDraft] = useState<CommercialFixOrderRecord>(() =>
-    record ? { ...record } : createInitialCommercialFixOrder(order)
-  );
+  const buildMergedDraft = () => {
+    const base = record ? { ...record } : createInitialCommercialFixOrder(order);
+    if (sourceQuotation) {
+      const agreedPrice =
+        Number(sourceQuotation.ownerRevisedPrice || sourceQuotation.unitPrice) || base.priceCmtOrSample;
+      return {
+        ...base,
+        quotationRefNo: sourceQuotation.quotationNo || base.quotationRefNo,
+        buyerPhone: sourceQuotation.buyerPhone || base.buyerPhone,
+        brandName: sourceQuotation.brandName || base.brandName || sourceQuotation.buyerName,
+        priceCmtOrSample: agreedPrice,
+        datelineMassalOrSample:
+          sourceQuotation.targetDeliveryDate || base.datelineMassalOrSample || order.dueDate,
+      };
+    }
+    return base;
+  };
+  const [draft, setDraft] = useState<CommercialFixOrderRecord>(buildMergedDraft);
   const [newSizeInput, setNewSizeInput] = useState('');
   const [companyInfo, setCompanyInfo] = useState({
     name: 'CV. ALHIJAZ BERKAH BERSAMA',
@@ -61,8 +79,9 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   const printAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setDraft(record ? { ...record } : createInitialCommercialFixOrder(order));
-  }, [order, record]);
+    setDraft(buildMergedDraft());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order, record, sourceQuotation]);
 
   useEffect(() => {
     setTab(initialTab);
@@ -300,9 +319,14 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="font-bold text-slate-900">Ringkasan PO &amp; Jadwal (Auto-fill dari Quotation)</h3>
-                  <p className="text-xs text-slate-500">
-                    Data utama sudah otomatis masuk dari Quotation. Lengkapi atau sesuaikan jika ada perubahan PO resmi.
+                  <h3 className="font-bold text-slate-900 flex items-center gap-2">
+                    <span>Ringkasan PO &amp; Jadwal</span>
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold inline-flex items-center gap-1">
+                      <Lock className="h-3 w-3" /> Mutlak Sesuai ACC Owner
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Identitas Buyer, Brand, Harga Deal, dan Deadline Kirim diambil mutlak dari Quotation yang sudah di-ACC Owner dan tidak dapat diubah di tahap Fix Order.
                   </p>
                 </div>
                 <div className="text-right">
@@ -315,13 +339,63 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nomor PO Internal</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nomor PO Internal (Terkunci)</label>
                   <input
                     type="text"
-                    disabled={isLocked}
+                    readOnly
+                    disabled
                     value={draft.codePo}
-                    onChange={(e) => setDraft((p) => ({ ...p, codePo: e.target.value }))}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white font-mono font-semibold text-slate-900 disabled:bg-slate-100"
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 font-mono font-semibold text-slate-700 cursor-not-allowed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Buyer / Factory (Terkunci)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={sourceQuotation?.buyerName || order.buyerName || '-'}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 font-semibold text-slate-700 cursor-not-allowed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">No. HP / WhatsApp Buyer (Terkunci)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={draft.buyerPhone || '-'}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 font-mono text-slate-700 cursor-not-allowed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Brand / Label (Terkunci)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={draft.brandName || '-'}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 cursor-not-allowed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Harga ACC Owner / Pcs (Terkunci)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    disabled
+                    value={formatRupiah(draft.priceCmtOrSample || 0)}
+                    className="w-full h-9 px-3 rounded-lg border border-emerald-200 bg-emerald-50/70 font-bold text-emerald-800 cursor-not-allowed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Deadline Kirim (Terkunci)</label>
+                  <input
+                    type="date"
+                    readOnly
+                    disabled
+                    value={draft.datelineMassalOrSample || ''}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -336,54 +410,6 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">No. HP / WhatsApp Buyer</label>
-                  <input
-                    type="tel"
-                    inputMode="numeric"
-                    disabled={isLocked}
-                    value={draft.buyerPhone || ''}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, buyerPhone: e.target.value.replace(/\D/g, '') }))
-                    }
-                    placeholder="08xxxxxxxxxx"
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Brand / Label</label>
-                  <input
-                    type="text"
-                    disabled={isLocked}
-                    value={draft.brandName || ''}
-                    onChange={(e) => setDraft((p) => ({ ...p, brandName: e.target.value }))}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Harga Deal / Pcs (Rp)</label>
-                  <input
-                    type="number"
-                    disabled={isLocked}
-                    value={draft.priceCmtOrSample || 0}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, priceCmtOrSample: Number(e.target.value) || 0 }))
-                    }
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white font-semibold disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Deadline Kirim</label>
-                  <input
-                    type="date"
-                    disabled={isLocked}
-                    value={draft.datelineMassalOrSample || ''}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, datelineMassalOrSample: e.target.value }))
-                    }
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal PO</label>
                   <input
                     type="date"
@@ -394,27 +420,13 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">PPN / Tax (%)</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Ref. Quotation (Terkunci)</label>
                   <input
-                    type="number"
-                    disabled={isLocked}
-                    value={draft.taxPercent || 0}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, taxPercent: Number(e.target.value) || 0 }))
-                    }
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Biaya Tambahan (Rp)</label>
-                  <input
-                    type="number"
-                    disabled={isLocked}
-                    value={draft.additionalCost || 0}
-                    onChange={(e) =>
-                      setDraft((p) => ({ ...p, additionalCost: Number(e.target.value) || 0 }))
-                    }
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
+                    type="text"
+                    readOnly
+                    disabled
+                    value={draft.quotationRefNo || order.cmtAgreementNo || '-'}
+                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 font-mono text-slate-700 cursor-not-allowed"
                   />
                 </div>
               </div>
