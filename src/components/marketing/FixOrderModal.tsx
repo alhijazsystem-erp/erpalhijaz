@@ -17,6 +17,10 @@ import {
   Wallet,
   ClipboardCheck,
   Send,
+  ImagePlus,
+  MapPin,
+  Package,
+  AlertTriangle,
 } from 'lucide-react';
 import { GarmentSopOrder } from '@/lib/garmentSopTypes';
 import { QuotationWaitingListItem } from '@/lib/commercialMasterTypes';
@@ -24,10 +28,11 @@ import {
   ColorSizeMatrixRow,
   CommercialFixOrderRecord,
   createInitialCommercialFixOrder,
+  SketchAnnotationPin,
 } from '@/lib/commercialFixOrderTypes';
 import { formatRupiah } from '@/lib/utils';
 
-type FixOrderTab = 1 | 2 | 3 | 4;
+export type FixOrderTab = 1 | 2 | 3 | 4 | 5 | 6;
 
 interface FixOrderModalProps {
   order: GarmentSopOrder;
@@ -40,7 +45,16 @@ interface FixOrderModalProps {
   onSave: (nextRec: CommercialFixOrderRecord, notice: string) => void;
 }
 
-const BASE_SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const;
+const ALL_PRESET_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'All Size'] as const;
+const CORE_SIZES = ['S', 'M', 'L', 'XL', 'XXL'] as const;
+
+const readImageAsDataUrl = (file: File): Promise<string> =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 
 export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   order,
@@ -53,23 +67,43 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   onSave,
 }) => {
   const [tab, setTab] = useState<FixOrderTab>(initialTab);
-  const buildMergedDraft = () => {
+
+  const buildMergedDraft = (): CommercialFixOrderRecord => {
     const base = record ? { ...record } : createInitialCommercialFixOrder(order);
-    if (sourceQuotation) {
-      const agreedPrice =
-        Number(sourceQuotation.ownerRevisedPrice || sourceQuotation.unitPrice) || base.priceCmtOrSample;
-      return {
-        ...base,
-        quotationRefNo: sourceQuotation.quotationNo || base.quotationRefNo,
-        buyerPhone: sourceQuotation.buyerPhone || base.buyerPhone,
-        brandName: sourceQuotation.brandName || base.brandName || sourceQuotation.buyerName,
-        priceCmtOrSample: agreedPrice,
-        datelineMassalOrSample:
-          sourceQuotation.targetDeliveryDate || base.datelineMassalOrSample || order.dueDate,
-      };
+    const merged: CommercialFixOrderRecord = sourceQuotation
+      ? {
+          ...base,
+          quotationRefNo: sourceQuotation.quotationNo || base.quotationRefNo,
+          buyerPhone: sourceQuotation.buyerPhone || base.buyerPhone,
+          brandName: sourceQuotation.brandName || base.brandName || sourceQuotation.buyerName,
+          priceCmtOrSample:
+            Number(sourceQuotation.ownerRevisedPrice || sourceQuotation.unitPrice) ||
+            base.priceCmtOrSample,
+          datelineMassalOrSample:
+            sourceQuotation.targetDeliveryDate || base.datelineMassalOrSample || order.dueDate,
+        }
+      : base;
+
+    if (!merged.activeSizeColumns || merged.activeSizeColumns.length === 0) {
+      merged.activeSizeColumns = [
+        'S',
+        'M',
+        'L',
+        'XL',
+        'XXL',
+        ...(merged.customSizeLabels || []),
+      ];
     }
-    return base;
+    if (!merged.specTableRows || merged.specTableRows.length === 0) {
+      merged.specTableRows = [
+        { id: 'spec-1', no: 1, description: 'Lingkar Dada', values: {}, note: '' },
+        { id: 'spec-2', no: 2, description: 'Panjang Tangan', values: {}, note: '' },
+        { id: 'spec-3', no: 3, description: 'Panjang Baju / Dress', values: {}, note: '' },
+      ];
+    }
+    return merged;
   };
+
   const [draft, setDraft] = useState<CommercialFixOrderRecord>(buildMergedDraft);
   const [newSizeInput, setNewSizeInput] = useState('');
   const [companyInfo, setCompanyInfo] = useState({
@@ -105,51 +139,77 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 
   const isLocked = draft.offerStatus === 'PENAWARAN_FIX';
 
-  const customSizes = useMemo(() => draft.customSizeLabels || [], [draft.customSizeLabels]);
+  const activeSizes = useMemo(
+    () =>
+      draft.activeSizeColumns && draft.activeSizeColumns.length > 0
+        ? draft.activeSizeColumns
+        : ['S', 'M', 'L', 'XL', 'XXL'],
+    [draft.activeSizeColumns]
+  );
+
+  const availableSizeChoices = useMemo(() => {
+    const combined = [...ALL_PRESET_SIZES, ...(draft.customSizeLabels || [])];
+    return Array.from(new Set(combined));
+  }, [draft.customSizeLabels]);
+
   const matrixRows: ColorSizeMatrixRow[] = useMemo(
     () => draft.colorSizeMatrix || [],
     [draft.colorSizeMatrix]
   );
 
-  const rowTotal = (row: ColorSizeMatrixRow) => {
-    const baseSum =
-      (Number(row.S) || 0) +
-      (Number(row.M) || 0) +
-      (Number(row.L) || 0) +
-      (Number(row.XL) || 0) +
-      (Number(row.XXL) || 0);
-    const customSum = customSizes.reduce(
-      (s, lbl) => s + (Number(row.customSizes?.[lbl]) || 0),
-      0
-    );
-    return baseSum + customSum;
+  const getCellQty = (row: ColorSizeMatrixRow, sz: string): number => {
+    if ((CORE_SIZES as readonly string[]).includes(sz)) {
+      return Number((row as any)[sz]) || 0;
+    }
+    return Number(row.customSizes?.[sz]) || 0;
   };
+
+  const setCellQty = (row: ColorSizeMatrixRow, sz: string, val: number): ColorSizeMatrixRow => {
+    if ((CORE_SIZES as readonly string[]).includes(sz)) {
+      return { ...row, [sz]: val };
+    }
+    return { ...row, customSizes: { ...(row.customSizes || {}), [sz]: val } };
+  };
+
+  const rowTotal = (row: ColorSizeMatrixRow) =>
+    activeSizes.reduce((sum, sz) => sum + getCellQty(row, sz), 0);
 
   const matrixGrandTotal = useMemo(
     () => matrixRows.reduce((sum, r) => sum + rowTotal(r), 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [matrixRows, customSizes]
+    [matrixRows, activeSizes]
   );
 
-  const targetQtyTotal = useMemo(() => {
-    if (matrixGrandTotal > 0) return matrixGrandTotal;
-    return order.estimatedQty || 0;
-  }, [matrixGrandTotal, order.estimatedQty]);
+  const targetQtyTotal = useMemo(
+    () => (matrixGrandTotal > 0 ? matrixGrandTotal : order.estimatedQty || 0),
+    [matrixGrandTotal, order.estimatedQty]
+  );
 
   const subtotalNilai = targetQtyTotal * (Number(draft.priceCmtOrSample) || 0);
   const taxAmount = Math.round((subtotalNilai * (Number(draft.taxPercent) || 0)) / 100);
   const grandTotalNilai = subtotalNilai + taxAmount + (Number(draft.additionalCost) || 0);
 
+  const toggleActiveSize = (sz: string) => {
+    if (isLocked) return;
+    setDraft((prev) => {
+      const current = prev.activeSizeColumns || ['S', 'M', 'L', 'XL', 'XXL'];
+      if (current.includes(sz)) {
+        if (current.length <= 1) return prev;
+        return { ...prev, activeSizeColumns: current.filter((x) => x !== sz) };
+      }
+      return { ...prev, activeSizeColumns: [...current, sz] };
+    });
+  };
+
   const handleAddCustomSize = () => {
-    const clean = newSizeInput.trim().toUpperCase();
+    const clean = newSizeInput.trim();
     if (!clean) return;
-    if ((BASE_SIZES as readonly string[]).includes(clean) || customSizes.includes(clean)) {
-      setNewSizeInput('');
-      return;
-    }
     setDraft((prev) => ({
       ...prev,
-      customSizeLabels: [...(prev.customSizeLabels || []), clean],
+      customSizeLabels: Array.from(new Set([...(prev.customSizeLabels || []), clean])),
+      activeSizeColumns: Array.from(
+        new Set([...(prev.activeSizeColumns || ['S', 'M', 'L', 'XL', 'XXL']), clean])
+      ),
     }));
     setNewSizeInput('');
   };
@@ -173,6 +233,26 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     }));
   };
 
+  const handleSketchClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isLocked || !draft.sketchImageUrl) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    const xPercent = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
+    const yPercent = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
+    const nextNo = (draft.sketchPins?.length || 0) + 1;
+    const newPin: SketchAnnotationPin = {
+      id: `pin-${Date.now()}`,
+      number: nextNo,
+      xPercent,
+      yPercent,
+      label: `Detail #${nextNo}`,
+      specValue: '',
+    };
+    setDraft((prev) => ({
+      ...prev,
+      sketchPins: [...(prev.sketchPins || []), newPin],
+    }));
+  };
+
   const handleSaveDraft = (customNotice?: string) => {
     const nextRec: CommercialFixOrderRecord = {
       ...draft,
@@ -182,6 +262,8 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   };
 
   const handleLockAndSendPpic = () => {
+    const destLabel =
+      draft.typeOrder === 'Sample' ? 'List Order Sample (PPIC)' : 'Produksi Masal (PPIC)';
     const nextRec: CommercialFixOrderRecord = {
       ...draft,
       offerStatus: 'PENAWARAN_FIX',
@@ -189,7 +271,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
       updatedAt: new Date().toISOString(),
     };
     setDraft(nextRec);
-    onSave(nextRec, `Fix Order ${draft.codePo} DIKUNCI & dikirim ke antrean PPIC!`);
+    onSave(nextRec, `Fix Order ${draft.codePo} DIKUNCI & dikirim ke ${destLabel}!`);
   };
 
   const handleUnlockRevision = () => {
@@ -216,7 +298,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 <html>
 <head>
   <meta charset="utf-8" />
-  <title>Fix Order / PO Resmi - ${draft.codePo}</title>
+  <title>Fix Order / Tech Pack - ${draft.codePo}</title>
   <style>
     @page { size: A4 portrait; margin: 10mm 12mm; }
     * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -226,16 +308,22 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     .hdr-title { font-size: 14px; font-weight: 800; }
     .hdr-sub { font-size: 9.5px; color: #475569; margin-top: 2px; }
     .doc-title-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; margin-bottom: 8px; }
-    .sec-bar { background: #e2e8f0 !important; font-weight: 700; padding: 4px 8px; margin: 8px 0 5px; font-size: 10px; border-left: 3px solid #0f172a; }
+    .sec-bar { background: #2A1810 !important; color: #fff !important; font-weight: 700; padding: 4px 8px; margin: 8px 0 5px; font-size: 10px; page-break-after: avoid; }
     .info-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 16px; font-size: 10px; margin-bottom: 8px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-    th, td { border: 1px solid #475569; padding: 3.5px 6px; font-size: 9.5px; }
+    th, td { border: 1px solid #475569; padding: 3.5px 5px; font-size: 9.5px; vertical-align: top; }
     th { background: #e2e8f0 !important; font-weight: 700; text-align: center; }
     .text-center { text-align: center; }
     .text-right { text-align: right; }
     .font-bold { font-weight: 700; }
     .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-    .sign { display: flex; justify-content: space-between; margin-top: 20px; break-inside: avoid; }
+    .sketch-wrap { position: relative; display: inline-block; max-width: 100%; margin: 4px auto 8px; text-align: center; break-inside: avoid; }
+    .sketch-wrap img { max-height: 260px; width: auto; object-fit: contain; display: block; margin: 0 auto; }
+    .sketch-pin { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 9999px; background: #C45D27 !important; color: #fff !important; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+    .acc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; break-inside: avoid; }
+    .acc-card { border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px; text-align: center; font-size: 9px; }
+    .acc-card img { width: 100%; height: 70px; object-fit: cover; border-radius: 3px; margin-bottom: 3px; }
+    .sign { display: flex; justify-content: space-between; margin-top: 18px; break-inside: avoid; }
     .sign-col { width: 30%; text-align: center; font-size: 10px; }
     .sign-space { height: 48px; }
     .sign-line { border-top: 1px solid #0f172a; padding-top: 4px; font-weight: 600; }
@@ -249,15 +337,17 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   };
 
   const tabs: Array<{ id: FixOrderTab; label: string; icon: React.ReactNode }> = [
-    { id: 1, label: '1. Ringkasan PO & Jadwal', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+    { id: 1, label: '1. Ringkasan PO', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
     { id: 2, label: '2. Matrix Warna × Size', icon: <Layers className="h-3.5 w-3.5" /> },
-    { id: 3, label: '3. DP, Bahan & PPIC', icon: <Wallet className="h-3.5 w-3.5" /> },
-    { id: 4, label: '4. Output PO (A4 PDF)', icon: <FileText className="h-3.5 w-3.5" /> },
+    { id: 3, label: '3. Spesifikasi & Sketsa', icon: <MapPin className="h-3.5 w-3.5" /> },
+    { id: 4, label: '4. Aksesoris & Kritikal', icon: <Package className="h-3.5 w-3.5" /> },
+    { id: 5, label: '5. DP, Bahan & PPIC', icon: <Wallet className="h-3.5 w-3.5" /> },
+    { id: 6, label: '6. Output PO (A4)', icon: <FileText className="h-3.5 w-3.5" /> },
   ];
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4">
-      <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div className="bg-white w-full max-w-6xl max-h-[92vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
         {/* Header */}
         <div className="bg-white border-b border-slate-200 px-5 sm:px-6 py-3.5 flex items-center justify-between gap-3">
           <div>
@@ -270,16 +360,23 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
               )}
               <span
                 className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
-                  isLocked
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-amber-100 text-amber-800'
+                  draft.typeOrder === 'Sample'
+                    ? 'bg-purple-100 text-purple-800'
+                    : 'bg-sky-100 text-sky-800'
+                }`}
+              >
+                {draft.typeOrder === 'Sample' ? 'Sample → List Order Sample' : `${draft.typeOrder} → Produksi Masal`}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full font-bold text-[11px] ${
+                  isLocked ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                 }`}
               >
                 {isLocked ? 'Terkunci • Dikirim ke PPIC' : 'Draft / Persiapan PO'}
               </span>
             </div>
             <h2 className="text-base font-bold text-slate-900 mt-0.5">
-              Detail Fix Order — {order.productName} ({order.buyerName})
+              Detail Fix Order &amp; Tech Pack — {order.productName} ({order.buyerName})
             </h2>
           </div>
           <button
@@ -292,7 +389,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
         </div>
 
         {/* Step / Tab Bar */}
-        <div className="bg-slate-50/80 border-b border-slate-200 px-5 sm:px-6 py-2.5 flex flex-wrap gap-2">
+        <div className="bg-slate-50/80 border-b border-slate-200 px-5 sm:px-6 py-2.5 flex flex-wrap gap-1.5">
           {tabs.map((t) => {
             const active = tab === t.id;
             return (
@@ -315,6 +412,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-[#FAF9F7] text-[13px]">
+          {/* TAB 1: RINGKASAN PO & JADWAL */}
           {tab === 1 && (
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -326,7 +424,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     </span>
                   </h3>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    Identitas Buyer, Brand, Harga Deal, dan Deadline Kirim diambil mutlak dari Quotation yang sudah di-ACC Owner dan tidak dapat diubah di tahap Fix Order.
+                    Identitas Buyer, Brand, Harga Deal, dan Deadline Kirim diambil mutlak dari Quotation yang sudah di-ACC Owner.
                   </p>
                 </div>
                 <div className="text-right">
@@ -349,12 +447,12 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Buyer / Factory (Terkunci)</label>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Code &amp; Nama Buyer (Terkunci)</label>
                   <input
                     type="text"
                     readOnly
                     disabled
-                    value={sourceQuotation?.buyerName || order.buyerName || '-'}
+                    value={`${draft.buyerCode ? `${draft.buyerCode} — ` : ''}${sourceQuotation?.buyerName || order.buyerName || '-'}`}
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 font-semibold text-slate-700 cursor-not-allowed"
                   />
                 </div>
@@ -398,6 +496,36 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 text-slate-700 cursor-not-allowed"
                   />
                 </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Type Order (Rute Otomatis)</label>
+                  <select
+                    disabled={isLocked}
+                    value={draft.typeOrder}
+                    onChange={(e) =>
+                      setDraft((p) => ({
+                        ...p,
+                        typeOrder: e.target.value as 'Repeat' | 'New' | 'Sample',
+                      }))
+                    }
+                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white font-semibold disabled:bg-slate-100"
+                  >
+                    <option value="New">New (→ ke Produksi Masal)</option>
+                    <option value="Repeat">Repeat (→ ke Produksi Masal)</option>
+                    <option value="Sample">Sample (→ ke List Order Sample)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Sales</label>
+                  <input
+                    type="text"
+                    disabled={isLocked}
+                    value={draft.salesName || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, salesName: e.target.value }))}
+                    placeholder="Nama PIC Sales..."
+                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
+                  />
+                </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">Nomor PO Buyer (Opsional)</label>
                   <input
@@ -407,26 +535,6 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     onChange={(e) => setDraft((p) => ({ ...p, customerPoNumber: e.target.value }))}
                     placeholder="PO resmi dari buyer..."
                     className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Tanggal PO</label>
-                  <input
-                    type="date"
-                    disabled={isLocked}
-                    value={draft.poDate || ''}
-                    onChange={(e) => setDraft((p) => ({ ...p, poDate: e.target.value }))}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white disabled:bg-slate-100"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">Ref. Quotation (Terkunci)</label>
-                  <input
-                    type="text"
-                    readOnly
-                    disabled
-                    value={draft.quotationRefNo || order.cmtAgreementNo || '-'}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 bg-slate-100 font-mono text-slate-700 cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -445,44 +553,66 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
             </div>
           )}
 
+          {/* TAB 2: MATRIX WARNA × SIZE KONDISIONAL */}
           {tab === 2 && (
             <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                 <div>
-                  <h3 className="font-bold text-slate-900">Matrix Order Quantity (Warna &times; Size)</h3>
+                  <h3 className="font-bold text-slate-900">Matrix Order Quantity (Size Kondisional)</h3>
                   <p className="text-xs text-slate-500">
-                    Isi jumlah per warna &amp; ukuran. Bisa tambah Big Size (3XL, 4XL, All Size) sesuai kebutuhan PO.
+                    Centang hanya size yang dibutuhkan (misal M, L, XL saja) agar tabel Matrix &amp; Spesifikasi tetap ringkas.
                   </p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {!isLocked && (
-                    <>
-                      <div className="flex items-center gap-1">
-                        <input
-                          type="text"
-                          value={newSizeInput}
-                          onChange={(e) => setNewSizeInput(e.target.value)}
-                          placeholder="Big size (3XL)..."
-                          className="h-8 w-32 px-2.5 rounded-lg border border-slate-300 text-xs"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddCustomSize}
-                          className="h-8 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer"
-                        >
-                          + Size
-                        </button>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleAddMatrixRow}
-                        className="h-8 px-3 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
-                      >
-                        <Plus className="h-3.5 w-3.5" /> Tambah Warna
-                      </button>
-                    </>
-                  )}
-                </div>
+                {!isLocked && (
+                  <button
+                    type="button"
+                    onClick={handleAddMatrixRow}
+                    className="h-8 px-3 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="h-3.5 w-3.5" /> Tambah Warna
+                  </button>
+                )}
+              </div>
+
+              {/* Conditional Size Picker */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-wrap items-center gap-2">
+                <span className="text-xs font-bold text-slate-700 mr-1">Pilih Size Aktif:</span>
+                {availableSizeChoices.map((sz) => {
+                  const selected = activeSizes.includes(sz);
+                  return (
+                    <button
+                      key={sz}
+                      type="button"
+                      disabled={isLocked}
+                      onClick={() => toggleActiveSize(sz)}
+                      className={`h-7 px-2.5 rounded-md text-xs font-semibold border cursor-pointer transition-colors ${
+                        selected
+                          ? 'bg-[#2A1810] text-white border-[#2A1810]'
+                          : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                      }`}
+                    >
+                      {selected ? '✓ ' : ''}{sz}
+                    </button>
+                  );
+                })}
+                {!isLocked && (
+                  <div className="flex items-center gap-1 ml-auto">
+                    <input
+                      type="text"
+                      value={newSizeInput}
+                      onChange={(e) => setNewSizeInput(e.target.value)}
+                      placeholder="Custom (4XL)..."
+                      className="h-7 w-28 px-2 rounded-md border border-slate-300 bg-white text-xs"
+                    />
+                    <button
+                      type="button"
+                      onClick={handleAddCustomSize}
+                      className="h-7 px-2.5 rounded-md bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                    >
+                      + Size
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="overflow-x-auto border border-slate-200 rounded-xl">
@@ -490,13 +620,8 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   <thead>
                     <tr className="bg-[#3B261C] text-white">
                       <th className="py-2.5 px-3">Warna</th>
-                      {BASE_SIZES.map((sz) => (
-                        <th key={sz} className="py-2.5 px-2 text-center w-16">{sz}</th>
-                      ))}
-                      {customSizes.map((sz) => (
-                        <th key={sz} className="py-2.5 px-2 text-center w-16">
-                          <span>{sz}</span>
-                        </th>
+                      {activeSizes.map((sz) => (
+                        <th key={sz} className="py-2.5 px-2 text-center w-20">{sz}</th>
                       ))}
                       <th className="py-2.5 px-3 text-right w-20">Total</th>
                       {!isLocked && <th className="py-2.5 px-2 w-10"></th>}
@@ -506,10 +631,10 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     {matrixRows.length === 0 ? (
                       <tr>
                         <td
-                          colSpan={BASE_SIZES.length + customSizes.length + (isLocked ? 2 : 3)}
+                          colSpan={activeSizes.length + (isLocked ? 2 : 3)}
                           className="py-8 text-center text-slate-400"
                         >
-                          Belum ada baris warna. Klik <b>+ Tambah Warna</b> untuk mengisi matrix cutting.
+                          Belum ada baris warna. Klik <b>+ Tambah Warna</b> untuk mengisi matrix.
                         </td>
                       </tr>
                     ) : (
@@ -532,44 +657,19 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                               className="w-full h-8 px-2 rounded border border-slate-300 bg-white font-medium disabled:bg-slate-100"
                             />
                           </td>
-                          {BASE_SIZES.map((sz) => (
+                          {activeSizes.map((sz) => (
                             <td key={sz} className="py-2 px-1.5">
                               <input
                                 type="number"
                                 min={0}
                                 disabled={isLocked}
-                                value={row[sz] || 0}
+                                value={getCellQty(row, sz)}
                                 onChange={(e) => {
                                   const num = Math.max(0, Number(e.target.value) || 0);
                                   setDraft((p) => ({
                                     ...p,
                                     colorSizeMatrix: (p.colorSizeMatrix || []).map((r, i) =>
-                                      i === idx ? { ...r, [sz]: num } : r
-                                    ),
-                                  }));
-                                }}
-                                className="w-full h-8 px-1.5 rounded border border-slate-300 bg-white text-center font-mono disabled:bg-slate-100"
-                              />
-                            </td>
-                          ))}
-                          {customSizes.map((sz) => (
-                            <td key={sz} className="py-2 px-1.5">
-                              <input
-                                type="number"
-                                min={0}
-                                disabled={isLocked}
-                                value={row.customSizes?.[sz] || 0}
-                                onChange={(e) => {
-                                  const num = Math.max(0, Number(e.target.value) || 0);
-                                  setDraft((p) => ({
-                                    ...p,
-                                    colorSizeMatrix: (p.colorSizeMatrix || []).map((r, i) =>
-                                      i === idx
-                                        ? {
-                                            ...r,
-                                            customSizes: { ...(r.customSizes || {}), [sz]: num },
-                                          }
-                                        : r
+                                      i === idx ? setCellQty(r, sz, num) : r
                                     ),
                                   }));
                                 }}
@@ -605,8 +705,8 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   <tfoot>
                     <tr className="bg-slate-100 font-bold border-t border-slate-300">
                       <td className="py-2.5 px-3">Grand Total Matrix</td>
-                      <td colSpan={BASE_SIZES.length + customSizes.length} className="py-2.5 px-3 text-right text-slate-600">
-                        Total Qty Seluruh Warna &amp; Size:
+                      <td colSpan={activeSizes.length} className="py-2.5 px-3 text-right text-slate-600">
+                        Total Qty Size Aktif:
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono text-emerald-700">
                         {matrixGrandTotal.toLocaleString('id-ID')} Pcs
@@ -619,10 +719,567 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
             </div>
           )}
 
+          {/* TAB 3: SPESIFIKASI & PIN SKETSA */}
           {tab === 3 && (
             <div className="space-y-4">
+              {/* Interactive Sketch Pin Annotator */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                  <div>
+                    <h3 className="font-bold text-slate-900">Sketsa Model &amp; Pin Nomor Langsung</h3>
+                    <p className="text-xs text-slate-500">
+                      Upload gambar sketsa lalu <b>klik langsung di atas gambar</b> untuk menaruh pin nomor (pengganti panah, tanpa perlu aplikasi ke-2).
+                    </p>
+                  </div>
+                  {!isLocked && (
+                    <label className="h-8 px-3 rounded-lg bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer">
+                      <ImagePlus className="h-3.5 w-3.5" />
+                      <span>{draft.sketchImageUrl ? 'Ganti Sketsa' : 'Upload Sketsa'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const url = await readImageAsDataUrl(file);
+                          setDraft((p) => ({ ...p, sketchImageUrl: url }));
+                        }}
+                      />
+                    </label>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                  <div className="lg:col-span-7 flex items-center justify-center bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 min-h-[260px]">
+                    {draft.sketchImageUrl ? (
+                      <div
+                        onClick={handleSketchClick}
+                        className={`relative inline-block select-none ${isLocked ? '' : 'cursor-crosshair'}`}
+                        title={isLocked ? '' : 'Klik di titik mana saja untuk menambah pin nomor'}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={draft.sketchImageUrl}
+                          alt="Sketsa Spesifikasi"
+                          className="max-h-[340px] w-auto object-contain rounded"
+                        />
+                        {(draft.sketchPins || []).map((pin) => (
+                          <div
+                            key={pin.id}
+                            style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
+                            className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#C45D27] text-white text-[11px] font-extrabold flex items-center justify-center border-2 border-white shadow-md"
+                            title={`${pin.number}. ${pin.label}`}
+                          >
+                            {pin.number}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="text-center text-xs text-slate-400">
+                        Belum ada gambar sketsa. Klik <b>Upload Sketsa</b> di kanan atas untuk mulai memberi pin nomor.
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="lg:col-span-5 space-y-2">
+                    <div className="text-xs font-bold text-slate-700">
+                      Keterangan Pin Nomor ({(draft.sketchPins || []).length})
+                    </div>
+                    <div className="max-h-[300px] overflow-y-auto space-y-2 pr-1">
+                      {(draft.sketchPins || []).length === 0 ? (
+                        <div className="text-xs text-slate-400 p-3 rounded-lg border border-slate-200 bg-slate-50">
+                          Klik di atas gambar sketsa untuk membuat pin nomor 1, 2, 3...
+                        </div>
+                      ) : (
+                        (draft.sketchPins || []).map((pin, idx) => (
+                          <div key={pin.id} className="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-slate-50">
+                            <span className="w-6 h-6 rounded-full bg-[#C45D27] text-white text-xs font-bold flex items-center justify-center shrink-0">
+                              {pin.number}
+                            </span>
+                            <input
+                              type="text"
+                              disabled={isLocked}
+                              value={pin.label}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraft((p) => ({
+                                  ...p,
+                                  sketchPins: (p.sketchPins || []).map((x, i) =>
+                                    i === idx ? { ...x, label: val } : x
+                                  ),
+                                }));
+                              }}
+                              placeholder="Contoh: Kerah shanghai 2,5 cm"
+                              className="flex-1 h-7 px-2 rounded border border-slate-300 bg-white text-xs"
+                            />
+                            {!isLocked && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) => ({
+                                    ...p,
+                                    sketchPins: (p.sketchPins || [])
+                                      .filter((_, i) => i !== idx)
+                                      .map((x, n) => ({ ...x, number: n + 1 })),
+                                  }))
+                                }
+                                className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Spec Measurement Table */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="font-bold text-slate-900">Tabel Spesifikasi Ukuran (Cm)</h3>
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((p) => ({
+                          ...p,
+                          specTableRows: [
+                            ...(p.specTableRows || []),
+                            {
+                              id: `spec-${Date.now()}`,
+                              no: (p.specTableRows || []).length + 1,
+                              description: '',
+                              values: {},
+                              note: '',
+                            },
+                          ],
+                        }))
+                      }
+                      className="h-7 px-2.5 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Tambah Baris
+                    </button>
+                  )}
+                </div>
+
+                <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-[#3B261C] text-white">
+                        <th className="py-2 px-2.5 w-10 text-center">No</th>
+                        <th className="py-2 px-3">Deskripsi Ukuran</th>
+                        {activeSizes.map((sz) => (
+                          <th key={sz} className="py-2 px-2 text-center w-16">{sz}</th>
+                        ))}
+                        <th className="py-2 px-2.5 w-28">Ket</th>
+                        {!isLocked && <th className="py-2 px-2 w-8"></th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {(draft.specTableRows || []).map((row, idx) => (
+                        <tr key={row.id} className="even:bg-slate-50/70">
+                          <td className="py-1.5 px-2 text-center font-semibold">{idx + 1}.</td>
+                          <td className="py-1.5 px-2">
+                            <input
+                              type="text"
+                              disabled={isLocked}
+                              value={row.description}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraft((p) => ({
+                                  ...p,
+                                  specTableRows: (p.specTableRows || []).map((r, i) =>
+                                    i === idx ? { ...r, description: val } : r
+                                  ),
+                                }));
+                              }}
+                              placeholder="Nama bagian ukur..."
+                              className="w-full h-7 px-2 rounded border border-slate-300 bg-white"
+                            />
+                          </td>
+                          {activeSizes.map((sz) => (
+                            <td key={sz} className="py-1.5 px-1">
+                              <input
+                                type="text"
+                                disabled={isLocked}
+                                value={row.values?.[sz] || ''}
+                                onChange={(e) => {
+                                  const val = e.target.value;
+                                  setDraft((p) => ({
+                                    ...p,
+                                    specTableRows: (p.specTableRows || []).map((r, i) =>
+                                      i === idx
+                                        ? { ...r, values: { ...(r.values || {}), [sz]: val } }
+                                        : r
+                                    ),
+                                  }));
+                                }}
+                                className="w-full h-7 px-1 rounded border border-slate-300 bg-white text-center"
+                              />
+                            </td>
+                          ))}
+                          <td className="py-1.5 px-2">
+                            <input
+                              type="text"
+                              disabled={isLocked}
+                              value={row.note}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setDraft((p) => ({
+                                  ...p,
+                                  specTableRows: (p.specTableRows || []).map((r, i) =>
+                                    i === idx ? { ...r, note: val } : r
+                                  ),
+                                }));
+                              }}
+                              placeholder="All size / ket"
+                              className="w-full h-7 px-2 rounded border border-slate-300 bg-white"
+                            />
+                          </td>
+                          {!isLocked && (
+                            <td className="py-1.5 px-1 text-center">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) => ({
+                                    ...p,
+                                    specTableRows: (p.specTableRows || []).filter((_, i) => i !== idx),
+                                  }))
+                                }
+                                className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Catatan Spesifikasi Jahit</label>
+                  <textarea
+                    rows={2}
+                    disabled={isLocked}
+                    value={draft.specNotes || ''}
+                    onChange={(e) => setDraft((p) => ({ ...p, specNotes: e.target.value }))}
+                    placeholder="Contoh: Bagian bordir dada harus adu manis, inner tidak boleh balapan dengan layernya..."
+                    className="w-full p-2.5 rounded-lg border border-slate-300 bg-white text-xs"
+                  />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 4: AKSESORIS & KRITIKAL PROSES */}
+          {tab === 4 && (
+            <div className="space-y-4">
+              {/* Accessories */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div>
+                    <h3 className="font-bold text-slate-900">Detail Accessories &amp; Packaging</h3>
+                    <p className="text-xs text-slate-500">
+                      Nama aksesoris, pemakaian per pcs, tanggungan (Garment/Buyer), keterangan &amp; foto detail.
+                    </p>
+                  </div>
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((p) => ({
+                          ...p,
+                          accessories: [
+                            ...(p.accessories || []),
+                            {
+                              id: `acc-${Date.now()}`,
+                              name: '',
+                              qtyPerPcs: '1 pcs / item',
+                              handler: 'Garment',
+                              note: '',
+                              photoUrl: '',
+                            },
+                          ],
+                        }))
+                      }
+                      className="h-8 px-3 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Tambah Aksesoris
+                    </button>
+                  )}
+                </div>
+
+                <div className="space-y-2.5">
+                  {(draft.accessories || []).length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                      Belum ada daftar aksesoris. Klik <b>+ Tambah Aksesoris</b>.
+                    </div>
+                  ) : (
+                    (draft.accessories || []).map((acc, idx) => (
+                      <div
+                        key={acc.id}
+                        className="p-3 rounded-xl border border-slate-200 bg-slate-50/70 grid grid-cols-1 md:grid-cols-12 gap-2.5 items-center"
+                      >
+                        <div className="md:col-span-3">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Nama Accessories</label>
+                          <input
+                            type="text"
+                            disabled={isLocked}
+                            value={acc.name}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraft((p) => ({
+                                ...p,
+                                accessories: p.accessories.map((a, i) =>
+                                  i === idx ? { ...a, name: val } : a
+                                ),
+                              }));
+                            }}
+                            placeholder="Contoh: Resleting YKK 25 cm"
+                            className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Qty / Pcs</label>
+                          <input
+                            type="text"
+                            disabled={isLocked}
+                            value={acc.qtyPerPcs}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraft((p) => ({
+                                ...p,
+                                accessories: p.accessories.map((a, i) =>
+                                  i === idx ? { ...a, qtyPerPcs: val } : a
+                                ),
+                              }));
+                            }}
+                            placeholder="1 pcs / item"
+                            className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                        </div>
+                        <div className="md:col-span-2">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Tanggungan</label>
+                          <select
+                            disabled={isLocked}
+                            value={acc.handler}
+                            onChange={(e) => {
+                              const val = e.target.value as 'Garment' | 'Buyer';
+                              setDraft((p) => ({
+                                ...p,
+                                accessories: p.accessories.map((a, i) =>
+                                  i === idx ? { ...a, handler: val } : a
+                                ),
+                              }));
+                            }}
+                            className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white text-xs"
+                          >
+                            <option value="Garment">Garment</option>
+                            <option value="Buyer">Buyer</option>
+                          </select>
+                        </div>
+                        <div className="md:col-span-3">
+                          <label className="block text-[10px] font-semibold text-slate-500 mb-0.5">Keterangan</label>
+                          <input
+                            type="text"
+                            disabled={isLocked}
+                            value={acc.note}
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setDraft((p) => ({
+                                ...p,
+                                accessories: p.accessories.map((a, i) =>
+                                  i === idx ? { ...a, note: val } : a
+                                ),
+                              }));
+                            }}
+                            placeholder="Misal: Pakai karet yang murah"
+                            className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs"
+                          />
+                        </div>
+                        <div className="md:col-span-2 flex items-center justify-end gap-2">
+                          {acc.photoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={acc.photoUrl}
+                              alt={acc.name}
+                              className="w-9 h-9 rounded object-cover border border-slate-300"
+                            />
+                          ) : null}
+                          {!isLocked && (
+                            <>
+                              <label className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer">
+                                <ImagePlus className="h-3.5 w-3.5" />
+                                <span>Foto</span>
+                                <input
+                                  type="file"
+                                  accept="image/*"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    const url = await readImageAsDataUrl(file);
+                                    setDraft((p) => ({
+                                      ...p,
+                                      accessories: p.accessories.map((a, i) =>
+                                        i === idx ? { ...a, photoUrl: url } : a
+                                      ),
+                                    }));
+                                  }}
+                                />
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setDraft((p) => ({
+                                    ...p,
+                                    accessories: p.accessories.filter((_, i) => i !== idx),
+                                  }))
+                                }
+                                className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
+              {/* Critical Process Attachments */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div>
+                    <h3 className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <AlertTriangle className="h-4 w-4 text-amber-600" />
+                      <span>Lampiran Foto &amp; Catatan Kritikal Proses</span>
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      Tambahkan sebanyak kebutuhan kritikal (misal: posisi bordir, stik balik, lipatan kerah).
+                    </p>
+                  </div>
+                  {!isLocked && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraft((p) => ({
+                          ...p,
+                          criticalAttachments: [
+                            ...(p.criticalAttachments || []),
+                            { id: `crit-${Date.now()}`, title: '', photoUrl: '', note: '' },
+                          ],
+                        }))
+                      }
+                      className="h-8 px-3 rounded-lg bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Tambah Kritikal
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {(draft.criticalAttachments || []).map((crit, idx) => (
+                    <div key={crit.id} className="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <input
+                          type="text"
+                          disabled={isLocked}
+                          value={crit.title}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setDraft((p) => ({
+                              ...p,
+                              criticalAttachments: p.criticalAttachments.map((c, i) =>
+                                i === idx ? { ...c, title: val } : c
+                              ),
+                            }));
+                          }}
+                          placeholder="Judul titik kritikal..."
+                          className="flex-1 h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold"
+                        />
+                        {!isLocked && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setDraft((p) => ({
+                                ...p,
+                                criticalAttachments: p.criticalAttachments.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <textarea
+                        rows={2}
+                        disabled={isLocked}
+                        value={crit.note}
+                        onChange={(e) => {
+                          const val = e.target.value;
+                          setDraft((p) => ({
+                            ...p,
+                            criticalAttachments: p.criticalAttachments.map((c, i) =>
+                              i === idx ? { ...c, note: val } : c
+                            ),
+                          }));
+                        }}
+                        placeholder="Catatan khusus bagian kritikal..."
+                        className="w-full p-2 rounded-lg border border-slate-300 bg-white text-xs"
+                      />
+                      <div className="flex items-center gap-2">
+                        {crit.photoUrl && (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={crit.photoUrl}
+                            alt={crit.title}
+                            className="w-16 h-16 rounded object-cover border border-slate-300"
+                          />
+                        )}
+                        {!isLocked && (
+                          <label className="h-8 px-3 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium inline-flex items-center gap-1 cursor-pointer">
+                            <ImagePlus className="h-3.5 w-3.5" />
+                            <span>{crit.photoUrl ? 'Ganti Foto' : 'Upload Foto Kritikal'}</span>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              className="hidden"
+                              onChange={async (e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                const url = await readImageAsDataUrl(file);
+                                setDraft((p) => ({
+                                  ...p,
+                                  criticalAttachments: p.criticalAttachments.map((c, i) =>
+                                    i === idx ? { ...c, photoUrl: url } : c
+                                  ),
+                                }));
+                              }}
+                            />
+                          </label>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: DP, BAHAN & PPIC */}
+          {tab === 5 && (
+            <div className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* DP Buyer */}
                 <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
                   <h3 className="font-bold text-slate-900 border-b border-slate-100 pb-2">
                     Status Pembayaran DP Buyer
@@ -671,7 +1328,6 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   </div>
                 </div>
 
-                {/* Bahan Masuk */}
                 <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
                   <h3 className="font-bold text-slate-900 border-b border-slate-100 pb-2">
                     Status Bahan &amp; Aksesoris Masuk
@@ -720,7 +1376,6 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                 </div>
               </div>
 
-              {/* Gerbang Kirim ke PPIC */}
               <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h4 className="font-bold text-slate-900 flex items-center gap-2">
@@ -731,14 +1386,14 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     )}
                     <span>
                       {isLocked
-                        ? 'Fix Order Sudah Dikunci & Diteruskan ke PPIC'
-                        : 'Kunci Fix Order & Kirim ke Antrean PPIC'}
+                        ? `Fix Order Terkunci & Diteruskan ke ${draft.typeOrder === 'Sample' ? 'List Order Sample' : 'Produksi Masal (PPIC)'}`
+                        : `Kunci Fix Order & Kirim ke ${draft.typeOrder === 'Sample' ? 'List Order Sample' : 'Produksi Masal (PPIC)'}`}
                     </span>
                   </h4>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {isLocked
-                      ? `Dikirim ke PPIC pada ${draft.sentToPpicAt ? new Date(draft.sentToPpicAt).toLocaleString('id-ID') : '-'}.`
-                      : 'Pastikan Matrix Warna × Size, DP, dan status bahan sudah sesuai sebelum dikirim ke tim PPIC & Produksi.'}
+                      ? `Dikirim pada ${draft.sentToPpicAt ? new Date(draft.sentToPpicAt).toLocaleString('id-ID') : '-'}.`
+                      : 'Pastikan Matrix, Spesifikasi Sketsa, Aksesoris, DP & Bahan sudah lengkap sebelum diteruskan ke PPIC.'}
                   </p>
                 </div>
                 {!isLocked ? (
@@ -748,7 +1403,9 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                   >
                     <Send className="h-3.5 w-3.5" />
-                    <span>Kunci &amp; Kirim ke PPIC</span>
+                    <span>
+                      Kunci &amp; Kirim ke {draft.typeOrder === 'Sample' ? 'Order Sample' : 'Produksi Masal'}
+                    </span>
                   </button>
                 ) : isOwnerOrAdmin ? (
                   <button
@@ -764,11 +1421,12 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
             </div>
           )}
 
-          {tab === 4 && (
+          {/* TAB 6: OUTPUT PO / TECH PACK A4 PDF */}
+          {tab === 6 && (
             <div className="space-y-3">
               <div className="flex items-center justify-between max-w-[210mm] mx-auto">
                 <span className="text-xs text-slate-500">
-                  Format Dokumen Resmi Fix Order / PO (A4 Portrait)
+                  Format Dokumen Resmi Fix Order &amp; Tech Pack (A4 Portrait)
                 </span>
                 <button
                   type="button"
@@ -799,7 +1457,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 
                 <div className="doc-title-row flex items-center justify-between font-extrabold text-sm mb-3">
                   <span>
-                    FORM FIX ORDER / PURCHASE ORDER ({draft.incoterm || 'CMT'}) &bull;{' '}
+                    FIX ORDER &amp; TECH PACK ({draft.typeOrder.toUpperCase()}) &bull;{' '}
                     <span className="font-mono">{draft.codePo}</span>
                   </span>
                   <span className="text-[11px] font-semibold text-slate-600">
@@ -807,89 +1465,185 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   </span>
                 </div>
 
-                <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
-                  Informasi Buyer &amp; Ringkasan PO
+                <div className="sec-bar bg-[#2A1810] text-white font-bold px-2 py-1 text-[11px] mb-2">
+                  1. Identitas Buyer &amp; Ringkasan PO
                 </div>
                 <div className="info-grid grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] mb-3">
-                  <div><b>Buyer:</b> {order.buyerName}</div>
+                  <div><b>Buyer:</b> {sourceQuotation?.buyerName || order.buyerName}</div>
                   <div><b>Ref. Quotation:</b> {draft.quotationRefNo || '-'}</div>
                   <div><b>Brand:</b> {draft.brandName || '-'}</div>
-                  <div><b>No. PO Buyer:</b> {draft.customerPoNumber || '-'}</div>
+                  <div><b>Sales:</b> {draft.salesName || '-'}</div>
                   <div><b>Artikel:</b> {order.productName}</div>
                   <div><b>Harga Deal:</b> {formatRupiah(draft.priceCmtOrSample)} / pcs</div>
                   <div><b>Total Qty:</b> {targetQtyTotal.toLocaleString('id-ID')} Pcs</div>
                   <div><b>Total Nilai PO:</b> {formatRupiah(grandTotalNilai)}</div>
                 </div>
 
-                <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
-                  Matrix Warna &times; Size
+                <div className="sec-bar bg-[#2A1810] text-white font-bold px-2 py-1 text-[11px] mb-2">
+                  2. Matrix Warna &times; Size
                 </div>
                 <table className="w-full border-collapse border border-slate-700 text-[11px] mb-3">
                   <thead>
                     <tr className="bg-slate-200">
                       <th className="border border-slate-700 p-1.5 text-left">Warna</th>
-                      {BASE_SIZES.map((sz) => (
-                        <th key={sz} className="border border-slate-700 p-1.5 text-center">{sz}</th>
-                      ))}
-                      {customSizes.map((sz) => (
+                      {activeSizes.map((sz) => (
                         <th key={sz} className="border border-slate-700 p-1.5 text-center">{sz}</th>
                       ))}
                       <th className="border border-slate-700 p-1.5 text-right">Total</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {matrixRows.length === 0 ? (
-                      <tr>
-                        <td
-                          colSpan={BASE_SIZES.length + customSizes.length + 2}
-                          className="border border-slate-700 p-2 text-center text-slate-500"
-                        >
-                          Total Estimasi Order: {targetQtyTotal.toLocaleString('id-ID')} Pcs
+                    {matrixRows.map((row) => (
+                      <tr key={row.id}>
+                        <td className="border border-slate-700 p-1.5 font-semibold">{row.colorName}</td>
+                        {activeSizes.map((sz) => (
+                          <td key={sz} className="border border-slate-700 p-1.5 text-center font-mono">
+                            {getCellQty(row, sz)}
+                          </td>
+                        ))}
+                        <td className="border border-slate-700 p-1.5 text-right font-mono font-bold">
+                          {rowTotal(row).toLocaleString('id-ID')}
                         </td>
                       </tr>
-                    ) : (
-                      matrixRows.map((row) => (
-                        <tr key={row.id}>
-                          <td className="border border-slate-700 p-1.5 font-semibold">{row.colorName}</td>
-                          {BASE_SIZES.map((sz) => (
-                            <td key={sz} className="border border-slate-700 p-1.5 text-center font-mono">
-                              {row[sz] || 0}
-                            </td>
-                          ))}
-                          {customSizes.map((sz) => (
-                            <td key={sz} className="border border-slate-700 p-1.5 text-center font-mono">
-                              {row.customSizes?.[sz] || 0}
-                            </td>
-                          ))}
-                          <td className="border border-slate-700 p-1.5 text-right font-mono font-bold">
-                            {rowTotal(row).toLocaleString('id-ID')}
-                          </td>
-                        </tr>
-                      ))
-                    )}
+                    ))}
                   </tbody>
                 </table>
 
-                <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-2">
-                  Status DP, Bahan &amp; Catatan
+                <div className="sec-bar bg-[#2A1810] text-white font-bold px-2 py-1 text-[11px] mb-2">
+                  3. Spesifikasi &amp; Sketsa Model
                 </div>
-                <div className="info-grid grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] mb-4">
-                  <div>
-                    <b>Status DP:</b> {draft.dpStatus || 'BELUM'} ({formatRupiah(draft.dpAmount || 0)})
+                {draft.sketchImageUrl && (
+                  <div className="text-center mb-3">
+                    <div className="sketch-wrap relative inline-block">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={draft.sketchImageUrl}
+                        alt="Sketsa"
+                        className="max-h-[260px] w-auto object-contain mx-auto"
+                      />
+                      {(draft.sketchPins || []).map((pin) => (
+                        <div
+                          key={pin.id}
+                          style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
+                          className="sketch-pin absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#C45D27] text-white text-[10px] font-bold flex items-center justify-center border border-white"
+                        >
+                          {pin.number}
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                  <div>
-                    <b>Status Bahan:</b> {draft.fabricStatus || 'BELUM_MASUK'} (Tgl: {draft.fabricInDate || '-'})
+                )}
+                {(draft.sketchPins || []).length > 0 && (
+                  <div className="text-[10px] mb-2 grid grid-cols-2 gap-x-4 gap-y-0.5">
+                    {(draft.sketchPins || []).map((pin) => (
+                      <div key={pin.id}>
+                        <b>[{pin.number}]</b> {pin.label}
+                      </div>
+                    ))}
                   </div>
-                  <div className="col-span-2">
-                    <b>Catatan:</b> {draft.generalNote || draft.fabricNotes || '-'}
+                )}
+                {(draft.specTableRows || []).length > 0 && (
+                  <table className="w-full border-collapse border border-slate-700 text-[10px] mb-3">
+                    <thead>
+                      <tr className="bg-slate-200">
+                        <th className="border border-slate-700 p-1 w-8">No</th>
+                        <th className="border border-slate-700 p-1 text-left">Deskripsi</th>
+                        {activeSizes.map((sz) => (
+                          <th key={sz} className="border border-slate-700 p-1 text-center">{sz}</th>
+                        ))}
+                        <th className="border border-slate-700 p-1 text-left">Ket</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(draft.specTableRows || []).map((row, idx) => (
+                        <tr key={row.id}>
+                          <td className="border border-slate-700 p-1 text-center">{idx + 1}.</td>
+                          <td className="border border-slate-700 p-1">{row.description}</td>
+                          {activeSizes.map((sz) => (
+                            <td key={sz} className="border border-slate-700 p-1 text-center">
+                              {row.values?.[sz] || '-'}
+                            </td>
+                          ))}
+                          <td className="border border-slate-700 p-1">{row.note || ''}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {draft.specNotes && (
+                  <div className="text-[10px] mb-3">
+                    <b>Catatan Spesifikasi:</b> {draft.specNotes}
                   </div>
-                </div>
+                )}
+
+                {(draft.accessories || []).length > 0 && (
+                  <>
+                    <div className="sec-bar bg-[#2A1810] text-white font-bold px-2 py-1 text-[11px] mb-2">
+                      4. Accessories &amp; Packaging
+                    </div>
+                    <table className="w-full border-collapse border border-slate-700 text-[10px] mb-2">
+                      <thead>
+                        <tr className="bg-slate-200">
+                          <th className="border border-slate-700 p-1 text-left">Nama Accessories</th>
+                          <th className="border border-slate-700 p-1">Qty / Pcs</th>
+                          <th className="border border-slate-700 p-1">Tanggungan</th>
+                          <th className="border border-slate-700 p-1 text-left">Keterangan</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {draft.accessories.map((a) => (
+                          <tr key={a.id}>
+                            <td className="border border-slate-700 p-1 font-semibold">{a.name}</td>
+                            <td className="border border-slate-700 p-1 text-center">{a.qtyPerPcs}</td>
+                            <td className="border border-slate-700 p-1 text-center">{a.handler}</td>
+                            <td className="border border-slate-700 p-1">{a.note || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    {draft.accessories.some((a) => a.photoUrl) && (
+                      <div className="acc-grid grid grid-cols-4 gap-2 mb-3">
+                        {draft.accessories
+                          .filter((a) => a.photoUrl)
+                          .map((a) => (
+                            <div key={a.id} className="acc-card border border-slate-300 rounded p-1.5 text-center text-[10px]">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={a.photoUrl} alt={a.name} className="w-full h-16 object-cover rounded mb-1" />
+                              <div className="font-semibold">{a.name}</div>
+                            </div>
+                          ))}
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {(draft.criticalAttachments || []).length > 0 && (
+                  <>
+                    <div className="sec-bar bg-[#2A1810] text-white font-bold px-2 py-1 text-[11px] mb-2">
+                      5. Lampiran Kritikal Proses
+                    </div>
+                    <div className="acc-grid grid grid-cols-3 gap-2 mb-3">
+                      {draft.criticalAttachments.map((c) => (
+                        <div key={c.id} className="acc-card border border-slate-300 rounded p-1.5 text-[10px]">
+                          {c.photoUrl && (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={c.photoUrl} alt={c.title} className="w-full h-20 object-cover rounded mb-1" />
+                          )}
+                          <div className="font-bold">{c.title}</div>
+                          <div className="text-slate-600">{c.note}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                )}
 
                 <div className="sign flex justify-between mt-8 pt-4 text-[11px]">
                   <div className="sign-col w-40 text-center">
                     <div className="font-bold">Sales / Marketing</div>
                     <div className="sign-space h-14"></div>
-                    <div className="sign-line border-t border-slate-800 pt-1">( ...................... )</div>
+                    <div className="sign-line border-t border-slate-800 pt-1">
+                      ( {draft.salesName || '......................'} )
+                    </div>
                   </div>
                   <div className="sign-col w-40 text-center">
                     <div className="font-bold">PPIC / Produksi</div>
@@ -929,7 +1683,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
             )}
           </div>
           <div className="flex items-center gap-2">
-            {tab < 4 && (
+            {tab < 6 && (
               <button
                 type="button"
                 onClick={() => setTab((t) => (t + 1) as FixOrderTab)}

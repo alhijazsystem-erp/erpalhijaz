@@ -103,6 +103,7 @@ export interface CommercialFixOrderRecord {
   // 3. Target Produksi (Est Qty per Size & Matrix Warna x Size)
   colorSizeMatrix?: ColorSizeMatrixRow[];
   customSizeLabels?: string[];
+  activeSizeColumns?: string[];
   targetQty: {
     S: number;
     M: number;
@@ -125,6 +126,14 @@ export interface CommercialFixOrderRecord {
   specGuideText: string;
   sketchImageUrl: string;
   sketchPins: SketchAnnotationPin[];
+  specTableRows?: Array<{
+    id: string;
+    no: number;
+    description: string;
+    values: Record<string, string>;
+    note: string;
+  }>;
+  specNotes?: string;
 
   // 5. Detail Aksesoris per Pcs
   accessories: FixOrderAccessoryItem[];

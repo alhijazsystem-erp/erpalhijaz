@@ -95,7 +95,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   const [poStatusFilter, setPoStatusFilter] = useState<'ALL' | 'DRAFT' | 'LOCKED'>('ALL');
   const [fixOrderModal, setFixOrderModal] = useState<{
     orderId: string;
-    initialTab: 1 | 2 | 3 | 4;
+    initialTab: 1 | 2 | 3 | 4 | 5 | 6;
   } | null>(null);
 
   const filteredOrders = useMemo(() => {
@@ -1117,7 +1117,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 4 })}
+                                  onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 6 })}
                                   className="h-7 px-2.5 rounded-md bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-medium cursor-pointer"
                                 >
                                   PDF PO
