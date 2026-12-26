@@ -57,6 +57,7 @@ export interface ColorSizeMatrixRow {
   L: number;
   XL: number;
   XXL: number;
+  customSizes?: Record<string, number>;
 }
 
 export type PoIncoterm = 'CMT' | 'FOB' | 'CIF';
@@ -76,6 +77,7 @@ export interface CommercialFixOrderRecord {
   conditionalHandlingPoints: ConditionalHandlingPoint[];
 
   // 2. Fix Order — Identitas & Detail
+  quotationRefNo?: string;
   buyerCode: string;
   buyerPhone: string;
   brandName: string;
@@ -100,6 +102,7 @@ export interface CommercialFixOrderRecord {
 
   // 3. Target Produksi (Est Qty per Size & Matrix Warna x Size)
   colorSizeMatrix?: ColorSizeMatrixRow[];
+  customSizeLabels?: string[];
   targetQty: {
     S: number;
     M: number;
@@ -108,6 +111,15 @@ export interface CommercialFixOrderRecord {
     XXL: number;
     allSize: number;
   };
+
+  // 3B. Status DP, Bahan Masuk & Gerbang PPIC
+  dpAmount?: number;
+  dpPaidDate?: string;
+  dpStatus?: 'BELUM' | 'DP_MASUK' | 'LUNAS';
+  fabricStatus?: 'BELUM_MASUK' | 'PARSIAL' | 'LENGKAP';
+  fabricInDate?: string;
+  fabricNotes?: string;
+  sentToPpicAt?: string;
 
   // 4. Spesifikasi + Sketsa Annotasi Nomor
   specGuideText: string;

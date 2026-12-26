@@ -42,9 +42,9 @@ import {
   CommercialFixOrderRecord,
   createInitialCommercialFixOrder,
 } from '@/lib/commercialFixOrderTypes';
-import { CommercialFixOrderView } from '@/components/production/CommercialFixOrderView';
 import { CommercialMasterDatabaseView } from '@/components/production/CommercialMasterDatabaseView';
 import { QuotationCmtModal } from '@/components/marketing/QuotationCmtModal';
+import { FixOrderModal } from '@/components/marketing/FixOrderModal';
 import { formatRupiah } from '@/lib/utils';
 
 export type MarketingHubSubTab =
@@ -91,6 +91,29 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   const [quotationStatusFilter, setQuotationStatusFilter] = useState<
     'ALL' | 'WAITING_OWNER' | 'APPROVED_OWNER' | 'REVISE_PRICE_OWNER' | 'REJECTED_OWNER' | 'CONVERTED_PO'
   >('ALL');
+  const [poSearch, setPoSearch] = useState('');
+  const [poStatusFilter, setPoStatusFilter] = useState<'ALL' | 'DRAFT' | 'LOCKED'>('ALL');
+  const [fixOrderModal, setFixOrderModal] = useState<{
+    orderId: string;
+    initialTab: 1 | 2 | 3 | 4;
+  } | null>(null);
+
+  const filteredOrders = useMemo(() => {
+    const qLower = poSearch.trim().toLowerCase();
+    return sopData.orders.filter((ord) => {
+      const fixRec = sopData.commercialFixOrders?.[ord.id];
+      const isLocked = fixRec?.offerStatus === 'PENAWARAN_FIX';
+      if (poStatusFilter === 'LOCKED' && !isLocked) return false;
+      if (poStatusFilter === 'DRAFT' && isLocked) return false;
+      if (!qLower) return true;
+      return (
+        (ord.code || '').toLowerCase().includes(qLower) ||
+        (ord.buyerName || '').toLowerCase().includes(qLower) ||
+        (ord.productName || '').toLowerCase().includes(qLower) ||
+        (fixRec?.quotationRefNo || '').toLowerCase().includes(qLower)
+      );
+    });
+  }, [sopData.orders, sopData.commercialFixOrders, poSearch, poStatusFilter]);
 
   const filteredQuotations = useMemo(() => {
     const qLower = quotationSearch.trim().toLowerCase();
@@ -400,9 +423,25 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       brandName: q.brandName || q.buyerName,
       category: q.category === 'One set' ? 'One set' : (q.category as CommercialFixOrderRecord['category']),
       incoterm: q.businessModel === 'FOB' ? 'FOB' : 'CMT',
-      offerStatus: 'PENAWARAN_FIX',
+      offerStatus: 'DRAFT_PENAWARAN',
       offerRevisionNo: q.revisionNo || 1,
       productDetailPhotos: q.detailPhotos && q.detailPhotos.length > 0 ? q.detailPhotos : q.photoUrl ? [q.photoUrl] : [],
+      quotationRefNo: q.quotationNo,
+      customSizeLabels: (q.customSizes || []).map((c) => c.label),
+      colorSizeMatrix: [
+        {
+          id: `clr-${Date.now()}`,
+          colorName: q.colorBreakdown || 'Sesuai PO',
+          S: Number(sb?.S) || 0,
+          M: Number(sb?.M) || 0,
+          L: Number(sb?.L) || 0,
+          XL: Number(sb?.XL) || 0,
+          XXL: Number(sb?.XXL) || 0,
+          customSizes: Object.fromEntries(
+            (q.customSizes || []).map((c) => [c.label, Number(c.qty) || 0])
+          ),
+        },
+      ],
       ...(hasSizeBreakdown
         ? {
             targetQty: {
@@ -924,43 +963,174 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
             </div>
           )}
 
-          {/* 3. PO / FIX ORDER */}
-          {subTab === 'po_fix_order' && selectedOrder && (
-            <div className="space-y-3">
-              <div className="bg-white rounded-2xl border border-slate-200 p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-slate-700">Pilih PO / SPK Aktif:</span>
-                  <select
-                    value={selectedOrder.id}
-                    onChange={(e) => setSelectedOrderId(e.target.value)}
-                    className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 font-semibold text-slate-900"
+          {/* 3. PO / FIX ORDER (Gaya Tabel Accurate + Pop-up 4 Tab) */}
+          {subTab === 'po_fix_order' && (
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-[13px]">
+              {/* Toolbar */}
+              <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => window.dispatchEvent(new Event('alhijaz-realtime-event'))}
+                    className="h-9 w-9 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
+                    title="Refresh Data PO"
                   >
-                    {sopData.orders.map((ord) => (
-                      <option key={ord.id} value={ord.id}>
-                        [{ord.businessModel}] {ord.code} — {ord.productName} ({ord.buyerName})
-                      </option>
-                    ))}
+                    <RefreshCw className="h-4 w-4" />
+                  </button>
+                  <select
+                    value={poStatusFilter}
+                    onChange={(e) => setPoStatusFilter(e.target.value as 'ALL' | 'DRAFT' | 'LOCKED')}
+                    className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-[13px] font-medium focus:outline-none focus:border-[#2A1810]"
+                  >
+                    <option value="ALL">Status PO: Semua</option>
+                    <option value="DRAFT">Draft / Persiapan Matrix</option>
+                    <option value="LOCKED">Terkunci • Dikirim ke PPIC</option>
                   </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="text"
+                      value={poSearch}
+                      onChange={(e) => setPoSearch(e.target.value)}
+                      placeholder="Cari No. PO / Buyer / Artikel..."
+                      className="h-9 w-60 sm:w-72 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2A1810]"
+                    />
+                    <Search className="h-4 w-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                  <div
+                    className="h-9 min-w-[42px] px-3 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-[13px] flex items-center justify-center"
+                    title="Total PO ditampilkan"
+                  >
+                    {filteredOrders.length}
+                  </div>
                 </div>
               </div>
 
-              <CommercialFixOrderView
-                selectedOrder={selectedOrder}
-                record={sopData.commercialFixOrders?.[selectedOrder.id]}
-                isSaving={isSaving}
-                onSaveRecord={(nextRec, notice) =>
-                  persistSopData(
-                    {
-                      ...sopData,
-                      commercialFixOrders: {
-                        ...(sopData.commercialFixOrders || {}),
-                        [selectedOrder.id]: nextRec,
-                      },
-                    },
-                    notice
-                  )
-                }
-              />
+              {/* Compact Zebra Table */}
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[13px]">
+                  <thead>
+                    <tr className="bg-[#3B261C] text-white text-xs font-semibold select-none">
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nomor PO #</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Deadline Kirim</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
+                      <th className="py-3 px-3.5 border-r border-white/15">Artikel &amp; Model</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Qty</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Nilai PO</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">DP &amp; Bahan</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Status PO</th>
+                      <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {filteredOrders.length === 0 ? (
+                      <tr>
+                        <td colSpan={9} className="py-10 text-center text-slate-400">
+                          Belum ada data PO / Fix Order yang sesuai filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredOrders.map((ord) => {
+                        const fixRec = sopData.commercialFixOrders?.[ord.id];
+                        const isLocked = fixRec?.offerStatus === 'PENAWARAN_FIX';
+                        const price = fixRec?.priceCmtOrSample ?? ord.negotiatedPricePerPcs ?? 0;
+                        const qty = ord.estimatedQty || 0;
+                        const poValue = price * qty;
+                        const dpLabel =
+                          fixRec?.dpStatus === 'LUNAS'
+                            ? 'Lunas'
+                            : fixRec?.dpStatus === 'DP_MASUK'
+                              ? 'DP Masuk'
+                              : 'Belum DP';
+                        const fabricLabel =
+                          fixRec?.fabricStatus === 'LENGKAP'
+                            ? 'Bahan Lengkap'
+                            : fixRec?.fabricStatus === 'PARSIAL'
+                              ? 'Bahan Parsial'
+                              : 'Bahan Belum';
+
+                        return (
+                          <tr
+                            key={ord.id}
+                            className="even:bg-slate-50/80 hover:bg-amber-50/40 transition-colors divide-x divide-slate-200/80"
+                          >
+                            <td className="py-2.5 px-3.5 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 1 })}
+                                className="font-mono font-semibold text-[#2A1810] hover:underline cursor-pointer"
+                              >
+                                {ord.code}
+                              </button>
+                              {fixRec?.quotationRefNo && (
+                                <div className="text-xs text-slate-400">{fixRec.quotationRefNo}</div>
+                              )}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 whitespace-nowrap text-slate-700">
+                              {fixRec?.datelineMassalOrSample || ord.dueDate || '-'}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 whitespace-nowrap font-medium text-slate-800">
+                              {ord.buyerName}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 text-slate-700 max-w-[260px] truncate" title={ord.productName}>
+                              <span className="font-medium text-slate-900">{ord.productName}</span>
+                              <span className="ml-1.5 text-xs text-slate-400">({ord.businessModel})</span>
+                            </td>
+
+                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap font-mono text-slate-800">
+                              {qty.toLocaleString('id-ID')}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap font-mono font-semibold text-emerald-700">
+                              {formatRupiah(poValue)}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 whitespace-nowrap text-xs text-slate-600">
+                              {dpLabel} &bull; {fabricLabel}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 whitespace-nowrap">
+                              {isLocked ? (
+                                <span className="text-xs font-semibold text-emerald-700">
+                                  Terkunci • PPIC ✓
+                                </span>
+                              ) : (
+                                <span className="text-xs font-semibold text-amber-700">
+                                  Persiapan PO
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 1 })}
+                                  className="h-7 px-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium cursor-pointer"
+                                >
+                                  Buka Detail
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 4 })}
+                                  className="h-7 px-2.5 rounded-md bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-medium cursor-pointer"
+                                >
+                                  PDF PO
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
 
@@ -1087,6 +1257,34 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
           onSave={handleSaveQuotationFromModal}
         />
       )}
+
+      {/* POP-UP MODAL FIX ORDER 4 TAB */}
+      {fixOrderModal && (() => {
+        const modalOrder = sopData.orders.find((o) => o.id === fixOrderModal.orderId);
+        if (!modalOrder) return null;
+        return (
+          <FixOrderModal
+            order={modalOrder}
+            record={sopData.commercialFixOrders?.[modalOrder.id]}
+            initialTab={fixOrderModal.initialTab}
+            isSaving={isSaving}
+            isOwnerOrAdmin={['owner', 'admin'].includes((currentRole || '').toLowerCase())}
+            onClose={() => setFixOrderModal(null)}
+            onSave={(nextRec, notice) => {
+              persistSopData(
+                {
+                  ...sopData,
+                  commercialFixOrders: {
+                    ...(sopData.commercialFixOrders || {}),
+                    [modalOrder.id]: nextRec,
+                  },
+                },
+                notice
+              );
+            }}
+          />
+        );
+      })()}
     </div>
   );
 };
