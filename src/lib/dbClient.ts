@@ -3545,9 +3545,22 @@ export function saveGarmentSopDataDb(payload: GarmentSopStatePayload): GarmentSo
     buyerProfiles: Array.isArray(payload.buyerProfiles)
       ? payload.buyerProfiles
       : (db.garmentSopData?.buyerProfiles || []),
+    brandMasters: Array.isArray(payload.brandMasters)
+      ? payload.brandMasters
+      : (db.garmentSopData?.brandMasters || []),
     supplierProfiles: Array.isArray(payload.supplierProfiles)
       ? payload.supplierProfiles
       : (db.garmentSopData?.supplierProfiles || []),
+    arMonitoringItems: Array.isArray(payload.arMonitoringItems)
+      ? payload.arMonitoringItems
+      : (db.garmentSopData?.arMonitoringItems || []),
+    quotationItems: Array.isArray(payload.quotationItems)
+      ? payload.quotationItems
+      : (db.garmentSopData?.quotationItems || []),
+    styleMasters:
+      payload.styleMasters && typeof payload.styleMasters === 'object'
+        ? payload.styleMasters
+        : (db.garmentSopData?.styleMasters || {}),
     technicalHppSheets: Array.isArray(payload.technicalHppSheets)
       ? payload.technicalHppSheets
       : (db.garmentSopData?.technicalHppSheets || []),
