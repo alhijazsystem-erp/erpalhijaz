@@ -64,7 +64,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   currentRole = '',
   onJumpToPoTab,
 }) => {
-  const isOwnerOrAdmin = ['owner', 'admin'].includes((currentRole || '').toLowerCase());
+  const isOwnerOnly = (currentRole || '').toLowerCase() === 'owner';
   const [subTab, setSubTab] = useState<MarketingHubSubTab>(initialSubTab);
 
   useEffect(() => {
@@ -776,7 +776,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                         </span>
                       ) : (q.orderNature || 'NEW') === 'NEW' && q.ownerApprovalStatus !== 'APPROVED_OWNER' ? (
                         <>
-                          {isOwnerOrAdmin ? (
+                          {isOwnerOnly ? (
                             <>
                               <button
                                 type="button"
