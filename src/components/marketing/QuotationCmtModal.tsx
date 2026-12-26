@@ -332,22 +332,41 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   <meta charset="utf-8" />
   <title>Form Perjanjian Pekerjaan CMT - ${draft.quotationNo} Rev #${draft.revisionNo || 1}</title>
   <style>
-    @page { size: A4 portrait; margin: 12mm; }
-    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; }
-    body { margin: 0; padding: 0; color: #111827; font-size: 11px; line-height: 1.35; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { border: 1px solid #374151; padding: 4px 6px; font-size: 10.5px; }
-    th { background: #e5e7eb; font-weight: 700; text-align: center; }
-    .hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #111827; padding-bottom: 8px; margin-bottom: 10px; }
-    .sec-bar { background: #e5e7eb; font-weight: 700; padding: 4px 8px; margin: 10px 0 6px; font-size: 11px; border-left: 3px solid #111827; }
+    @page { size: A4 portrait; margin: 10mm 12mm; }
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+    body { margin: 0; padding: 0; color: #0f172a; font-size: 10px; line-height: 1.35; background: #ffffff; }
+    .hdr { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
+    .hdr img { height: 42px !important; max-height: 42px !important; width: auto !important; object-fit: contain; flex-shrink: 0; }
+    .hdr-title { font-size: 14px; font-weight: 800; letter-spacing: -0.01em; color: #0f172a; }
+    .hdr-sub { font-size: 9.5px; color: #475569; margin-top: 2px; }
+    .doc-title-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; font-weight: 800; margin-bottom: 8px; }
+    .grid.grid-cols-12 { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); row-gap: 2px; font-size: 10px; margin-bottom: 8px; padding: 0 2px; }
+    .col-span-3 { grid-column: span 3 / span 3; font-weight: 600; color: #334155; }
+    .col-span-9 { grid-column: span 9 / span 9; color: #0f172a; }
+    .sec-bar { background: #e2e8f0 !important; color: #0f172a; font-weight: 700; padding: 4px 8px; margin: 8px 0 5px; font-size: 10px; border-left: 3px solid #0f172a; page-break-after: avoid; break-after: avoid; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
+    th, td { border: 1px solid #475569; padding: 3.5px 6px; font-size: 9.5px; vertical-align: top; }
+    th { background: #e2e8f0 !important; font-weight: 700; text-align: center; color: #0f172a; }
+    .text-center { text-align: center; }
+    .text-right { text-align: right; }
+    .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .font-semibold { font-weight: 600; }
+    .font-bold { font-weight: 700; }
+    .w-8 { width: 28px; }
+    .w-24 { width: 78px; }
+    .w-28 { width: 105px; }
+    .meta-notes { font-size: 9.5px; margin-bottom: 8px; padding: 0 2px; line-height: 1.45; }
+    .rincian-sec { break-inside: avoid; page-break-inside: avoid; margin-bottom: 6px; }
+    .rincian-sec table { margin-bottom: 0; }
+    .rincian-sec td { border-color: #cbd5e1; padding: 2.5px 5px; font-size: 9.5px; }
     .chk { display: inline-flex; align-items: center; gap: 4px; }
-    .box { display: inline-block; width: 12px; height: 12px; border: 1px solid #111827; text-align: center; line-height: 11px; font-size: 10px; font-weight: bold; }
-    .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-    .photos img { width: 120px; height: 120px; object-fit: cover; border: 1px solid #d1d5db; border-radius: 4px; }
-    .sign { display: flex; justify-content: space-between; margin-top: 24px; padding-top: 8px; }
-    .sign-col { width: 42%; text-align: center; }
-    .sign-space { height: 55px; }
-    .sign-line { border-top: 1px solid #111827; padding-top: 4px; font-weight: 600; }
+    .box { display: inline-block; width: 11px; height: 11px; border: 1px solid #0f172a; text-align: center; line-height: 10px; font-size: 9px; font-weight: 700; }
+    .photos { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+    .photos img { width: 105px; height: 105px; object-fit: cover; border: 1px solid #cbd5e1; border-radius: 4px; }
+    .sign { display: flex; justify-content: space-between; margin-top: 18px; padding-top: 8px; break-inside: avoid; page-break-inside: avoid; }
+    .sign-col { width: 40%; text-align: center; font-size: 10px; }
+    .sign-space { height: 48px; }
+    .sign-line { border-top: 1px solid #0f172a; padding-top: 4px; font-weight: 600; }
   </style>
 </head>
 <body>${html}</body>
@@ -1424,14 +1443,14 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
 
               <div
                 ref={printAreaRef}
-                className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-slate-900 shadow-2xs max-w-4xl mx-auto"
+                className="bg-white border border-slate-200 rounded-xl p-6 sm:p-8 text-slate-900 shadow-2xs max-w-[210mm] mx-auto"
               >
                 <div className="hdr flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4">
                   <div>
-                    <div className="text-base sm:text-lg font-extrabold tracking-tight">
+                    <div className="hdr-title text-base sm:text-lg font-extrabold tracking-tight">
                       {companyInfo.name}
                     </div>
-                    <div className="text-[11px] text-slate-600">{companyInfo.address}</div>
+                    <div className="hdr-sub text-[11px] text-slate-600">{companyInfo.address}</div>
                   </div>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -1441,7 +1460,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   />
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-xs sm:text-sm mb-2">
+                <div className="doc-title-row flex flex-wrap items-center justify-between gap-2 font-extrabold text-xs sm:text-sm mb-2">
                   <span>
                     FORM PERJANJIAN PEKERJAAN {draft.businessModel || 'CMT'} &bull;{' '}
                     <span className="font-mono font-semibold">
@@ -1526,7 +1545,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </tbody>
                 </table>
 
-                <div className="text-[11px] mb-3 px-1 space-y-0.5">
+                <div className="meta-notes text-[11px] mb-3 px-1 space-y-0.5">
                   {draft.colorBreakdown && (
                     <div>
                       <b>Rincian Warna:</b> {draft.colorBreakdown} &bull; <b>Booking Line:</b>{' '}
@@ -1595,7 +1614,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                 </div>
                 {(['persiapan', 'bahanBaku', 'proses', 'delivery'] as SectionKey[]).map(
                   (secKey) => (
-                    <div key={secKey} className="mb-3">
+                    <div key={secKey} className="rincian-sec mb-3">
                       <table className="w-full text-[11px] border-collapse">
                         <tbody>
                           {agreement[secKey].items.map((item, idx) => (
