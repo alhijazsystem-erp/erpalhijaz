@@ -74,6 +74,7 @@ export type ActiveTab =
   | 'hr_recruitment'
   | 'employee_calendar'
   | 'marketing_sales_hub'
+  | 'mkt_dashboard'
   | 'mkt_tracking_calendar'
   | 'mkt_quotation'
   | 'mkt_po_fix_order'
@@ -126,6 +127,7 @@ export const TAB_DISPLAY_LABELS: Partial<Record<ActiveTab, string>> = {
   dashboard: 'Dashboard',
   relay: 'Rantai Estafet',
   marketing_sales_hub: 'Gerbang Sales & Marketing',
+  mkt_dashboard: 'Dashboard Marketing',
   mkt_tracking_calendar: 'Order Tracking & Delivery',
   mkt_quotation: 'Quotation / Waiting List',
   mkt_po_fix_order: 'PO / Fix Order (Matrix)',
@@ -401,6 +403,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           subtitle: 'Quotation CMT, PO Matrix, Master Buyer/Brand & AR',
           icon: TrendingUp,
           tiles: [
+            { id: 'm_dash', label: 'Dashboard Marketing', icon: LayoutDashboard, tab: 'mkt_dashboard', tone: 'orange' },
             { id: 'm_trk', label: 'Order Tracking & Delivery', icon: Calendar, tab: 'mkt_tracking_calendar', tone: 'purple' },
             { id: 'm_quo', label: 'Quotation / Waiting List', icon: ClipboardList, tab: 'mkt_quotation', tone: 'green' },
             { id: 'm_po', label: 'PO / Fix Order (Matrix)', icon: FileText, tab: 'mkt_po_fix_order', tone: 'green' },
@@ -490,6 +493,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         subtitle: 'Quotation CMT, PO Matrix, Master Buyer/Brand & AR',
         icon: TrendingUp,
         tiles: [
+          { id: 'm_dash', label: 'Dashboard Marketing', icon: LayoutDashboard, tab: 'mkt_dashboard', tone: 'orange' },
           { id: 'm_trk', label: 'Order Tracking & Delivery', icon: Calendar, tab: 'mkt_tracking_calendar', tone: 'purple' },
           { id: 'm_quo', label: 'Quotation / Waiting List', icon: ClipboardList, tab: 'mkt_quotation', tone: 'green' },
           { id: 'm_po', label: 'PO / Fix Order (Matrix)', icon: FileText, tab: 'mkt_po_fix_order', tone: 'green' },

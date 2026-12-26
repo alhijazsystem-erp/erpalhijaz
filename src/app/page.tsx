@@ -444,7 +444,7 @@ export default function ArmeyErpMainPage() {
     ];
     if (universal.includes(activeTab)) return true;
     if (currentRole === 'desain' && ['design_studio', 'content_creator'].includes(activeTab)) return true;
-    if (['marketing', 'digital_marketing'].includes(currentRole) && ['marketing_sales_hub', 'mkt_tracking_calendar', 'mkt_quotation', 'mkt_po_fix_order', 'mkt_buyer_brand', 'mkt_ar_pnl', 'garment_sop', 'mass_production_forms', 'production', 'production_calendar', 'content_creator', 'tracking', 'marketing', 'reseller', 'customer_database', 'orders', 'marketing_canvassing', 'sponsorship_proposals'].includes(activeTab)) return true;
+    if (['marketing', 'digital_marketing'].includes(currentRole) && ['marketing_sales_hub', 'mkt_dashboard', 'mkt_tracking_calendar', 'mkt_quotation', 'mkt_po_fix_order', 'mkt_buyer_brand', 'mkt_ar_pnl', 'garment_sop', 'mass_production_forms', 'production', 'production_calendar', 'content_creator', 'tracking', 'marketing', 'reseller', 'customer_database', 'orders', 'marketing_canvassing', 'sponsorship_proposals'].includes(activeTab)) return true;
     if (currentRole === 'content' && activeTab === 'content_creator') return true;
     if (['purchasing', 'shipping'].includes(currentRole) && ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_expenses'].includes(activeTab)) return true;
     if (['produksi', 'ppic', 'admin_ppic', 'sample_maker', 'admin_produksi', 'spv_cutting', 'loading', 'spv_produksi', 'spv_line', 'karu', 'helper', 'qc_inline', 'gudang', 'cutting', 'sewing', 'finishing', 'packing', 'buang_benang'].includes(currentRole) && ['garment_sop', 'mass_production_forms', 'role_update', 'ruang_produksi', 'production', 'production_calendar', 'tracking', 'inventory', 'orders'].includes(activeTab)) return true;
@@ -3851,7 +3851,7 @@ export default function ArmeyErpMainPage() {
                 onOpenCalendar={() => setActiveTab('production_calendar')}
                 onOpenReceiptOcr={() => setIsReceiptOcrModalOpen(true)}
               />
-            ) : currentRole === 'marketing' ? (
+            ) : ['marketing', 'digital_marketing'].includes(currentRole) ? (
               <MarketingDedicatedDashboard
                 orders={unifiedOrders}
                 onOpenNewOrder={() => setIsOrderModalOpen(true)}
@@ -6033,7 +6033,21 @@ export default function ArmeyErpMainPage() {
           )}
 
           {/* TAB 8: MARKETING DASHBOARD */}
-          {activeTab === 'marketing' && (
+          {(activeTab === 'marketing' || activeTab === 'mkt_dashboard') && (
+            activeTab === 'mkt_dashboard' ? (
+              <MarketingDedicatedDashboard
+                orders={unifiedOrders}
+                onOpenNewOrder={() => setIsOrderModalOpen(true)}
+                onViewSpk={(ord) => setSelectedSpkOrder(ord)}
+                onViewInvoice={(ord) => setSelectedInvoiceOrder(ord)}
+                onEditOrder={(ord) => setEditingOrder(ord)}
+                onOpenRelayPipeline={() => setActiveTab('relay')}
+                onOpenProductionTable={() => setActiveTab('production')}
+                onOpenTracking={() => setActiveTab('mkt_tracking_calendar')}
+                onOpenCalendar={() => setActiveTab('production_calendar')}
+                onOpenContentCreator={() => setActiveTab('content_creator')}
+              />
+            ) : (
             <MarketingDashboard
               orders={unifiedOrders}
               transactions={transactions}
@@ -6043,6 +6057,7 @@ export default function ArmeyErpMainPage() {
               onNavigateToTab={(tab) => setActiveTab(tab as any)}
               onOpenPriceSimulator={() => setIsMarketingPriceSimulatorOpen(true)}
             />
+            )
           )}
 
           {/* TAB 9: RESELLER DASHBOARD */}
