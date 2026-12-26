@@ -681,26 +681,26 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
 
           {/* 2. QUOTATION / WAITING LIST (Gaya Tabel Accurate + Al Hijaz) */}
           {subTab === 'quotation' && (
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-xs">
+            <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-[13px]">
               {/* Accurate-style Top Filter & Action Toolbar */}
               <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleOpenNewQuotationModal}
-                    className="h-8 px-3 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    className="h-9 px-3.5 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     title="Buat Quotation Baru"
                   >
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-4 w-4" />
                     <span>Buat Quotation</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => window.dispatchEvent(new Event('alhijaz-realtime-event'))}
-                    className="h-8 w-8 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
+                    className="h-9 w-9 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer"
                     title="Refresh Data"
                   >
-                    <RefreshCw className="h-3.5 w-3.5" />
+                    <RefreshCw className="h-4 w-4" />
                   </button>
                   <select
                     value={quotationStatusFilter}
@@ -715,7 +715,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                           | 'CONVERTED_PO'
                       )
                     }
-                    className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 text-[11px] font-semibold focus:outline-none focus:border-[#2A1810]"
+                    className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-[13px] font-medium focus:outline-none focus:border-[#2A1810]"
                   >
                     <option value="ALL">Status: Semua</option>
                     <option value="WAITING_OWNER">Menunggu ACC Owner</option>
@@ -733,12 +733,12 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                       value={quotationSearch}
                       onChange={(e) => setQuotationSearch(e.target.value)}
                       placeholder="Cari No. Quotation / Buyer / Artikel..."
-                      className="h-8 w-56 sm:w-64 pl-3 pr-8 rounded-lg border border-slate-300 bg-white text-[11px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2A1810]"
+                      className="h-9 w-60 sm:w-72 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2A1810]"
                     />
-                    <Search className="h-3.5 w-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <Search className="h-4 w-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                   <div
-                    className="h-8 min-w-[38px] px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 font-bold text-[11px] flex items-center justify-center"
+                    className="h-9 min-w-[42px] px-3 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-[13px] flex items-center justify-center"
                     title="Total data ditampilkan"
                   >
                     {filteredQuotations.length}
@@ -748,17 +748,17 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
 
               {/* Accurate-style Compact Zebra Table */}
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[12px]">
+                <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="bg-[#3B261C] text-white text-[11px] font-semibold select-none">
-                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Nomor #</th>
-                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Tgl Kirim</th>
-                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
-                      <th className="py-2.5 px-3 border-r border-white/15">Keterangan / Artikel</th>
-                      <th className="py-2.5 px-3 border-r border-white/15 text-right whitespace-nowrap">Qty</th>
-                      <th className="py-2.5 px-3 border-r border-white/15 text-right whitespace-nowrap">Harga / Pcs</th>
-                      <th className="py-2.5 px-3 border-r border-white/15 whitespace-nowrap">Status</th>
-                      <th className="py-2.5 px-3 text-right whitespace-nowrap">Aksi</th>
+                    <tr className="bg-[#3B261C] text-white text-xs font-semibold select-none">
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nomor #</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Tgl Kirim</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
+                      <th className="py-3 px-3.5 border-r border-white/15">Keterangan / Artikel</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Qty</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Harga / Pcs</th>
+                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Status</th>
+                      <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
@@ -800,7 +800,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                             key={q.id}
                             className="even:bg-slate-50/80 hover:bg-amber-50/40 transition-colors divide-x divide-slate-200/80"
                           >
-                            <td className="py-2 px-3 whitespace-nowrap">
+                            <td className="py-2.5 px-3.5 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'form' })}
@@ -808,47 +808,47 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                               >
                                 {q.quotationNo}
                               </button>
-                              <span className="ml-1.5 text-[10px] text-slate-400">Rev #{q.revisionNo || 1}</span>
+                              <span className="ml-1.5 text-xs text-slate-400">Rev #{q.revisionNo || 1}</span>
                             </td>
 
-                            <td className="py-2 px-3 whitespace-nowrap text-slate-700">
+                            <td className="py-2.5 px-3.5 whitespace-nowrap text-slate-700">
                               {q.targetDeliveryDate || '-'}
                             </td>
 
-                            <td className="py-2 px-3 whitespace-nowrap font-medium text-slate-800">
+                            <td className="py-2.5 px-3.5 whitespace-nowrap font-medium text-slate-800">
                               {q.buyerName || '-'}
                             </td>
 
-                            <td className="py-2 px-3 text-slate-700 max-w-[300px] truncate" title={`${q.articleName}${q.colorBreakdown ? ` • ${q.colorBreakdown}` : ''}`}>
+                            <td className="py-2.5 px-3.5 text-slate-700 max-w-[320px] truncate" title={`${q.articleName}${q.colorBreakdown ? ` • ${q.colorBreakdown}` : ''}`}>
                               <span className="font-medium text-slate-900">{q.articleName}</span>
                               {q.bookingLine ? (
-                                <span className="ml-1.5 text-[11px] text-slate-400">({q.bookingLine})</span>
+                                <span className="ml-1.5 text-xs text-slate-400">({q.bookingLine})</span>
                               ) : null}
                             </td>
 
-                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono text-slate-800">
+                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap font-mono text-slate-800">
                               {totalQty.toLocaleString('id-ID')}
                             </td>
 
-                            <td className="py-2 px-3 text-right whitespace-nowrap font-mono text-slate-800">
+                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap font-mono text-slate-800">
                               {formatRupiah(q.unitPrice)}
                             </td>
 
-                            <td className="py-2 px-3 whitespace-nowrap">
-                              <span className={`text-[11px] ${statusColor}`}>{statusText}</span>
+                            <td className="py-2.5 px-3.5 whitespace-nowrap">
+                              <span className={`text-xs ${statusColor}`}>{statusText}</span>
                               {q.ownerApprovalNote && (
-                                <div className="text-[10px] text-rose-600 truncate max-w-[160px]" title={q.ownerApprovalNote}>
+                                <div className="text-[11px] text-rose-600 truncate max-w-[180px]" title={q.ownerApprovalNote}>
                                   {q.ownerApprovalNote}
                                 </div>
                               )}
                             </td>
 
-                            <td className="py-2 px-3 text-right whitespace-nowrap">
-                              <div className="inline-flex items-center justify-end gap-1">
+                            <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                              <div className="inline-flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'form' })}
-                                  className="h-6 px-2 rounded border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium cursor-pointer"
+                                  className="h-7 px-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium cursor-pointer"
                                   title="Edit Data"
                                 >
                                   Edit
@@ -856,7 +856,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => setQuotationModal({ item: q, isNew: false, initialView: 'preview' })}
-                                  className="h-6 px-2 rounded bg-[#2A1810] hover:bg-[#3d2419] text-white text-[11px] font-medium cursor-pointer"
+                                  className="h-7 px-2.5 rounded-md bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-medium cursor-pointer"
                                   title="Lihat / Cetak Form CMT"
                                 >
                                   PDF
@@ -867,14 +867,14 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                       <button
                                         type="button"
                                         onClick={() => handleOwnerQuickDecision(q, 'APPROVED_OWNER')}
-                                        className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                                        className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
                                       >
                                         ACC
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => handleOwnerQuickDecision(q, 'REJECTED_OWNER')}
-                                        className="h-6 px-2 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-[11px] font-semibold cursor-pointer"
+                                        className="h-7 px-2.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer"
                                       >
                                         Tolak
                                       </button>
@@ -883,7 +883,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                     <button
                                       type="button"
                                       onClick={() => handleRequestOwnerApproval(q)}
-                                      className="h-6 px-2 rounded bg-sky-600 hover:bg-sky-700 text-white text-[11px] font-semibold cursor-pointer"
+                                      className="h-7 px-2.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
                                     >
                                       Ajukan
                                     </button>
@@ -892,7 +892,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleConvertQuotationToPo(q)}
-                                    className="h-6 px-2 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
+                                    className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
                                   >
                                     Ke PO
                                   </button>
@@ -907,10 +907,10 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                       `Quotation ${q.quotationNo} dihapus`
                                     );
                                   }}
-                                  className="h-6 w-6 rounded text-rose-500 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
+                                  className="h-7 w-7 rounded-md text-rose-500 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
                                   title="Hapus Quotation"
                                 >
-                                  <Trash2 className="h-3 w-3" />
+                                  <Trash2 className="h-3.5 w-3.5" />
                                 </button>
                               </div>
                             </td>
