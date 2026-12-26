@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BellRing, CheckCircle2, Edit3, XCircle, RefreshCw } from 'lucide-react';
 import { GarmentSopStatePayload } from '@/lib/garmentSopTypes';
 import {
+  createInitialQuotationItems,
   OwnerQuotationApprovalStatus,
   QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
@@ -49,7 +50,10 @@ export const OwnerQuotationApprovalBanner: React.FC<OwnerQuotationApprovalBanner
   }, []);
 
   const waitingQuotations = useMemo(() => {
-    const list = sopData?.quotationItems || [];
+    const list =
+      sopData?.quotationItems && sopData.quotationItems.length > 0
+        ? sopData.quotationItems
+        : createInitialQuotationItems();
     return list.filter(
       (q) => (q.orderNature || 'NEW') === 'NEW' && q.ownerApprovalStatus === 'WAITING_OWNER'
     );
@@ -63,7 +67,11 @@ export const OwnerQuotationApprovalBanner: React.FC<OwnerQuotationApprovalBanner
   ) => {
     if (!sopData) return;
     setIsSaving(true);
-    const nextQuotations = (sopData.quotationItems || []).map((item) => {
+    const baseQuotations =
+      sopData.quotationItems && sopData.quotationItems.length > 0
+        ? sopData.quotationItems
+        : createInitialQuotationItems();
+    const nextQuotations = baseQuotations.map((item) => {
       if (item.id !== q.id) return item;
       return {
         ...item,

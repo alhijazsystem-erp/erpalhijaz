@@ -6027,6 +6027,7 @@ export default function ArmeyErpMainPage() {
                         ? 'ar_pnl'
                         : 'tracking_calendar'
               }
+              currentRole={currentRole}
               onJumpToPoTab={() => setActiveTab('mkt_po_fix_order')}
             />
           )}

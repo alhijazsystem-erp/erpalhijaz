@@ -55,13 +55,16 @@ export type MarketingHubSubTab =
 
 interface MarketingSalesHubViewProps {
   initialSubTab?: MarketingHubSubTab;
+  currentRole?: string;
   onJumpToPoTab?: () => void;
 }
 
 export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   initialSubTab = 'tracking_calendar',
+  currentRole = '',
   onJumpToPoTab,
 }) => {
+  const isOwnerOrAdmin = ['owner', 'admin'].includes((currentRole || '').toLowerCase());
   const [subTab, setSubTab] = useState<MarketingHubSubTab>(initialSubTab);
 
   useEffect(() => {
@@ -294,6 +297,30 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     persistSopData(
       { ...sopData, quotationItems: nextQuotations },
       `Permintaan ACC Quotation ${q.quotationNo} dikirim ke Dashboard Owner!`
+    );
+  };
+
+  const handleOwnerQuickDecision = (
+    q: QuotationWaitingListItem,
+    decision: 'APPROVED_OWNER' | 'REJECTED_OWNER'
+  ) => {
+    const nextQuotations = quotations.map((item) =>
+      item.id === q.id
+        ? {
+            ...item,
+            ownerApprovalStatus: decision,
+            buyerApproval: decision === 'APPROVED_OWNER' ? ('APPROVED' as const) : ('REJECTED' as const),
+            ownerReviewedAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          }
+        : item
+    );
+    setQuotations(nextQuotations);
+    persistSopData(
+      { ...sopData, quotationItems: nextQuotations },
+      decision === 'APPROVED_OWNER'
+        ? `Quotation ${q.quotationNo} DI-ACC Owner! Tombol Konversi ke PO sekarang aktif.`
+        : `Quotation ${q.quotationNo} DITOLAK oleh Owner.`
     );
   };
 
@@ -749,29 +776,51 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                         </span>
                       ) : (q.orderNature || 'NEW') === 'NEW' && q.ownerApprovalStatus !== 'APPROVED_OWNER' ? (
                         <>
-                          {q.ownerApprovalStatus !== 'WAITING_OWNER' && (
-                            <button
-                              type="button"
-                              onClick={() => handleRequestOwnerApproval(q)}
-                              className="h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
-                            >
-                              <span>Ajukan ACC Owner</span>
-                            </button>
+                          {isOwnerOrAdmin ? (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOwnerQuickDecision(q, 'APPROVED_OWNER')}
+                                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold flex items-center gap-1.5 cursor-pointer shadow-xs"
+                              >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                <span>ACC Owner</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOwnerQuickDecision(q, 'REJECTED_OWNER')}
+                                className="h-8 px-3 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <span>Tolak</span>
+                              </button>
+                            </>
+                          ) : (
+                            <>
+                              {q.ownerApprovalStatus !== 'WAITING_OWNER' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRequestOwnerApproval(q)}
+                                  className="h-8 px-3 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                                >
+                                  <span>Ajukan ACC Owner</span>
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled
+                                title="Order baru wajib di-approve Owner terlebih dahulu sebelum masuk ke Fix Order"
+                                className="h-8 px-3 rounded-lg bg-slate-200 text-slate-500 font-bold flex items-center gap-1.5 cursor-not-allowed"
+                              >
+                                <span>
+                                  {q.ownerApprovalStatus === 'REJECTED_OWNER'
+                                    ? 'Ditolak Owner'
+                                    : q.ownerApprovalStatus === 'REVISE_PRICE_OWNER'
+                                      ? 'Perlu Revisi Harga'
+                                      : 'Terkunci (ACC Owner)'}
+                                </span>
+                              </button>
+                            </>
                           )}
-                          <button
-                            type="button"
-                            disabled
-                            title="Order baru wajib di-approve Owner terlebih dahulu sebelum masuk ke Fix Order"
-                            className="h-8 px-3 rounded-lg bg-slate-200 text-slate-500 font-bold flex items-center gap-1.5 cursor-not-allowed"
-                          >
-                            <span>
-                              {q.ownerApprovalStatus === 'REJECTED_OWNER'
-                                ? 'Ditolak Owner'
-                                : q.ownerApprovalStatus === 'REVISE_PRICE_OWNER'
-                                  ? 'Perlu Revisi Harga'
-                                  : 'Terkunci (ACC Owner)'}
-                            </span>
-                          </button>
                         </>
                       ) : (
                         <button
