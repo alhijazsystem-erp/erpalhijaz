@@ -27,6 +27,8 @@ import {
   ZoomIn,
   ZoomOut,
   RotateCcw,
+  Undo2,
+  Redo2,
 } from 'lucide-react';
 import { GarmentSopOrder } from '@/lib/garmentSopTypes';
 import { QuotationWaitingListItem } from '@/lib/commercialMasterTypes';
@@ -116,6 +118,9 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
   const [sketchZoom, setSketchZoom] = useState<number>(1);
   const [sketchPan, setSketchPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [pinPast, setPinPast] = useState<SketchAnnotationPin[][]>([]);
+  const [pinFuture, setPinFuture] = useState<SketchAnnotationPin[][]>([]);
+  const preDragPinsRef = useRef<SketchAnnotationPin[] | null>(null);
   const [activeStyle, setActiveStyle] = useState<{
     color: string;
     strokeWidth: 'thin' | 'medium' | 'thick';
@@ -279,12 +284,34 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
       }
     : activeStyle;
 
+  const pushPinsHistory = (prevPins: SketchAnnotationPin[]) => {
+    setPinPast((past) => [...past.slice(-29), prevPins]);
+    setPinFuture([]);
+  };
+
+  const handleUndoPins = () => {
+    if (pinPast.length === 0 || isLocked) return;
+    const previous = pinPast[pinPast.length - 1];
+    setPinPast((past) => past.slice(0, -1));
+    setPinFuture((future) => [draft.sketchPins || [], ...future]);
+    setDraft((prev) => ({ ...prev, sketchPins: previous }));
+  };
+
+  const handleRedoPins = () => {
+    if (pinFuture.length === 0 || isLocked) return;
+    const next = pinFuture[0];
+    setPinFuture((future) => future.slice(1));
+    setPinPast((past) => [...past, draft.sketchPins || []]);
+    setDraft((prev) => ({ ...prev, sketchPins: next }));
+  };
+
   const updateStyleProp = <K extends keyof typeof activeStyle>(
     key: K,
     val: (typeof activeStyle)[K]
   ) => {
     setActiveStyle((prev) => ({ ...prev, [key]: val }));
     if (selectedPinId && !isLocked) {
+      pushPinsHistory(draft.sketchPins || []);
       setDraft((prev) => ({
         ...prev,
         sketchPins: (prev.sketchPins || []).map((p) =>
@@ -387,11 +414,18 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
         label: `Detail #${nextNo}`,
         specValue: '',
       };
+      pushPinsHistory(draft.sketchPins || []);
       setDraft((prev) => ({
         ...prev,
         sketchPins: [...(prev.sketchPins || []), newPin],
       }));
       setSelectedPinId(newId);
+    } else if (
+      (dragState.mode === 'move-pin' || dragState.mode === 'move-target') &&
+      preDragPinsRef.current
+    ) {
+      pushPinsHistory(preDragPinsRef.current);
+      preDragPinsRef.current = null;
     }
     setDragState(null);
   };
@@ -1006,38 +1040,64 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                           </div>
                         </div>
 
-                        {/* Zoom Controls */}
-                        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs">
-                          <button
-                            type="button"
-                            onClick={() => setSketchZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))}
-                            className="p-1 hover:bg-slate-100 rounded cursor-pointer"
-                            title="Zoom Out"
-                          >
-                            <ZoomOut className="h-3.5 w-3.5" />
-                          </button>
-                          <span className="px-1.5 font-mono font-semibold text-[11px] text-slate-700">
-                            {Math.round(sketchZoom * 100)}%
-                          </span>
-                          <button
-                            type="button"
-                            onClick={() => setSketchZoom((z) => Math.min(2.2, +(z + 0.15).toFixed(2)))}
-                            className="p-1 hover:bg-slate-100 rounded cursor-pointer"
-                            title="Zoom In"
-                          >
-                            <ZoomIn className="h-3.5 w-3.5" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setSketchZoom(1);
-                              setSketchPan({ x: 0, y: 0 });
-                            }}
-                            className="p-1 hover:bg-slate-100 rounded cursor-pointer text-slate-500"
-                            title="Reset Posisi & Zoom"
-                          >
-                            <RotateCcw className="h-3.5 w-3.5" />
-                          </button>
+                        {/* Undo / Redo + Zoom Controls */}
+                        <div className="flex items-center gap-1.5">
+                          {!isLocked && (
+                            <div className="flex items-center gap-0.5 bg-white border border-slate-200 rounded-lg px-1 py-1 text-xs">
+                              <button
+                                type="button"
+                                disabled={pinPast.length === 0}
+                                onClick={handleUndoPins}
+                                className="px-1.5 py-1 hover:bg-slate-100 rounded cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1 font-medium text-slate-700"
+                                title="Undo (Batalkan)"
+                              >
+                                <Undo2 className="h-3.5 w-3.5" />
+                                <span>Undo</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={pinFuture.length === 0}
+                                onClick={handleRedoPins}
+                                className="px-1.5 py-1 hover:bg-slate-100 rounded cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1 font-medium text-slate-700"
+                                title="Redo (Ulangi)"
+                              >
+                                <Redo2 className="h-3.5 w-3.5" />
+                                <span>Redo</span>
+                              </button>
+                            </div>
+                          )}
+                          <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs">
+                            <button
+                              type="button"
+                              onClick={() => setSketchZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))}
+                              className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+                              title="Zoom Out"
+                            >
+                              <ZoomOut className="h-3.5 w-3.5" />
+                            </button>
+                            <span className="px-1.5 font-mono font-semibold text-[11px] text-slate-700">
+                              {Math.round(sketchZoom * 100)}%
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => setSketchZoom((z) => Math.min(2.2, +(z + 0.15).toFixed(2)))}
+                              className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+                              title="Zoom In"
+                            >
+                              <ZoomIn className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSketchZoom(1);
+                                setSketchPan({ x: 0, y: 0 });
+                              }}
+                              className="p-1 hover:bg-slate-100 rounded cursor-pointer text-slate-500"
+                              title="Reset Posisi & Zoom"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
                         </div>
                       </div>
                     )}
@@ -1189,6 +1249,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                                     e.stopPropagation();
                                     setSelectedPinId(pin.id);
                                     if (isLocked) return;
+                                    preDragPinsRef.current = draft.sketchPins || [];
                                     sketchBoxRef.current?.setPointerCapture(e.pointerId);
                                     setDragState({
                                       mode: 'move-pin',
@@ -1235,6 +1296,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                                       onPointerDown={(e) => {
                                         e.stopPropagation();
                                         setSelectedPinId(pin.id);
+                                        preDragPinsRef.current = draft.sketchPins || [];
                                         sketchBoxRef.current?.setPointerCapture(e.pointerId);
                                         setDragState({
                                           mode: 'move-target',
@@ -1351,14 +1413,15 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                             {!isLocked && (
                               <button
                                 type="button"
-                                onClick={() =>
+                                onClick={() => {
+                                  pushPinsHistory(draft.sketchPins || []);
                                   setDraft((p) => ({
                                     ...p,
                                     sketchPins: (p.sketchPins || [])
                                       .filter((_, i) => i !== idx)
                                       .map((x, n) => ({ ...x, number: n + 1 })),
-                                  }))
-                                }
+                                  }));
+                                }}
                                 className="text-rose-500 hover:text-rose-700 cursor-pointer"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
