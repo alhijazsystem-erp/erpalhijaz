@@ -462,7 +462,11 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
     .sketch-wrap { position: relative; display: inline-block; max-width: 100%; margin: 4px auto 8px; text-align: center; break-inside: avoid; }
     .sketch-wrap img { max-height: 260px; width: auto; object-fit: contain; display: block; margin: 0 auto; }
-    .sketch-pin { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; border-radius: 9999px; background: #C45D27 !important; color: #fff !important; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+    .sketch-pin { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; }
+    .sketch-pin-num { width: 18px; height: 18px; border-radius: 9999px; color: #fff !important; font-size: 9px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 1.5px solid #fff; }
+    .sketch-pin-lbl { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(255,255,255,0.95) !important; color: #0f172a !important; font-size: 8.5px; font-weight: 700; padding: 1px 5px; border-radius: 4px; border: 1px solid #cbd5e1; white-space: nowrap; }
+    .sketch-pin-lbl-r { left: 100%; margin-left: 4px; }
+    .sketch-pin-lbl-l { right: 100%; margin-right: 4px; }
     .acc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; break-inside: avoid; }
     .acc-card { border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px; text-align: center; font-size: 9px; }
     .acc-card img { width: 100%; height: 70px; object-fit: cover; border-radius: 3px; margin-bottom: 3px; }
@@ -1175,6 +1179,8 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                           {(draft.sketchPins || []).map((pin, idx) => {
                             const col = pin.color || '#C45D27';
                             const isSel = selectedPinId === pin.id;
+                            const labelLeft =
+                              pin.targetXPercent !== undefined && pin.targetXPercent > pin.xPercent;
                             return (
                               <React.Fragment key={pin.id}>
                                 <div
@@ -1196,14 +1202,30 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                                   style={{
                                     left: `${pin.xPercent}%`,
                                     top: `${pin.yPercent}%`,
-                                    backgroundColor: col,
                                   }}
-                                  className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-white text-[11px] font-extrabold flex items-center justify-center border-2 shadow-md ${
-                                    isSel ? 'border-sky-400 ring-2 ring-sky-300 scale-110' : 'border-white'
-                                  } ${isLocked || sketchTool === 'hand' ? '' : 'cursor-grab active:cursor-grabbing'}`}
+                                  className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 ${
+                                    isLocked || sketchTool === 'hand' ? '' : 'cursor-grab active:cursor-grabbing'
+                                  }`}
                                   title={`${pin.number}. ${pin.label} (Klik untuk edit gaya garis, geser untuk pindah)`}
                                 >
-                                  {pin.number}
+                                  <span
+                                    style={{ backgroundColor: col }}
+                                    className={`w-6 h-6 rounded-full text-white text-[11px] font-extrabold flex items-center justify-center border-2 shadow-md ${
+                                      isSel ? 'border-sky-400 ring-2 ring-sky-300 scale-110' : 'border-white'
+                                    }`}
+                                  >
+                                    {pin.number}
+                                  </span>
+                                  {pin.label?.trim() && (
+                                    <span
+                                      style={{ borderColor: col }}
+                                      className={`absolute top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white/95 border text-[10px] font-semibold text-slate-800 shadow-xs whitespace-nowrap pointer-events-none ${
+                                        labelLeft ? 'right-full mr-1.5' : 'left-full ml-1.5'
+                                      }`}
+                                    >
+                                      {pin.label}
+                                    </span>
+                                  )}
                                 </div>
                                 {!isLocked &&
                                   sketchTool !== 'hand' &&
@@ -2108,19 +2130,36 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                           );
                         })}
                       </svg>
-                      {(draft.sketchPins || []).map((pin) => (
-                        <div
-                          key={pin.id}
-                          style={{
-                            left: `${pin.xPercent}%`,
-                            top: `${pin.yPercent}%`,
-                            backgroundColor: pin.color || '#C45D27',
-                          }}
-                          className="sketch-pin absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center border border-white"
-                        >
-                          {pin.number}
-                        </div>
-                      ))}
+                      {(draft.sketchPins || []).map((pin) => {
+                        const labelLeft =
+                          pin.targetXPercent !== undefined && pin.targetXPercent > pin.xPercent;
+                        return (
+                          <div
+                            key={pin.id}
+                            style={{
+                              left: `${pin.xPercent}%`,
+                              top: `${pin.yPercent}%`,
+                            }}
+                            className="sketch-pin absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5"
+                          >
+                            <span
+                              style={{ backgroundColor: pin.color || '#C45D27' }}
+                              className="sketch-pin-num w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center border border-white"
+                            >
+                              {pin.number}
+                            </span>
+                            {pin.label?.trim() && (
+                              <span
+                                className={`sketch-pin-lbl ${
+                                  labelLeft ? 'sketch-pin-lbl-l right-full mr-1' : 'sketch-pin-lbl-r left-full ml-1'
+                                } absolute top-1/2 -translate-y-1/2 px-1.5 py-0.5 rounded bg-white/95 border border-slate-300 text-[9px] font-bold text-slate-900 whitespace-nowrap`}
+                              >
+                                {pin.label}
+                              </span>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 )}
