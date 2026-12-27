@@ -284,6 +284,40 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
       }
     : activeStyle;
 
+  const syncSpecRowsWithPins = (
+    nextPins: SketchAnnotationPin[],
+    prevRows: NonNullable<CommercialFixOrderRecord['specTableRows']>
+  ): NonNullable<CommercialFixOrderRecord['specTableRows']> => {
+    const pinRowPrefix = 'spec-pin-';
+    const untouchedDefaults = new Set(['spec-1', 'spec-2', 'spec-3']);
+    const existingByPinId = new Map(
+      prevRows
+        .filter((r) => r.id.startsWith(pinRowPrefix))
+        .map((r) => [r.id.slice(pinRowPrefix.length), r])
+    );
+    const manualRows = prevRows.filter((r) => {
+      if (r.id.startsWith(pinRowPrefix)) return false;
+      if (untouchedDefaults.has(r.id) && nextPins.length > 0) {
+        const hasValues = Object.values(r.values || {}).some((v) => String(v || '').trim() !== '');
+        return hasValues;
+      }
+      return true;
+    });
+
+    const pinRows = nextPins.map((pin, idx) => {
+      const existing = existingByPinId.get(pin.id);
+      return {
+        id: `${pinRowPrefix}${pin.id}`,
+        no: idx + 1,
+        description: pin.label || `Detail #${pin.number}`,
+        values: existing?.values || {},
+        note: existing?.note || '',
+      };
+    });
+
+    return [...pinRows, ...manualRows].map((r, i) => ({ ...r, no: i + 1 }));
+  };
+
   const pushPinsHistory = (prevPins: SketchAnnotationPin[]) => {
     setPinPast((past) => [...past.slice(-29), prevPins]);
     setPinFuture([]);
@@ -294,7 +328,11 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     const previous = pinPast[pinPast.length - 1];
     setPinPast((past) => past.slice(0, -1));
     setPinFuture((future) => [draft.sketchPins || [], ...future]);
-    setDraft((prev) => ({ ...prev, sketchPins: previous }));
+    setDraft((prev) => ({
+      ...prev,
+      sketchPins: previous,
+      specTableRows: syncSpecRowsWithPins(previous, prev.specTableRows || []),
+    }));
   };
 
   const handleRedoPins = () => {
@@ -302,7 +340,11 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     const next = pinFuture[0];
     setPinFuture((future) => future.slice(1));
     setPinPast((past) => [...past, draft.sketchPins || []]);
-    setDraft((prev) => ({ ...prev, sketchPins: next }));
+    setDraft((prev) => ({
+      ...prev,
+      sketchPins: next,
+      specTableRows: syncSpecRowsWithPins(next, prev.specTableRows || []),
+    }));
   };
 
   const updateStyleProp = <K extends keyof typeof activeStyle>(
@@ -416,10 +458,14 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
         specValue: '',
       };
       pushPinsHistory(draft.sketchPins || []);
-      setDraft((prev) => ({
-        ...prev,
-        sketchPins: [...(prev.sketchPins || []), newPin],
-      }));
+      setDraft((prev) => {
+        const nextPins = [...(prev.sketchPins || []), newPin];
+        return {
+          ...prev,
+          sketchPins: nextPins,
+          specTableRows: syncSpecRowsWithPins(nextPins, prev.specTableRows || []),
+        };
+      });
       setSelectedPinId(newId);
     } else if (
       (dragState.mode === 'move-pin' || dragState.mode === 'move-target') &&
@@ -1378,12 +1424,19 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                               value={pin.label}
                               onChange={(e) => {
                                 const val = e.target.value;
-                                setDraft((p) => ({
-                                  ...p,
-                                  sketchPins: (p.sketchPins || []).map((x, i) =>
+                                setDraft((p) => {
+                                  const nextPins = (p.sketchPins || []).map((x, i) =>
                                     i === idx ? { ...x, label: val } : x
-                                  ),
-                                }));
+                                  );
+                                  return {
+                                    ...p,
+                                    sketchPins: nextPins,
+                                    specTableRows: syncSpecRowsWithPins(
+                                      nextPins,
+                                      p.specTableRows || []
+                                    ),
+                                  };
+                                });
                               }}
                               placeholder="Contoh: Kerah shanghai 2,5 cm"
                               className="flex-1 h-7 px-2 rounded border border-slate-300 bg-white text-xs"
@@ -1393,12 +1446,19 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                                 type="button"
                                 onClick={() => {
                                   pushPinsHistory(draft.sketchPins || []);
-                                  setDraft((p) => ({
-                                    ...p,
-                                    sketchPins: (p.sketchPins || [])
+                                  setDraft((p) => {
+                                    const nextPins = (p.sketchPins || [])
                                       .filter((_, i) => i !== idx)
-                                      .map((x, n) => ({ ...x, number: n + 1 })),
-                                  }));
+                                      .map((x, n) => ({ ...x, number: n + 1 }));
+                                    return {
+                                      ...p,
+                                      sketchPins: nextPins,
+                                      specTableRows: syncSpecRowsWithPins(
+                                        nextPins,
+                                        p.specTableRows || []
+                                      ),
+                                    };
+                                  });
                                 }}
                                 className="text-rose-500 hover:text-rose-700 cursor-pointer"
                               >
