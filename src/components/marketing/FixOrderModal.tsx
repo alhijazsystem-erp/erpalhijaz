@@ -940,12 +940,12 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                       backgroundSize: '16px 16px',
                     }}
                   >
-                    {/* Top Floating Property Bar (Warna, Ketebalan, Bentuk Garis, Ujung Panah) + Zoom */}
+                    {/* Clean Single-Row Studio Property & Control Bar */}
                     {draft.sketchImageUrl && (
-                      <div className="z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/90 backdrop-blur border-b border-slate-200">
-                        <div className="flex flex-wrap items-center gap-2 bg-[#1E1E1E] text-white px-2.5 py-1.5 rounded-xl shadow-md text-[11px]">
-                          {/* Color swatches */}
-                          <div className="flex items-center gap-1 pr-2 border-r border-white/15">
+                      <div className="z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white border-b border-slate-200 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          {/* Color Swatches */}
+                          <div className="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-100/80 border border-slate-200">
                             {['#C45D27', '#0f172a', '#dc2626', '#2563eb', '#059669', '#d97706'].map(
                               (col) => (
                                 <button
@@ -955,7 +955,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                                   onClick={() => updateStyleProp('color', col)}
                                   className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
                                     currentProps.color === col
-                                      ? 'ring-2 ring-white scale-110'
+                                      ? 'ring-2 ring-offset-1 ring-slate-800 scale-110'
                                       : 'opacity-80 hover:opacity-100'
                                   }`}
                                   style={{ backgroundColor: col }}
@@ -965,124 +965,101 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                             )}
                           </div>
 
-                          {/* Thickness */}
-                          <div className="flex items-center gap-1 pr-2 border-r border-white/15">
-                            {(
-                              [
-                                { id: 'thin', label: 'Tipis' },
-                                { id: 'medium', label: 'Sedang' },
-                                { id: 'thick', label: 'Tebal' },
-                              ] as const
-                            ).map((w) => (
-                              <button
-                                key={w.id}
-                                type="button"
-                                disabled={isLocked}
-                                onClick={() => updateStyleProp('strokeWidth', w.id)}
-                                className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                                  currentProps.strokeWidth === w.id
-                                    ? 'bg-violet-600 text-white'
-                                    : 'text-slate-300 hover:bg-white/10'
-                                }`}
-                              >
-                                {w.label}
-                              </button>
-                            ))}
-                          </div>
+                          {/* Thickness Select */}
+                          <select
+                            disabled={isLocked}
+                            value={currentProps.strokeWidth}
+                            onChange={(e) =>
+                              updateStyleProp(
+                                'strokeWidth',
+                                e.target.value as 'thin' | 'medium' | 'thick'
+                              )
+                            }
+                            className="h-7 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold focus:outline-none cursor-pointer"
+                            title="Ketebalan Garis"
+                          >
+                            <option value="thin">Garis: Tipis</option>
+                            <option value="medium">Garis: Sedang</option>
+                            <option value="thick">Garis: Tebal</option>
+                          </select>
 
-                          {/* Line Style (Lurus, Putus-putus, Titik-titik) */}
-                          <div className="flex items-center gap-1 pr-2 border-r border-white/15">
-                            {(
-                              [
-                                { id: 'solid', label: '— Lurus' },
-                                { id: 'dashed', label: '- - Putus' },
-                                { id: 'dotted', label: '··· Titik' },
-                              ] as const
-                            ).map((st) => (
-                              <button
-                                key={st.id}
-                                type="button"
-                                disabled={isLocked}
-                                onClick={() => updateStyleProp('strokeStyle', st.id)}
-                                className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                                  currentProps.strokeStyle === st.id
-                                    ? 'bg-violet-600 text-white'
-                                    : 'text-slate-300 hover:bg-white/10'
-                                }`}
-                              >
-                                {st.label}
-                              </button>
-                            ))}
-                          </div>
+                          {/* Line Style Select */}
+                          <select
+                            disabled={isLocked}
+                            value={currentProps.strokeStyle}
+                            onChange={(e) =>
+                              updateStyleProp(
+                                'strokeStyle',
+                                e.target.value as 'solid' | 'dashed' | 'dotted'
+                              )
+                            }
+                            className="h-7 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold focus:outline-none cursor-pointer"
+                            title="Bentuk Garis"
+                          >
+                            <option value="solid">Bentuk: Lurus</option>
+                            <option value="dashed">Bentuk: Putus-putus</option>
+                            <option value="dotted">Bentuk: Titik-titik</option>
+                          </select>
 
-                          {/* End Cap (Panah, Bulat, Polos) */}
-                          <div className="flex items-center gap-1">
-                            {(
-                              [
-                                { id: 'arrow', label: '→ Panah' },
-                                { id: 'dot', label: '—● Bulat' },
-                                { id: 'none', label: '— Polos' },
-                              ] as const
-                            ).map((ec) => (
-                              <button
-                                key={ec.id}
-                                type="button"
-                                disabled={isLocked}
-                                onClick={() => updateStyleProp('endCap', ec.id)}
-                                className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
-                                  currentProps.endCap === ec.id
-                                    ? 'bg-violet-600 text-white'
-                                    : 'text-slate-300 hover:bg-white/10'
-                                }`}
-                              >
-                                {ec.label}
-                              </button>
-                            ))}
-                          </div>
+                          {/* End Cap Select */}
+                          <select
+                            disabled={isLocked}
+                            value={currentProps.endCap}
+                            onChange={(e) =>
+                              updateStyleProp(
+                                'endCap',
+                                e.target.value as 'arrow' | 'dot' | 'none'
+                              )
+                            }
+                            className="h-7 px-2 rounded-lg border border-slate-200 bg-slate-50 text-slate-700 text-[11px] font-semibold focus:outline-none cursor-pointer"
+                            title="Ujung Garis"
+                          >
+                            <option value="arrow">Ujung: Panah →</option>
+                            <option value="dot">Ujung: Bulat ●</option>
+                            <option value="none">Ujung: Polos —</option>
+                          </select>
                         </div>
 
-                        {/* Undo / Redo + Zoom Controls */}
+                        {/* Right: Undo/Redo + Zoom */}
                         <div className="flex items-center gap-1.5">
                           {!isLocked && (
-                            <div className="flex items-center gap-0.5 bg-white border border-slate-200 rounded-lg px-1 py-1 text-xs">
+                            <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5">
                               <button
                                 type="button"
                                 disabled={pinPast.length === 0}
                                 onClick={handleUndoPins}
-                                className="px-1.5 py-1 hover:bg-slate-100 rounded cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1 font-medium text-slate-700"
+                                className="h-6 px-2 hover:bg-white rounded text-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 text-[11px] font-medium"
                                 title="Undo (Batalkan)"
                               >
                                 <Undo2 className="h-3.5 w-3.5" />
-                                <span>Undo</span>
                               </button>
                               <button
                                 type="button"
                                 disabled={pinFuture.length === 0}
                                 onClick={handleRedoPins}
-                                className="px-1.5 py-1 hover:bg-slate-100 rounded cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed flex items-center gap-1 font-medium text-slate-700"
+                                className="h-6 px-2 hover:bg-white rounded text-slate-700 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer flex items-center gap-1 text-[11px] font-medium"
                                 title="Redo (Ulangi)"
                               >
                                 <Redo2 className="h-3.5 w-3.5" />
-                                <span>Redo</span>
                               </button>
                             </div>
                           )}
-                          <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs">
+                          <div className="flex items-center bg-slate-50 border border-slate-200 rounded-lg p-0.5 text-[11px]">
                             <button
                               type="button"
                               onClick={() => setSketchZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))}
-                              className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+                              className="h-6 w-6 flex items-center justify-center hover:bg-white rounded cursor-pointer text-slate-700"
                               title="Zoom Out"
                             >
                               <ZoomOut className="h-3.5 w-3.5" />
                             </button>
-                            <span className="px-1.5 font-mono font-semibold text-[11px] text-slate-700">
+                            <span className="px-1.5 font-mono font-semibold text-slate-700">
                               {Math.round(sketchZoom * 100)}%
                             </span>
                             <button
                               type="button"
                               onClick={() => setSketchZoom((z) => Math.min(2.2, +(z + 0.15).toFixed(2)))}
-                              className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+                              className="h-6 w-6 flex items-center justify-center hover:bg-white rounded cursor-pointer text-slate-700"
                               title="Zoom In"
                             >
                               <ZoomIn className="h-3.5 w-3.5" />
@@ -1093,8 +1070,8 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                                 setSketchZoom(1);
                                 setSketchPan({ x: 0, y: 0 });
                               }}
-                              className="p-1 hover:bg-slate-100 rounded cursor-pointer text-slate-500"
-                              title="Reset Posisi & Zoom"
+                              className="h-6 w-6 flex items-center justify-center hover:bg-white rounded cursor-pointer text-slate-500"
+                              title="Reset Zoom & Posisi"
                             >
                               <RotateCcw className="h-3.5 w-3.5" />
                             </button>
@@ -1339,7 +1316,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                             onClick={() => setSketchTool('select')}
                             className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                               sketchTool === 'select'
-                                ? 'bg-violet-600 text-white'
+                                ? 'bg-[#2A1810] text-white'
                                 : 'text-slate-700 hover:bg-slate-100'
                             }`}
                             title="Select Tool: Pilih & geser pin/panah atau ubah warna/garis"
@@ -1352,7 +1329,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                             onClick={() => setSketchTool('hand')}
                             className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                               sketchTool === 'hand'
-                                ? 'bg-violet-600 text-white'
+                                ? 'bg-[#2A1810] text-white'
                                 : 'text-slate-700 hover:bg-slate-100'
                             }`}
                             title="Hand Tool: Geser area kanvas gambar"
