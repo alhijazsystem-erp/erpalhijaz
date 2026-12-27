@@ -14,6 +14,8 @@ export interface SketchAnnotationPin {
   number: number;
   xPercent: number;
   yPercent: number;
+  targetXPercent?: number;
+  targetYPercent?: number;
   label: string;
   specValue: string;
 }

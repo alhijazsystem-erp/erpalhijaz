@@ -106,6 +106,15 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 
   const [draft, setDraft] = useState<CommercialFixOrderRecord>(buildMergedDraft);
   const [newSizeInput, setNewSizeInput] = useState('');
+  const [dragState, setDragState] = useState<{
+    mode: 'new' | 'move-pin' | 'move-target';
+    pinIndex?: number;
+    startX: number;
+    startY: number;
+    curX: number;
+    curY: number;
+  } | null>(null);
+  const sketchBoxRef = useRef<HTMLDivElement>(null);
   const [companyInfo, setCompanyInfo] = useState({
     name: 'CV. ALHIJAZ BERKAH BERSAMA',
     address: 'Bojong, Kec. Karangtengah, Kabupaten Cianjur, Jawa Barat 43281',
@@ -233,24 +242,68 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     }));
   };
 
-  const handleSketchClick = (e: React.MouseEvent<HTMLDivElement>) => {
+  const getSketchPercent = (clientX: number, clientY: number) => {
+    const el = sketchBoxRef.current;
+    if (!el) return { x: 50, y: 50 };
+    const rect = el.getBoundingClientRect();
+    const x = Math.min(100, Math.max(0, Math.round(((clientX - rect.left) / rect.width) * 1000) / 10));
+    const y = Math.min(100, Math.max(0, Math.round(((clientY - rect.top) / rect.height) * 1000) / 10));
+    return { x, y };
+  };
+
+  const handleSketchPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (isLocked || !draft.sketchImageUrl) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const xPercent = Math.round(((e.clientX - rect.left) / rect.width) * 1000) / 10;
-    const yPercent = Math.round(((e.clientY - rect.top) / rect.height) * 1000) / 10;
-    const nextNo = (draft.sketchPins?.length || 0) + 1;
-    const newPin: SketchAnnotationPin = {
-      id: `pin-${Date.now()}`,
-      number: nextNo,
-      xPercent,
-      yPercent,
-      label: `Detail #${nextNo}`,
-      specValue: '',
-    };
-    setDraft((prev) => ({
-      ...prev,
-      sketchPins: [...(prev.sketchPins || []), newPin],
-    }));
+    const { x, y } = getSketchPercent(e.clientX, e.clientY);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    setDragState({ mode: 'new', startX: x, startY: y, curX: x, curY: y });
+  };
+
+  const handleSketchPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!dragState || isLocked) return;
+    const { x, y } = getSketchPercent(e.clientX, e.clientY);
+    if (dragState.mode === 'move-pin' && dragState.pinIndex !== undefined) {
+      const idx = dragState.pinIndex;
+      setDraft((prev) => ({
+        ...prev,
+        sketchPins: (prev.sketchPins || []).map((p, i) =>
+          i === idx ? { ...p, xPercent: x, yPercent: y } : p
+        ),
+      }));
+    } else if (dragState.mode === 'move-target' && dragState.pinIndex !== undefined) {
+      const idx = dragState.pinIndex;
+      setDraft((prev) => ({
+        ...prev,
+        sketchPins: (prev.sketchPins || []).map((p, i) =>
+          i === idx ? { ...p, targetXPercent: x, targetYPercent: y } : p
+        ),
+      }));
+    } else {
+      setDragState((prev) => (prev ? { ...prev, curX: x, curY: y } : null));
+    }
+  };
+
+  const handleSketchPointerUp = () => {
+    if (!dragState) return;
+    if (dragState.mode === 'new') {
+      const dist = Math.hypot(dragState.curX - dragState.startX, dragState.curY - dragState.startY);
+      const nextNo = (draft.sketchPins?.length || 0) + 1;
+      const newPin: SketchAnnotationPin = {
+        id: `pin-${Date.now()}`,
+        number: nextNo,
+        xPercent: dragState.startX,
+        yPercent: dragState.startY,
+        ...(dist >= 2
+          ? { targetXPercent: dragState.curX, targetYPercent: dragState.curY }
+          : {}),
+        label: `Detail #${nextNo}`,
+        specValue: '',
+      };
+      setDraft((prev) => ({
+        ...prev,
+        sketchPins: [...(prev.sketchPins || []), newPin],
+      }));
+    }
+    setDragState(null);
   };
 
   const handleSaveDraft = (customNotice?: string) => {
@@ -726,9 +779,9 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
               <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                   <div>
-                    <h3 className="font-bold text-slate-900">Sketsa Model &amp; Pin Nomor Langsung</h3>
+                    <h3 className="font-bold text-slate-900">Sketsa Model, Pin Nomor &amp; Panah Penunjuk</h3>
                     <p className="text-xs text-slate-500">
-                      Upload gambar sketsa lalu <b>klik langsung di atas gambar</b> untuk menaruh pin nomor (pengganti panah, tanpa perlu aplikasi ke-2).
+                      <b>Klik &amp; tarik (drag)</b> di atas gambar untuk menaruh nomor dan menarik garis panah ke bagian baju. Geser pin atau titik ujung panah untuk menyesuaikan.
                     </p>
                   </div>
                   {!isLocked && (
@@ -754,25 +807,126 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                   <div className="lg:col-span-7 flex items-center justify-center bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 min-h-[260px]">
                     {draft.sketchImageUrl ? (
                       <div
-                        onClick={handleSketchClick}
-                        className={`relative inline-block select-none ${isLocked ? '' : 'cursor-crosshair'}`}
-                        title={isLocked ? '' : 'Klik di titik mana saja untuk menambah pin nomor'}
+                        ref={sketchBoxRef}
+                        onPointerDown={handleSketchPointerDown}
+                        onPointerMove={handleSketchPointerMove}
+                        onPointerUp={handleSketchPointerUp}
+                        className={`relative inline-block select-none touch-none ${isLocked ? '' : 'cursor-crosshair'}`}
+                        title={isLocked ? '' : 'Klik & tarik untuk menaruh pin nomor + panah penunjuk'}
                       >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={draft.sketchImageUrl}
                           alt="Sketsa Spesifikasi"
-                          className="max-h-[340px] w-auto object-contain rounded"
+                          draggable={false}
+                          className="max-h-[340px] w-auto object-contain rounded pointer-events-none"
                         />
-                        {(draft.sketchPins || []).map((pin) => (
-                          <div
-                            key={pin.id}
-                            style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
-                            className="absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#C45D27] text-white text-[11px] font-extrabold flex items-center justify-center border-2 border-white shadow-md"
-                            title={`${pin.number}. ${pin.label}`}
-                          >
-                            {pin.number}
-                          </div>
+                        {/* SVG Arrow Overlay */}
+                        <svg
+                          viewBox="0 0 100 100"
+                          preserveAspectRatio="none"
+                          className="absolute inset-0 w-full h-full pointer-events-none"
+                        >
+                          <defs>
+                            <marker
+                              id="ahg-arrow-edit"
+                              viewBox="0 0 10 10"
+                              refX="8"
+                              refY="5"
+                              markerWidth="4.5"
+                              markerHeight="4.5"
+                              orient="auto-start-reverse"
+                            >
+                              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#C45D27" />
+                            </marker>
+                          </defs>
+                          {(draft.sketchPins || []).map((pin) =>
+                            pin.targetXPercent !== undefined && pin.targetYPercent !== undefined ? (
+                              <g key={`arr-${pin.id}`}>
+                                <line
+                                  x1={pin.xPercent}
+                                  y1={pin.yPercent}
+                                  x2={pin.targetXPercent}
+                                  y2={pin.targetYPercent}
+                                  stroke="#ffffff"
+                                  strokeWidth="0.9"
+                                  strokeLinecap="round"
+                                />
+                                <line
+                                  x1={pin.xPercent}
+                                  y1={pin.yPercent}
+                                  x2={pin.targetXPercent}
+                                  y2={pin.targetYPercent}
+                                  stroke="#C45D27"
+                                  strokeWidth="0.5"
+                                  strokeLinecap="round"
+                                  markerEnd="url(#ahg-arrow-edit)"
+                                />
+                              </g>
+                            ) : null
+                          )}
+                          {dragState?.mode === 'new' &&
+                            Math.hypot(dragState.curX - dragState.startX, dragState.curY - dragState.startY) >= 1 && (
+                              <line
+                                x1={dragState.startX}
+                                y1={dragState.startY}
+                                x2={dragState.curX}
+                                y2={dragState.curY}
+                                stroke="#C45D27"
+                                strokeWidth="0.55"
+                                strokeDasharray="1.5 1"
+                                markerEnd="url(#ahg-arrow-edit)"
+                              />
+                            )}
+                        </svg>
+
+                        {/* Draggable Pins & Target Handles */}
+                        {(draft.sketchPins || []).map((pin, idx) => (
+                          <React.Fragment key={pin.id}>
+                            <div
+                              onPointerDown={(e) => {
+                                if (isLocked) return;
+                                e.stopPropagation();
+                                sketchBoxRef.current?.setPointerCapture(e.pointerId);
+                                setDragState({
+                                  mode: 'move-pin',
+                                  pinIndex: idx,
+                                  startX: pin.xPercent,
+                                  startY: pin.yPercent,
+                                  curX: pin.xPercent,
+                                  curY: pin.yPercent,
+                                });
+                              }}
+                              style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
+                              className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#C45D27] text-white text-[11px] font-extrabold flex items-center justify-center border-2 border-white shadow-md ${
+                                isLocked ? '' : 'cursor-grab active:cursor-grabbing'
+                              }`}
+                              title={`${pin.number}. ${pin.label} (Geser untuk pindah posisi nomor)`}
+                            >
+                              {pin.number}
+                            </div>
+                            {!isLocked &&
+                              pin.targetXPercent !== undefined &&
+                              pin.targetYPercent !== undefined && (
+                                <div
+                                  onPointerDown={(e) => {
+                                    e.stopPropagation();
+                                    sketchBoxRef.current?.setPointerCapture(e.pointerId);
+                                    setDragState({
+                                      mode: 'move-target',
+                                      pinIndex: idx,
+                                      startX: pin.targetXPercent!,
+                                      startY: pin.targetYPercent!,
+                                      curX: pin.targetXPercent!,
+                                      curY: pin.targetYPercent!,
+                                    });
+                                  }}
+                                  style={{ left: `${pin.targetXPercent}%`, top: `${pin.targetYPercent}%` }}
+                                  className="absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-[#C45D27] shadow cursor-grab active:cursor-grabbing"
+                                  title="Geser ujung panah"
+                                />
+                              )}
+                          </React.Fragment>
                         ))}
                       </div>
                     ) : (
@@ -1521,6 +1675,48 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                         alt="Sketsa"
                         className="max-h-[260px] w-auto object-contain mx-auto"
                       />
+                      <svg
+                        viewBox="0 0 100 100"
+                        preserveAspectRatio="none"
+                        className="absolute inset-0 w-full h-full pointer-events-none"
+                      >
+                        <defs>
+                          <marker
+                            id="ahg-arrow-pdf"
+                            viewBox="0 0 10 10"
+                            refX="8"
+                            refY="5"
+                            markerWidth="4.5"
+                            markerHeight="4.5"
+                            orient="auto-start-reverse"
+                          >
+                            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#C45D27" />
+                          </marker>
+                        </defs>
+                        {(draft.sketchPins || []).map((pin) =>
+                          pin.targetXPercent !== undefined && pin.targetYPercent !== undefined ? (
+                            <g key={`pdf-arr-${pin.id}`}>
+                              <line
+                                x1={pin.xPercent}
+                                y1={pin.yPercent}
+                                x2={pin.targetXPercent}
+                                y2={pin.targetYPercent}
+                                stroke="#ffffff"
+                                strokeWidth="0.9"
+                              />
+                              <line
+                                x1={pin.xPercent}
+                                y1={pin.yPercent}
+                                x2={pin.targetXPercent}
+                                y2={pin.targetYPercent}
+                                stroke="#C45D27"
+                                strokeWidth="0.5"
+                                markerEnd="url(#ahg-arrow-pdf)"
+                              />
+                            </g>
+                          ) : null
+                        )}
+                      </svg>
                       {(draft.sketchPins || []).map((pin) => (
                         <div
                           key={pin.id}
