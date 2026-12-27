@@ -402,10 +402,11 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
       const newPin: SketchAnnotationPin = {
         id: newId,
         number: nextNo,
-        xPercent: dragState.startX,
-        yPercent: dragState.startY,
+        // Pin & label placed where user stops dragging; pointer/arrow points back to where drag started
+        xPercent: dist >= 2 ? dragState.curX : dragState.startX,
+        yPercent: dist >= 2 ? dragState.curY : dragState.startY,
         ...(dist >= 2
-          ? { targetXPercent: dragState.curX, targetYPercent: dragState.curY }
+          ? { targetXPercent: dragState.startX, targetYPercent: dragState.startY }
           : {}),
         color: activeStyle.color,
         strokeWidth: activeStyle.strokeWidth,
@@ -1223,10 +1224,10 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                             {dragState?.mode === 'new' &&
                               Math.hypot(dragState.curX - dragState.startX, dragState.curY - dragState.startY) >= 1 && (
                                 <line
-                                  x1={dragState.startX}
-                                  y1={dragState.startY}
-                                  x2={dragState.curX}
-                                  y2={dragState.curY}
+                                  x1={dragState.curX}
+                                  y1={dragState.curY}
+                                  x2={dragState.startX}
+                                  y2={dragState.startY}
                                   stroke={activeStyle.color}
                                   strokeWidth={getStrokeWidthNum(activeStyle.strokeWidth)}
                                   strokeDasharray={getStrokeDash(activeStyle.strokeStyle) || '1.5 1'}
