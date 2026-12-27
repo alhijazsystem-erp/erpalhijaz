@@ -21,6 +21,12 @@ import {
   MapPin,
   Package,
   AlertTriangle,
+  Hand,
+  MousePointer2,
+  ArrowUpRight,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
 } from 'lucide-react';
 import { GarmentSopOrder } from '@/lib/garmentSopTypes';
 import { QuotationWaitingListItem } from '@/lib/commercialMasterTypes';
@@ -106,13 +112,30 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
 
   const [draft, setDraft] = useState<CommercialFixOrderRecord>(buildMergedDraft);
   const [newSizeInput, setNewSizeInput] = useState('');
+  const [sketchTool, setSketchTool] = useState<'draw' | 'select' | 'hand'>('draw');
+  const [selectedPinId, setSelectedPinId] = useState<string | null>(null);
+  const [sketchZoom, setSketchZoom] = useState<number>(1);
+  const [sketchPan, setSketchPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [activeStyle, setActiveStyle] = useState<{
+    color: string;
+    strokeWidth: 'thin' | 'medium' | 'thick';
+    strokeStyle: 'solid' | 'dashed' | 'dotted';
+    endCap: 'arrow' | 'dot' | 'none';
+  }>({
+    color: '#C45D27',
+    strokeWidth: 'medium',
+    strokeStyle: 'solid',
+    endCap: 'arrow',
+  });
   const [dragState, setDragState] = useState<{
-    mode: 'new' | 'move-pin' | 'move-target';
+    mode: 'new' | 'move-pin' | 'move-target' | 'pan';
     pinIndex?: number;
     startX: number;
     startY: number;
     curX: number;
     curY: number;
+    panStartX?: number;
+    panStartY?: number;
   } | null>(null);
   const sketchBoxRef = useRef<HTMLDivElement>(null);
   const [companyInfo, setCompanyInfo] = useState({
@@ -242,6 +265,41 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     }));
   };
 
+  const selectedPin = useMemo(
+    () => (draft.sketchPins || []).find((p) => p.id === selectedPinId) || null,
+    [draft.sketchPins, selectedPinId]
+  );
+
+  const currentProps = selectedPin
+    ? {
+        color: selectedPin.color || '#C45D27',
+        strokeWidth: selectedPin.strokeWidth || 'medium',
+        strokeStyle: selectedPin.strokeStyle || 'solid',
+        endCap: selectedPin.endCap || 'arrow',
+      }
+    : activeStyle;
+
+  const updateStyleProp = <K extends keyof typeof activeStyle>(
+    key: K,
+    val: (typeof activeStyle)[K]
+  ) => {
+    setActiveStyle((prev) => ({ ...prev, [key]: val }));
+    if (selectedPinId && !isLocked) {
+      setDraft((prev) => ({
+        ...prev,
+        sketchPins: (prev.sketchPins || []).map((p) =>
+          p.id === selectedPinId ? { ...p, [key]: val } : p
+        ),
+      }));
+    }
+  };
+
+  const getStrokeWidthNum = (w?: 'thin' | 'medium' | 'thick') =>
+    w === 'thin' ? 0.32 : w === 'thick' ? 0.85 : 0.52;
+
+  const getStrokeDash = (s?: 'solid' | 'dashed' | 'dotted') =>
+    s === 'dashed' ? '2.2 1.4' : s === 'dotted' ? '0.6 1.2' : undefined;
+
   const getSketchPercent = (clientX: number, clientY: number) => {
     const el = sketchBoxRef.current;
     if (!el) return { x: 50, y: 50 };
@@ -252,14 +310,40 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   };
 
   const handleSketchPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (isLocked || !draft.sketchImageUrl) return;
+    if (!draft.sketchImageUrl) return;
+    if (sketchTool === 'hand') {
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDragState({
+        mode: 'pan',
+        startX: e.clientX,
+        startY: e.clientY,
+        curX: e.clientX,
+        curY: e.clientY,
+        panStartX: sketchPan.x,
+        panStartY: sketchPan.y,
+      });
+      return;
+    }
+    if (sketchTool === 'select') {
+      setSelectedPinId(null);
+      return;
+    }
+    if (isLocked) return;
     const { x, y } = getSketchPercent(e.clientX, e.clientY);
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragState({ mode: 'new', startX: x, startY: y, curX: x, curY: y });
   };
 
   const handleSketchPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (!dragState || isLocked) return;
+    if (!dragState) return;
+    if (dragState.mode === 'pan') {
+      setSketchPan({
+        x: (dragState.panStartX || 0) + (e.clientX - dragState.startX),
+        y: (dragState.panStartY || 0) + (e.clientY - dragState.startY),
+      });
+      return;
+    }
+    if (isLocked) return;
     const { x, y } = getSketchPercent(e.clientX, e.clientY);
     if (dragState.mode === 'move-pin' && dragState.pinIndex !== undefined) {
       const idx = dragState.pinIndex;
@@ -287,14 +371,19 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     if (dragState.mode === 'new') {
       const dist = Math.hypot(dragState.curX - dragState.startX, dragState.curY - dragState.startY);
       const nextNo = (draft.sketchPins?.length || 0) + 1;
+      const newId = `pin-${Date.now()}`;
       const newPin: SketchAnnotationPin = {
-        id: `pin-${Date.now()}`,
+        id: newId,
         number: nextNo,
         xPercent: dragState.startX,
         yPercent: dragState.startY,
         ...(dist >= 2
           ? { targetXPercent: dragState.curX, targetYPercent: dragState.curY }
           : {}),
+        color: activeStyle.color,
+        strokeWidth: activeStyle.strokeWidth,
+        strokeStyle: activeStyle.strokeStyle,
+        endCap: activeStyle.endCap,
         label: `Detail #${nextNo}`,
         specValue: '',
       };
@@ -302,6 +391,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
         ...prev,
         sketchPins: [...(prev.sketchPins || []), newPin],
       }));
+      setSelectedPinId(newId);
     }
     setDragState(null);
   };
@@ -804,139 +894,408 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                  <div className="lg:col-span-7 flex items-center justify-center bg-slate-50 border border-dashed border-slate-300 rounded-xl p-3 min-h-[260px]">
-                    {draft.sketchImageUrl ? (
-                      <div
-                        ref={sketchBoxRef}
-                        onPointerDown={handleSketchPointerDown}
-                        onPointerMove={handleSketchPointerMove}
-                        onPointerUp={handleSketchPointerUp}
-                        className={`relative inline-block select-none touch-none ${isLocked ? '' : 'cursor-crosshair'}`}
-                        title={isLocked ? '' : 'Klik & tarik untuk menaruh pin nomor + panah penunjuk'}
-                      >
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={draft.sketchImageUrl}
-                          alt="Sketsa Spesifikasi"
-                          draggable={false}
-                          className="max-h-[340px] w-auto object-contain rounded pointer-events-none"
-                        />
-                        {/* SVG Arrow Overlay */}
-                        <svg
-                          viewBox="0 0 100 100"
-                          preserveAspectRatio="none"
-                          className="absolute inset-0 w-full h-full pointer-events-none"
-                        >
-                          <defs>
-                            <marker
-                              id="ahg-arrow-edit"
-                              viewBox="0 0 10 10"
-                              refX="8"
-                              refY="5"
-                              markerWidth="4.5"
-                              markerHeight="4.5"
-                              orient="auto-start-reverse"
-                            >
-                              <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#C45D27" />
-                            </marker>
-                          </defs>
-                          {(draft.sketchPins || []).map((pin) =>
-                            pin.targetXPercent !== undefined && pin.targetYPercent !== undefined ? (
-                              <g key={`arr-${pin.id}`}>
-                                <line
-                                  x1={pin.xPercent}
-                                  y1={pin.yPercent}
-                                  x2={pin.targetXPercent}
-                                  y2={pin.targetYPercent}
-                                  stroke="#ffffff"
-                                  strokeWidth="0.9"
-                                  strokeLinecap="round"
+                  {/* Spacious FigJam-style Dot-Grid Canvas */}
+                  <div className="lg:col-span-8 relative flex flex-col bg-[#F8FAFC] border border-slate-200 rounded-2xl overflow-hidden min-h-[440px]"
+                    style={{
+                      backgroundImage: 'radial-gradient(#cbd5e1 1px, transparent 1px)',
+                      backgroundSize: '16px 16px',
+                    }}
+                  >
+                    {/* Top Floating Property Bar (Warna, Ketebalan, Bentuk Garis, Ujung Panah) + Zoom */}
+                    {draft.sketchImageUrl && (
+                      <div className="z-20 flex flex-wrap items-center justify-between gap-2 px-3 py-2 bg-white/90 backdrop-blur border-b border-slate-200">
+                        <div className="flex flex-wrap items-center gap-2 bg-[#1E1E1E] text-white px-2.5 py-1.5 rounded-xl shadow-md text-[11px]">
+                          {/* Color swatches */}
+                          <div className="flex items-center gap-1 pr-2 border-r border-white/15">
+                            {['#C45D27', '#0f172a', '#dc2626', '#2563eb', '#059669', '#d97706'].map(
+                              (col) => (
+                                <button
+                                  key={col}
+                                  type="button"
+                                  disabled={isLocked}
+                                  onClick={() => updateStyleProp('color', col)}
+                                  className={`w-4 h-4 rounded-full cursor-pointer transition-transform ${
+                                    currentProps.color === col
+                                      ? 'ring-2 ring-white scale-110'
+                                      : 'opacity-80 hover:opacity-100'
+                                  }`}
+                                  style={{ backgroundColor: col }}
+                                  title={`Warna ${col}`}
                                 />
-                                <line
-                                  x1={pin.xPercent}
-                                  y1={pin.yPercent}
-                                  x2={pin.targetXPercent}
-                                  y2={pin.targetYPercent}
-                                  stroke="#C45D27"
-                                  strokeWidth="0.5"
-                                  strokeLinecap="round"
-                                  markerEnd="url(#ahg-arrow-edit)"
-                                />
-                              </g>
-                            ) : null
-                          )}
-                          {dragState?.mode === 'new' &&
-                            Math.hypot(dragState.curX - dragState.startX, dragState.curY - dragState.startY) >= 1 && (
-                              <line
-                                x1={dragState.startX}
-                                y1={dragState.startY}
-                                x2={dragState.curX}
-                                y2={dragState.curY}
-                                stroke="#C45D27"
-                                strokeWidth="0.55"
-                                strokeDasharray="1.5 1"
-                                markerEnd="url(#ahg-arrow-edit)"
-                              />
+                              )
                             )}
-                        </svg>
+                          </div>
 
-                        {/* Draggable Pins & Target Handles */}
-                        {(draft.sketchPins || []).map((pin, idx) => (
-                          <React.Fragment key={pin.id}>
-                            <div
-                              onPointerDown={(e) => {
-                                if (isLocked) return;
-                                e.stopPropagation();
-                                sketchBoxRef.current?.setPointerCapture(e.pointerId);
-                                setDragState({
-                                  mode: 'move-pin',
-                                  pinIndex: idx,
-                                  startX: pin.xPercent,
-                                  startY: pin.yPercent,
-                                  curX: pin.xPercent,
-                                  curY: pin.yPercent,
-                                });
-                              }}
-                              style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
-                              className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full bg-[#C45D27] text-white text-[11px] font-extrabold flex items-center justify-center border-2 border-white shadow-md ${
-                                isLocked ? '' : 'cursor-grab active:cursor-grabbing'
-                              }`}
-                              title={`${pin.number}. ${pin.label} (Geser untuk pindah posisi nomor)`}
-                            >
-                              {pin.number}
-                            </div>
-                            {!isLocked &&
-                              pin.targetXPercent !== undefined &&
-                              pin.targetYPercent !== undefined && (
-                                <div
-                                  onPointerDown={(e) => {
-                                    e.stopPropagation();
-                                    sketchBoxRef.current?.setPointerCapture(e.pointerId);
-                                    setDragState({
-                                      mode: 'move-target',
-                                      pinIndex: idx,
-                                      startX: pin.targetXPercent!,
-                                      startY: pin.targetYPercent!,
-                                      curX: pin.targetXPercent!,
-                                      curY: pin.targetYPercent!,
-                                    });
-                                  }}
-                                  style={{ left: `${pin.targetXPercent}%`, top: `${pin.targetYPercent}%` }}
-                                  className="absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-[#C45D27] shadow cursor-grab active:cursor-grabbing"
-                                  title="Geser ujung panah"
+                          {/* Thickness */}
+                          <div className="flex items-center gap-1 pr-2 border-r border-white/15">
+                            {(
+                              [
+                                { id: 'thin', label: 'Tipis' },
+                                { id: 'medium', label: 'Sedang' },
+                                { id: 'thick', label: 'Tebal' },
+                              ] as const
+                            ).map((w) => (
+                              <button
+                                key={w.id}
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => updateStyleProp('strokeWidth', w.id)}
+                                className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                                  currentProps.strokeWidth === w.id
+                                    ? 'bg-violet-600 text-white'
+                                    : 'text-slate-300 hover:bg-white/10'
+                                }`}
+                              >
+                                {w.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* Line Style (Lurus, Putus-putus, Titik-titik) */}
+                          <div className="flex items-center gap-1 pr-2 border-r border-white/15">
+                            {(
+                              [
+                                { id: 'solid', label: '— Lurus' },
+                                { id: 'dashed', label: '- - Putus' },
+                                { id: 'dotted', label: '··· Titik' },
+                              ] as const
+                            ).map((st) => (
+                              <button
+                                key={st.id}
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => updateStyleProp('strokeStyle', st.id)}
+                                className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                                  currentProps.strokeStyle === st.id
+                                    ? 'bg-violet-600 text-white'
+                                    : 'text-slate-300 hover:bg-white/10'
+                                }`}
+                              >
+                                {st.label}
+                              </button>
+                            ))}
+                          </div>
+
+                          {/* End Cap (Panah, Bulat, Polos) */}
+                          <div className="flex items-center gap-1">
+                            {(
+                              [
+                                { id: 'arrow', label: '→ Panah' },
+                                { id: 'dot', label: '—● Bulat' },
+                                { id: 'none', label: '— Polos' },
+                              ] as const
+                            ).map((ec) => (
+                              <button
+                                key={ec.id}
+                                type="button"
+                                disabled={isLocked}
+                                onClick={() => updateStyleProp('endCap', ec.id)}
+                                className={`px-2 py-0.5 rounded font-semibold cursor-pointer ${
+                                  currentProps.endCap === ec.id
+                                    ? 'bg-violet-600 text-white'
+                                    : 'text-slate-300 hover:bg-white/10'
+                                }`}
+                              >
+                                {ec.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        {/* Zoom Controls */}
+                        <div className="flex items-center gap-1 bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-xs">
+                          <button
+                            type="button"
+                            onClick={() => setSketchZoom((z) => Math.max(0.6, +(z - 0.15).toFixed(2)))}
+                            className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+                            title="Zoom Out"
+                          >
+                            <ZoomOut className="h-3.5 w-3.5" />
+                          </button>
+                          <span className="px-1.5 font-mono font-semibold text-[11px] text-slate-700">
+                            {Math.round(sketchZoom * 100)}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => setSketchZoom((z) => Math.min(2.2, +(z + 0.15).toFixed(2)))}
+                            className="p-1 hover:bg-slate-100 rounded cursor-pointer"
+                            title="Zoom In"
+                          >
+                            <ZoomIn className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSketchZoom(1);
+                              setSketchPan({ x: 0, y: 0 });
+                            }}
+                            className="p-1 hover:bg-slate-100 rounded cursor-pointer text-slate-500"
+                            title="Reset Posisi & Zoom"
+                          >
+                            <RotateCcw className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Canvas Viewport */}
+                    <div
+                      onPointerDown={handleSketchPointerDown}
+                      onPointerMove={handleSketchPointerMove}
+                      onPointerUp={handleSketchPointerUp}
+                      className={`flex-1 flex items-center justify-center p-4 overflow-hidden select-none touch-none ${
+                        !draft.sketchImageUrl
+                          ? ''
+                          : sketchTool === 'hand'
+                            ? 'cursor-grab active:cursor-grabbing'
+                            : sketchTool === 'draw' && !isLocked
+                              ? 'cursor-crosshair'
+                              : 'cursor-default'
+                      }`}
+                    >
+                      {draft.sketchImageUrl ? (
+                        <div
+                          ref={sketchBoxRef}
+                          style={{
+                            transform: `translate(${sketchPan.x}px, ${sketchPan.y}px) scale(${sketchZoom})`,
+                            transformOrigin: 'center center',
+                          }}
+                          className="relative inline-block transition-transform duration-75"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={draft.sketchImageUrl}
+                            alt="Sketsa Spesifikasi"
+                            draggable={false}
+                            className="max-h-[410px] w-auto object-contain rounded shadow-sm pointer-events-none bg-white"
+                          />
+                          {/* SVG Arrow Overlay */}
+                          <svg
+                            viewBox="0 0 100 100"
+                            preserveAspectRatio="none"
+                            className="absolute inset-0 w-full h-full pointer-events-none"
+                          >
+                            <defs>
+                              {(draft.sketchPins || []).map((pin) => {
+                                const col = pin.color || '#C45D27';
+                                return (
+                                  <React.Fragment key={`m-${pin.id}`}>
+                                    <marker
+                                      id={`arr-${pin.id}`}
+                                      viewBox="0 0 10 10"
+                                      refX="8"
+                                      refY="5"
+                                      markerWidth="4.5"
+                                      markerHeight="4.5"
+                                      orient="auto-start-reverse"
+                                    >
+                                      <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={col} />
+                                    </marker>
+                                    <marker
+                                      id={`dot-${pin.id}`}
+                                      viewBox="0 0 10 10"
+                                      refX="5"
+                                      refY="5"
+                                      markerWidth="4"
+                                      markerHeight="4"
+                                    >
+                                      <circle cx="5" cy="5" r="4" fill={col} />
+                                    </marker>
+                                  </React.Fragment>
+                                );
+                              })}
+                              <marker
+                                id="arr-preview"
+                                viewBox="0 0 10 10"
+                                refX="8"
+                                refY="5"
+                                markerWidth="4.5"
+                                markerHeight="4.5"
+                                orient="auto-start-reverse"
+                              >
+                                <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={activeStyle.color} />
+                              </marker>
+                            </defs>
+                            {(draft.sketchPins || []).map((pin) => {
+                              if (pin.targetXPercent === undefined || pin.targetYPercent === undefined) {
+                                return null;
+                              }
+                              const col = pin.color || '#C45D27';
+                              const sw = getStrokeWidthNum(pin.strokeWidth);
+                              const dash = getStrokeDash(pin.strokeStyle);
+                              const endCap = pin.endCap || 'arrow';
+                              const markerEnd =
+                                endCap === 'arrow'
+                                  ? `url(#arr-${pin.id})`
+                                  : endCap === 'dot'
+                                    ? `url(#dot-${pin.id})`
+                                    : undefined;
+                              return (
+                                <g key={`arr-${pin.id}`}>
+                                  <line
+                                    x1={pin.xPercent}
+                                    y1={pin.yPercent}
+                                    x2={pin.targetXPercent}
+                                    y2={pin.targetYPercent}
+                                    stroke="#ffffff"
+                                    strokeWidth={sw + 0.35}
+                                    strokeDasharray={dash}
+                                    strokeLinecap="round"
+                                  />
+                                  <line
+                                    x1={pin.xPercent}
+                                    y1={pin.yPercent}
+                                    x2={pin.targetXPercent}
+                                    y2={pin.targetYPercent}
+                                    stroke={col}
+                                    strokeWidth={sw}
+                                    strokeDasharray={dash}
+                                    strokeLinecap="round"
+                                    markerEnd={markerEnd}
+                                  />
+                                </g>
+                              );
+                            })}
+                            {dragState?.mode === 'new' &&
+                              Math.hypot(dragState.curX - dragState.startX, dragState.curY - dragState.startY) >= 1 && (
+                                <line
+                                  x1={dragState.startX}
+                                  y1={dragState.startY}
+                                  x2={dragState.curX}
+                                  y2={dragState.curY}
+                                  stroke={activeStyle.color}
+                                  strokeWidth={getStrokeWidthNum(activeStyle.strokeWidth)}
+                                  strokeDasharray={getStrokeDash(activeStyle.strokeStyle) || '1.5 1'}
+                                  markerEnd={activeStyle.endCap === 'arrow' ? 'url(#arr-preview)' : undefined}
                                 />
                               )}
-                          </React.Fragment>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-center text-xs text-slate-400">
-                        Belum ada gambar sketsa. Klik <b>Upload Sketsa</b> di kanan atas untuk mulai memberi pin nomor.
+                          </svg>
+
+                          {/* Draggable Pins & Target Handles */}
+                          {(draft.sketchPins || []).map((pin, idx) => {
+                            const col = pin.color || '#C45D27';
+                            const isSel = selectedPinId === pin.id;
+                            return (
+                              <React.Fragment key={pin.id}>
+                                <div
+                                  onPointerDown={(e) => {
+                                    if (sketchTool === 'hand') return;
+                                    e.stopPropagation();
+                                    setSelectedPinId(pin.id);
+                                    if (isLocked) return;
+                                    sketchBoxRef.current?.setPointerCapture(e.pointerId);
+                                    setDragState({
+                                      mode: 'move-pin',
+                                      pinIndex: idx,
+                                      startX: pin.xPercent,
+                                      startY: pin.yPercent,
+                                      curX: pin.xPercent,
+                                      curY: pin.yPercent,
+                                    });
+                                  }}
+                                  style={{
+                                    left: `${pin.xPercent}%`,
+                                    top: `${pin.yPercent}%`,
+                                    backgroundColor: col,
+                                  }}
+                                  className={`absolute -translate-x-1/2 -translate-y-1/2 w-6 h-6 rounded-full text-white text-[11px] font-extrabold flex items-center justify-center border-2 shadow-md ${
+                                    isSel ? 'border-sky-400 ring-2 ring-sky-300 scale-110' : 'border-white'
+                                  } ${isLocked || sketchTool === 'hand' ? '' : 'cursor-grab active:cursor-grabbing'}`}
+                                  title={`${pin.number}. ${pin.label} (Klik untuk edit gaya garis, geser untuk pindah)`}
+                                >
+                                  {pin.number}
+                                </div>
+                                {!isLocked &&
+                                  sketchTool !== 'hand' &&
+                                  pin.targetXPercent !== undefined &&
+                                  pin.targetYPercent !== undefined && (
+                                    <div
+                                      onPointerDown={(e) => {
+                                        e.stopPropagation();
+                                        setSelectedPinId(pin.id);
+                                        sketchBoxRef.current?.setPointerCapture(e.pointerId);
+                                        setDragState({
+                                          mode: 'move-target',
+                                          pinIndex: idx,
+                                          startX: pin.targetXPercent!,
+                                          startY: pin.targetYPercent!,
+                                          curX: pin.targetXPercent!,
+                                          curY: pin.targetYPercent!,
+                                        });
+                                      }}
+                                      style={{
+                                        left: `${pin.targetXPercent}%`,
+                                        top: `${pin.targetYPercent}%`,
+                                        borderColor: col,
+                                      }}
+                                      className={`absolute -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 shadow cursor-grab active:cursor-grabbing ${
+                                        isSel ? 'ring-2 ring-sky-400 scale-110' : ''
+                                      }`}
+                                      title="Geser ujung panah"
+                                    />
+                                  )}
+                              </React.Fragment>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <div className="text-center text-xs text-slate-400">
+                          Belum ada gambar sketsa. Klik <b>Upload Sketsa</b> di kanan atas untuk mulai menggambar pin &amp; panah.
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Bottom Floating FigJam-style Tool Dock */}
+                    {draft.sketchImageUrl && (
+                      <div className="z-20 pb-3 flex justify-center pointer-events-none">
+                        <div className="pointer-events-auto inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-1 shadow-lg">
+                          <button
+                            type="button"
+                            onClick={() => setSketchTool('select')}
+                            className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                              sketchTool === 'select'
+                                ? 'bg-violet-600 text-white'
+                                : 'text-slate-700 hover:bg-slate-100'
+                            }`}
+                            title="Select Tool: Pilih & geser pin/panah atau ubah warna/garis"
+                          >
+                            <MousePointer2 className="h-3.5 w-3.5" />
+                            <span>Select</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setSketchTool('hand')}
+                            className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                              sketchTool === 'hand'
+                                ? 'bg-violet-600 text-white'
+                                : 'text-slate-700 hover:bg-slate-100'
+                            }`}
+                            title="Hand Tool: Geser area kanvas gambar"
+                          >
+                            <Hand className="h-3.5 w-3.5" />
+                            <span>Hand</span>
+                          </button>
+                          {!isLocked && (
+                            <button
+                              type="button"
+                              onClick={() => setSketchTool('draw')}
+                              className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                                sketchTool === 'draw'
+                                  ? 'bg-[#C45D27] text-white'
+                                  : 'text-slate-700 hover:bg-slate-100'
+                              }`}
+                              title="Draw Pin + Panah: Klik & tarik di gambar untuk membuat nomor + panah"
+                            >
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                              <span>Pin + Panah</span>
+                            </button>
+                          )}
+                        </div>
                       </div>
                     )}
                   </div>
 
-                  <div className="lg:col-span-5 space-y-2">
+                  <div className="lg:col-span-4 space-y-2">
                     <div className="text-xs font-bold text-slate-700">
                       Keterangan Pin Nomor ({(draft.sketchPins || []).length})
                     </div>
@@ -1681,47 +2040,83 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                         className="absolute inset-0 w-full h-full pointer-events-none"
                       >
                         <defs>
-                          <marker
-                            id="ahg-arrow-pdf"
-                            viewBox="0 0 10 10"
-                            refX="8"
-                            refY="5"
-                            markerWidth="4.5"
-                            markerHeight="4.5"
-                            orient="auto-start-reverse"
-                          >
-                            <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill="#C45D27" />
-                          </marker>
+                          {(draft.sketchPins || []).map((pin) => {
+                            const col = pin.color || '#C45D27';
+                            return (
+                              <React.Fragment key={`pdfm-${pin.id}`}>
+                                <marker
+                                  id={`pdf-arr-${pin.id}`}
+                                  viewBox="0 0 10 10"
+                                  refX="8"
+                                  refY="5"
+                                  markerWidth="4.5"
+                                  markerHeight="4.5"
+                                  orient="auto-start-reverse"
+                                >
+                                  <path d="M 0 1.5 L 10 5 L 0 8.5 z" fill={col} />
+                                </marker>
+                                <marker
+                                  id={`pdf-dot-${pin.id}`}
+                                  viewBox="0 0 10 10"
+                                  refX="5"
+                                  refY="5"
+                                  markerWidth="4"
+                                  markerHeight="4"
+                                >
+                                  <circle cx="5" cy="5" r="4" fill={col} />
+                                </marker>
+                              </React.Fragment>
+                            );
+                          })}
                         </defs>
-                        {(draft.sketchPins || []).map((pin) =>
-                          pin.targetXPercent !== undefined && pin.targetYPercent !== undefined ? (
-                            <g key={`pdf-arr-${pin.id}`}>
+                        {(draft.sketchPins || []).map((pin) => {
+                          if (pin.targetXPercent === undefined || pin.targetYPercent === undefined) {
+                            return null;
+                          }
+                          const col = pin.color || '#C45D27';
+                          const sw = getStrokeWidthNum(pin.strokeWidth);
+                          const dash = getStrokeDash(pin.strokeStyle);
+                          const endCap = pin.endCap || 'arrow';
+                          const markerEnd =
+                            endCap === 'arrow'
+                              ? `url(#pdf-arr-${pin.id})`
+                              : endCap === 'dot'
+                                ? `url(#pdf-dot-${pin.id})`
+                                : undefined;
+                          return (
+                            <g key={`pdf-arr-g-${pin.id}`}>
                               <line
                                 x1={pin.xPercent}
                                 y1={pin.yPercent}
                                 x2={pin.targetXPercent}
                                 y2={pin.targetYPercent}
                                 stroke="#ffffff"
-                                strokeWidth="0.9"
+                                strokeWidth={sw + 0.35}
+                                strokeDasharray={dash}
                               />
                               <line
                                 x1={pin.xPercent}
                                 y1={pin.yPercent}
                                 x2={pin.targetXPercent}
                                 y2={pin.targetYPercent}
-                                stroke="#C45D27"
-                                strokeWidth="0.5"
-                                markerEnd="url(#ahg-arrow-pdf)"
+                                stroke={col}
+                                strokeWidth={sw}
+                                strokeDasharray={dash}
+                                markerEnd={markerEnd}
                               />
                             </g>
-                          ) : null
-                        )}
+                          );
+                        })}
                       </svg>
                       {(draft.sketchPins || []).map((pin) => (
                         <div
                           key={pin.id}
-                          style={{ left: `${pin.xPercent}%`, top: `${pin.yPercent}%` }}
-                          className="sketch-pin absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full bg-[#C45D27] text-white text-[10px] font-bold flex items-center justify-center border border-white"
+                          style={{
+                            left: `${pin.xPercent}%`,
+                            top: `${pin.yPercent}%`,
+                            backgroundColor: pin.color || '#C45D27',
+                          }}
+                          className="sketch-pin absolute -translate-x-1/2 -translate-y-1/2 w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center border border-white"
                         >
                           {pin.number}
                         </div>

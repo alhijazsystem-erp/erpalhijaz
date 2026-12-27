@@ -16,6 +16,10 @@ export interface SketchAnnotationPin {
   yPercent: number;
   targetXPercent?: number;
   targetYPercent?: number;
+  color?: string;
+  strokeWidth?: 'thin' | 'medium' | 'thick';
+  strokeStyle?: 'solid' | 'dashed' | 'dotted';
+  endCap?: 'arrow' | 'dot' | 'none';
   label: string;
   specValue: string;
 }
