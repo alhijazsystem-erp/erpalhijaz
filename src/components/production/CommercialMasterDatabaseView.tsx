@@ -19,6 +19,8 @@ import {
   Tag,
   AlertTriangle,
   CheckCircle2,
+  X,
+  Star,
 } from 'lucide-react';
 import {
   BUYER_ORDER_CATEGORY_OPTIONS,
@@ -111,6 +113,8 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
   const [selectedBuyerId, setSelectedBuyerId] = useState<string>(buyers[0]?.id || '');
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(suppliers[0]?.id || '');
   const [search, setSearch] = useState('');
+  const [buyerPriorityFilter, setBuyerPriorityFilter] = useState<'ALL' | 'PRIORITY' | 'REGULAR'>('ALL');
+  const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
   const [newBrandInput, setNewBrandInput] = useState('');
   const [dirty, setDirty] = useState(false);
 
@@ -228,6 +232,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
     };
     setBuyers((prev) => [created, ...prev]);
     setSelectedBuyerId(created.id);
+    setIsBuyerModalOpen(true);
     setDirty(true);
   };
 
@@ -250,14 +255,18 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
 
   const filteredBuyers = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return buyers;
-    return buyers.filter(
-      (b) =>
+    return buyers.filter((b) => {
+      if (buyerPriorityFilter === 'PRIORITY' && !b.isPriority) return false;
+      if (buyerPriorityFilter === 'REGULAR' && b.isPriority) return false;
+      if (!q) return true;
+      return (
         b.uniqueCode.toLowerCase().includes(q) ||
         b.ownerName.toLowerCase().includes(q) ||
-        b.brands.some((br) => br.toLowerCase().includes(q))
-    );
-  }, [buyers, search]);
+        b.brands.some((br) => br.toLowerCase().includes(q)) ||
+        b.orderHistory.some((h) => (h.articleName || '').toLowerCase().includes(q))
+      );
+    });
+  }, [buyers, search, buyerPriorityFilter]);
 
   const filteredSuppliers = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -284,74 +293,63 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
   const validLng = activeBuyer && !Number.isNaN(parseFloat(activeBuyer.mapLng)) ? parseFloat(activeBuyer.mapLng) : null;
 
   return (
-    <div className="space-y-4 text-xs">
-      {/* Header Bar */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-[#2A1810] text-white text-[11px] font-bold">
-              COMMERCIAL MASTER DATABASE
-            </span>
-            {dirty && (
-              <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
-                Perubahan Belum Disimpan
-              </span>
-            )}
-          </div>
-          <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-1">
-            Database Buyer (Multi-Brand &amp; Visual Maps) &amp; Database Supplier
-          </h2>
+    <div className="space-y-3 text-[13px]">
+      {/* Clean Slim Sub-Tab & Save Bar */}
+      <div className="bg-white rounded-2xl border border-slate-200 px-4 py-2.5 shadow-2xs flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl text-xs">
+          <button
+            type="button"
+            onClick={() => setSubTab('buyer')}
+            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'buyer' ? 'bg-[#2A1810] text-white' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            <span>Buyer ({buyers.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('brand')}
+            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'brand' ? 'bg-[#2A1810] text-white' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Tag className="h-3.5 w-3.5" />
+            <span>Master Brand ({brands.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('supplier')}
+            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'supplier' ? 'bg-[#2A1810] text-white' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Building2 className="h-3.5 w-3.5" />
+            <span>Supplier ({suppliers.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('ar_monitoring')}
+            className={`px-3 py-1.5 rounded-lg font-semibold flex items-center gap-1.5 cursor-pointer ${
+              subTab === 'ar_monitoring' ? 'bg-[#2A1810] text-white' : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <CreditCard className="h-3.5 w-3.5" />
+            <span>Monitoring AR ({arItems.length})</span>
+          </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
-            <button
-              type="button"
-              onClick={() => setSubTab('buyer')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
-                subTab === 'buyer' ? 'bg-[#2A1810] text-white' : 'text-slate-600'
-              }`}
-            >
-              <Users className="h-3.5 w-3.5" />
-              <span>Buyer ({buyers.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('brand')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
-                subTab === 'brand' ? 'bg-[#2A1810] text-white' : 'text-slate-600'
-              }`}
-            >
-              <Tag className="h-3.5 w-3.5" />
-              <span>Master Brand ({brands.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('supplier')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
-                subTab === 'supplier' ? 'bg-[#2A1810] text-white' : 'text-slate-600'
-              }`}
-            >
-              <Building2 className="h-3.5 w-3.5" />
-              <span>Supplier ({suppliers.length})</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubTab('ar_monitoring')}
-              className={`px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 cursor-pointer ${
-                subTab === 'ar_monitoring' ? 'bg-[#2A1810] text-white' : 'text-slate-600'
-              }`}
-            >
-              <CreditCard className="h-3.5 w-3.5" />
-              <span>Monitoring AR ({arItems.length})</span>
-            </button>
-          </div>
-
+        <div className="flex items-center gap-2">
+          {dirty && (
+            <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-semibold">
+              Belum Disimpan
+            </span>
+          )}
           <button
             type="button"
             disabled={isSaving}
             onClick={() => handleSaveAll()}
-            className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="h-9 px-4 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             {isSaving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
             <span>{dirty ? 'Simpan Database' : 'Tersimpan'}</span>
@@ -360,181 +358,364 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
       </div>
 
       {/* ================================================================= */}
-      {/* TAB A: DATABASE BUYER                                             */}
+      {/* TAB A: DATABASE BUYER (Gaya Tabel Accurate + Pop-up Rincian)      */}
       {/* ================================================================= */}
       {subTab === 'buyer' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          {/* Left List */}
-          <div className="lg:col-span-4 bg-white rounded-3xl border border-slate-200 p-4 space-y-3 shadow-2xs">
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1">
-                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                <input
-                  type="text"
-                  placeholder="Cari code, owner, brand..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="w-full h-9 pl-8 pr-2.5 rounded-xl border border-slate-200"
-                />
-              </div>
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleAddBuyer}
-                className="h-9 px-3 rounded-xl bg-[#2A1810] hover:bg-[#3B2014] text-white font-bold flex items-center gap-1 cursor-pointer shrink-0"
+                className="h-9 px-3.5 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer shadow-2xs"
               >
-                <Plus className="h-3.5 w-3.5" /> Buyer
+                <Plus className="h-4 w-4" />
+                <span>Tambah Buyer</span>
               </button>
+              <select
+                value={buyerPriorityFilter}
+                onChange={(e) =>
+                  setBuyerPriorityFilter(e.target.value as 'ALL' | 'PRIORITY' | 'REGULAR')
+                }
+                className="h-9 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 text-[13px] font-medium focus:outline-none focus:border-[#2A1810]"
+              >
+                <option value="ALL">Status: Semua Buyer</option>
+                <option value="PRIORITY">★ Konsumen Prioritas</option>
+                <option value="REGULAR">Konsumen Reguler</option>
+              </select>
             </div>
 
-            <div className="space-y-2 max-h-[600px] overflow-y-auto">
-              {filteredBuyers.map((b) => {
-                const isSel = activeBuyer?.id === b.id;
-                const bPo = b.orderHistory.reduce((s, o) => s + (Number(o.qty) || 0), 0);
-                const bInv = b.orderHistory.reduce((s, o) => s + (Number(o.totalInvoice) || 0), 0);
-                return (
-                  <button
-                    key={b.id}
-                    type="button"
-                    onClick={() => setSelectedBuyerId(b.id)}
-                    className={`w-full text-left p-3 rounded-2xl border transition-all cursor-pointer ${
-                      isSel
-                        ? 'bg-orange-50 border-orange-400 ring-1 ring-orange-200'
-                        : 'bg-slate-50/70 border-slate-200 hover:bg-white'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-[11px] text-orange-700">{b.uniqueCode}</span>
-                      <span className="text-[11px] font-bold text-slate-600">{bPo.toLocaleString('id-ID')} Pcs</span>
-                    </div>
-                    <div className="font-bold text-slate-900 mt-0.5 truncate">{b.ownerName}</div>
-                    <div className="flex flex-wrap gap-1 mt-1">
-                      {b.brands.map((br, idx) => (
-                        <span key={idx} className="px-1.5 py-0.5 rounded bg-[#2A1810] text-white text-[10px] font-semibold">
-                          {br}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="text-[11px] text-emerald-700 font-bold mt-1.5">{formatRupiah(bInv)}</div>
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Cari code, nama buyer, brand, artikel..."
+                  className="h-9 w-60 sm:w-72 pl-3 pr-9 rounded-lg border border-slate-300 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#2A1810]"
+                />
+                <Search className="h-4 w-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              </div>
+              <div
+                className="h-9 min-w-[42px] px-3 rounded-lg border border-slate-300 bg-white text-slate-700 font-semibold text-[13px] flex items-center justify-center"
+                title="Total buyer ditampilkan"
+              >
+                {filteredBuyers.length}
+              </div>
             </div>
           </div>
 
-          {/* Right Buyer Detail */}
-          <div className="lg:col-span-8 space-y-4">
-            {!activeBuyer ? (
-              <div className="bg-white rounded-3xl border border-slate-200 p-8 text-center text-slate-500">
-                Klik <b>+ Buyer</b> untuk menambahkan database buyer baru.
-              </div>
-            ) : (
-              <>
-                <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-100">
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Profil Buyer: {activeBuyer.ownerName}
-                    </h3>
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-1 rounded-lg bg-orange-50 text-orange-900 border border-orange-200 font-bold">
-                        Total PO: {buyerTotalPo.toLocaleString('id-ID')} Pcs
-                      </span>
-                      <span className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-800 border border-emerald-200 font-bold">
-                        Akumulasi: {formatRupiah(buyerTotalInvoice)}
-                      </span>
-                      {buyers.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setBuyers((prev) => prev.filter((x) => x.id !== activeBuyer.id));
-                            setDirty(true);
-                          }}
-                          className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
-                          title="Hapus Buyer"
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr className="bg-[#3B261C] text-white text-xs font-semibold select-none">
+                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Code #</th>
+                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nama Buyer / Owner</th>
+                  <th className="py-3 px-3.5 border-r border-white/15">Brand</th>
+                  <th className="py-3 px-3.5 border-r border-white/15">Order &amp; Artikel</th>
+                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Terakhir Order</th>
+                  <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Total Nilai</th>
+                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-200">
+                {filteredBuyers.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="py-10 text-center text-slate-400">
+                      Tidak ada data buyer yang sesuai filter. Klik <b>+ Tambah Buyer</b> untuk menambah data.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredBuyers.map((b) => {
+                    const orderCount = b.orderHistory.length;
+                    const totalPcs = b.orderHistory.reduce((s, o) => s + (Number(o.qty) || 0), 0);
+                    const totalNilai = b.orderHistory.reduce(
+                      (s, o) => s + (Number(o.totalInvoice) || 0),
+                      0
+                    );
+                    const latestDate =
+                      b.lastOrderDate ||
+                      b.orderHistory
+                        .map((h) => h.date)
+                        .filter(Boolean)
+                        .sort()
+                        .slice(-1)[0] ||
+                      '-';
+                    const uniqueArticles = Array.from(
+                      new Set(b.orderHistory.map((h) => h.articleName).filter(Boolean))
+                    );
+
+                    return (
+                      <tr
+                        key={b.id}
+                        onClick={() => {
+                          setSelectedBuyerId(b.id);
+                          setIsBuyerModalOpen(true);
+                        }}
+                        className="even:bg-slate-50/80 hover:bg-amber-50/50 transition-colors divide-x divide-slate-200/80 cursor-pointer"
+                      >
+                        <td className="py-2.5 px-3.5 whitespace-nowrap font-mono font-semibold text-[#2A1810]">
+                          {b.uniqueCode}
+                        </td>
+                        <td className="py-2.5 px-3.5 whitespace-nowrap">
+                          <div className="font-semibold text-slate-900">{b.ownerName}</div>
+                          {b.ownerPhone && (
+                            <div className="text-xs text-slate-500">{b.ownerPhone}</div>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-slate-700">
+                          {b.brands.length > 0 ? b.brands.join(', ') : '-'}
+                        </td>
+                        <td className="py-2.5 px-3.5 max-w-[260px] truncate text-slate-700" title={uniqueArticles.join(', ')}>
+                          <span className="font-semibold text-slate-900">{orderCount}x Order</span>
+                          {uniqueArticles.length > 0 && (
+                            <span className="text-slate-500"> &bull; {uniqueArticles.join(', ')}</span>
+                          )}
+                        </td>
+                        <td className="py-2.5 px-3.5 whitespace-nowrap text-slate-700">
+                          {latestDate}
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right whitespace-nowrap font-mono">
+                          <div className="font-semibold text-emerald-700">{formatRupiah(totalNilai)}</div>
+                          <div className="text-xs text-slate-500">{totalPcs.toLocaleString('id-ID')} Pcs</div>
+                        </td>
+                        <td className="py-2.5 px-3.5 whitespace-nowrap">
+                          {b.isPriority ? (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-semibold">
+                              <Star className="h-3 w-3 fill-amber-500 text-amber-600" />
+                              Prioritas
+                            </span>
+                          ) : (
+                            <span className="text-xs text-slate-600 font-medium">Reguler</span>
+                          )}
+                        </td>
+                        <td
+                          className="py-2.5 px-3.5 text-right whitespace-nowrap"
+                          onClick={(e) => e.stopPropagation()}
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      )}
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedBuyerId(b.id);
+                                setIsBuyerModalOpen(true);
+                              }}
+                              className="h-7 px-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium cursor-pointer"
+                            >
+                              Rincian
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (buyers.length <= 1) return;
+                                setBuyers((p) => p.filter((x) => x.id !== b.id));
+                                setDirty(true);
+                              }}
+                              className="h-7 w-7 rounded-md text-rose-500 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
+                              title="Hapus Buyer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* POP-UP MODAL RINCIAN BUYER LENGKAP */}
+      {subTab === 'buyer' && isBuyerModalOpen && activeBuyer && (() => {
+        const orderCount = activeBuyer.orderHistory.length;
+        const latestDate =
+          activeBuyer.lastOrderDate ||
+          activeBuyer.orderHistory
+            .map((h) => h.date)
+            .filter(Boolean)
+            .sort()
+            .slice(-1)[0] ||
+          '-';
+        const uniqueArticles = Array.from(
+          new Set(activeBuyer.orderHistory.map((h) => h.articleName).filter(Boolean))
+        );
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-2 sm:p-4">
+            <div className="bg-white w-full max-w-5xl max-h-[92vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <span className="font-mono font-bold text-[#C45D27]">{activeBuyer.uniqueCode}</span>
+                    <span>&bull;</span>
+                    <span>Rincian Profil &amp; Riwayat Order Buyer</span>
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900 mt-0.5">
+                    {activeBuyer.ownerName}
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateBuyer(activeBuyer.id, (b) => ({ ...b, isPriority: !b.isPriority }))
+                    }
+                    className={`h-8 px-3 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      activeBuyer.isPriority
+                        ? 'bg-amber-100 border-amber-300 text-amber-900'
+                        : 'bg-white border-slate-300 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Star
+                      className={`h-3.5 w-3.5 ${
+                        activeBuyer.isPriority ? 'fill-amber-500 text-amber-600' : 'text-slate-400'
+                      }`}
+                    />
+                    <span>{activeBuyer.isPriority ? 'Konsumen Prioritas' : 'Tandai Prioritas'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsBuyerModalOpen(false)}
+                    className="h-8 w-8 rounded-lg border border-slate-200 text-slate-500 hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-5 sm:p-6 bg-[#FAF9F7] space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                    <div className="text-xs text-slate-500">Frekuensi Order</div>
+                    <div className="text-base font-extrabold text-slate-900 mt-0.5">
+                      {orderCount}x Order
+                    </div>
+                    <div className="text-xs text-slate-500">{buyerTotalPo.toLocaleString('id-ID')} Pcs</div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                    <div className="text-xs text-slate-500">Terakhir Order</div>
+                    <div className="text-base font-extrabold text-slate-900 mt-0.5">{latestDate}</div>
+                    <div className="text-xs text-slate-500">Tanggal PO terbaru</div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                    <div className="text-xs text-slate-500">Akumulasi Nilai</div>
+                    <div className="text-base font-extrabold text-emerald-700 mt-0.5">
+                      {formatRupiah(buyerTotalInvoice)}
+                    </div>
+                    <div className="text-xs text-slate-500">Total transaksi buyer</div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                    <div className="text-xs text-slate-500">Brand &amp; Artikel</div>
+                    <div className="text-base font-extrabold text-[#2A1810] mt-0.5">
+                      {activeBuyer.brands.length} Brand &bull; {uniqueArticles.length} Artikel
+                    </div>
+                    <div className="text-xs text-slate-500 truncate">
+                      {uniqueArticles.length > 0 ? uniqueArticles.join(', ') : 'Belum ada artikel'}
                     </div>
                   </div>
+                </div>
 
-                  {/* Identitas & Kontak */}
+                <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">Code Unik Buyer</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Code Unik Buyer</label>
                       <input
                         type="text"
                         value={activeBuyer.uniqueCode}
-                        onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, uniqueCode: e.target.value }))}
-                        className="w-full h-9 px-3 rounded-xl border border-slate-200 font-mono font-bold"
+                        onChange={(e) =>
+                          updateBuyer(activeBuyer.id, (b) => ({ ...b, uniqueCode: e.target.value }))
+                        }
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300 font-mono font-semibold"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">Nama Owner</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Nama Owner / PT</label>
                       <input
                         type="text"
                         value={activeBuyer.ownerName}
-                        onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, ownerName: e.target.value }))}
-                        className="w-full h-9 px-3 rounded-xl border border-slate-200 font-semibold"
+                        onChange={(e) =>
+                          updateBuyer(activeBuyer.id, (b) => ({ ...b, ownerName: e.target.value }))
+                        }
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300 font-semibold"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">No. HP Owner</label>
-                      <div className="relative">
-                        <Phone className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-                        <input
-                          type="text"
-                          value={activeBuyer.ownerPhone}
-                          onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, ownerPhone: e.target.value }))}
-                          className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200"
-                        />
-                      </div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">No. HP Owner</label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        value={activeBuyer.ownerPhone}
+                        onChange={(e) =>
+                          updateBuyer(activeBuyer.id, (b) => ({
+                            ...b,
+                            ownerPhone: e.target.value.replace(/\D/g, ''),
+                          }))
+                        }
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300"
+                      />
                     </div>
-
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">PIC Produksi</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">PIC Produksi</label>
                       <input
                         type="text"
                         value={activeBuyer.picProduksiName}
-                        onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, picProduksiName: e.target.value }))}
-                        className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                        onChange={(e) =>
+                          updateBuyer(activeBuyer.id, (b) => ({ ...b, picProduksiName: e.target.value }))
+                        }
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">No. HP PIC Produksi</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">No. HP PIC Produksi</label>
                       <input
-                        type="text"
+                        type="tel"
+                        inputMode="numeric"
                         value={activeBuyer.picProduksiPhone}
-                        onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, picProduksiPhone: e.target.value }))}
-                        className="w-full h-9 px-3 rounded-xl border border-slate-200"
+                        onChange={(e) =>
+                          updateBuyer(activeBuyer.id, (b) => ({
+                            ...b,
+                            picProduksiPhone: e.target.value.replace(/\D/g, ''),
+                          }))
+                        }
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300"
                       />
                     </div>
                     <div>
-                      <label className="block font-semibold text-slate-600 mb-1">Sistem Pembayaran</label>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1">Sistem Pembayaran</label>
                       <select
                         value={activeBuyer.paymentSystem}
                         onChange={(e) =>
-                          updateBuyer(activeBuyer.id, (b) => ({ ...b, paymentSystem: e.target.value as BuyerPaymentSystem }))
+                          updateBuyer(activeBuyer.id, (b) => ({
+                            ...b,
+                            paymentSystem: e.target.value as BuyerPaymentSystem,
+                          }))
                         }
-                        className="w-full h-9 px-2.5 rounded-xl border border-slate-200 font-semibold"
+                        className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white font-semibold"
                       >
-                        {Object.entries(BUYER_PAYMENT_SYSTEM_LABELS).map(([k, lbl]) => (
-                          <option key={k} value={k}>{lbl}</option>
+                        {(Object.keys(BUYER_PAYMENT_SYSTEM_LABELS) as BuyerPaymentSystem[]).map((k) => (
+                          <option key={k} value={k}>
+                            {BUYER_PAYMENT_SYSTEM_LABELS[k]}
+                          </option>
                         ))}
                       </select>
                     </div>
                   </div>
 
-                  {/* Multi-Brand & Jenis Order */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1.5">Brand (Bisa Lebih Dari Satu)</label>
-                      <div className="flex flex-wrap gap-1.5 mb-2">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-600">
+                        Brand Milik Buyer (Bisa Lebih Dari Satu)
+                      </label>
+                      <div className="flex flex-wrap gap-1.5">
                         {activeBuyer.brands.map((br, idx) => (
                           <span
                             key={idx}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#2A1810] text-white font-semibold"
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2A1810] text-white text-xs font-semibold"
                           >
-                            <span>{br}</span>
+                            {br}
                             <button
                               type="button"
                               onClick={() =>
@@ -545,150 +726,146 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                               }
                               className="text-orange-300 hover:text-white cursor-pointer"
                             >
-                              ×
+                              &times;
                             </button>
                           </span>
                         ))}
                       </div>
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-2">
                         <input
                           type="text"
                           placeholder="Tambah nama brand..."
                           value={newBrandInput}
                           onChange={(e) => setNewBrandInput(e.target.value)}
-                          className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200"
+                          className="flex-1 h-8 px-2.5 rounded-lg border border-slate-300 text-xs"
                         />
                         <button
                           type="button"
                           onClick={() => {
-                            if (!newBrandInput.trim()) return;
+                            const val = newBrandInput.trim();
+                            if (!val) return;
                             updateBuyer(activeBuyer.id, (b) => ({
                               ...b,
-                              brands: [...b.brands, newBrandInput.trim()],
+                              brands: b.brands.includes(val) ? b.brands : [...b.brands, val],
                             }));
                             setNewBrandInput('');
                           }}
-                          className="h-8 px-3 rounded-lg bg-orange-600 text-white font-bold cursor-pointer"
+                          className="h-8 px-3 rounded-lg bg-[#C45D27] text-white text-xs font-semibold cursor-pointer"
                         >
                           + Brand
                         </button>
                       </div>
                     </div>
 
-                    <div>
-                      <label className="block font-bold text-slate-700 mb-1.5">Jenis Order</label>
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-600">
+                        Jenis Order &amp; Artikel Pernah Dipesan
+                      </label>
                       <div className="flex flex-wrap gap-1.5">
                         {BUYER_ORDER_CATEGORY_OPTIONS.map((cat) => {
-                          const has = activeBuyer.orderCategories.includes(cat);
+                          const checked = activeBuyer.orderCategories.includes(cat);
                           return (
                             <label
                               key={cat}
-                              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border cursor-pointer ${
-                                has ? 'bg-orange-50 border-orange-300 text-slate-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-600'
+                              className={`px-2.5 py-1 rounded-lg border cursor-pointer flex items-center gap-1 text-xs font-semibold ${
+                                checked
+                                  ? 'bg-orange-50 border-orange-400 text-orange-900'
+                                  : 'bg-white border-slate-200 text-slate-600'
                               }`}
                             >
                               <input
                                 type="checkbox"
-                                checked={has}
+                                checked={checked}
                                 onChange={() =>
                                   updateBuyer(activeBuyer.id, (b) => ({
                                     ...b,
-                                    orderCategories: has
+                                    orderCategories: checked
                                       ? b.orderCategories.filter((x) => x !== cat)
                                       : [...b.orderCategories, cat],
                                   }))
                                 }
-                                className="h-3.5 w-3.5 accent-[#C7603E]"
                               />
-                              <span>{cat}</span>
+                              {cat}
                             </label>
                           );
                         })}
                       </div>
-                      <div className="mt-2">
-                        <input
-                          type="text"
-                          placeholder="Catatan sistem pembayaran (misal: tiap Sabtu jam 15.00)..."
-                          value={activeBuyer.paymentNote}
-                          onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, paymentNote: e.target.value }))}
-                          className="w-full h-8 px-2.5 rounded-lg border border-slate-200"
-                        />
-                      </div>
+                      {uniqueArticles.length > 0 && (
+                        <div className="flex flex-wrap gap-1 pt-1">
+                          {uniqueArticles.map((art, i) => (
+                            <span
+                              key={i}
+                              className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-xs font-medium"
+                            >
+                              {art}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </div>
                   </div>
 
-                  {/* Alamat & Visual Maps Koordinat */}
-                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-slate-100">
-                    <div className="sm:col-span-7 space-y-2">
-                      <div>
-                        <label className="block font-semibold text-slate-600 mb-1">Alamat Rumah / Pengiriman</label>
-                        <textarea
-                          rows={2}
-                          value={activeBuyer.address}
-                          onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, address: e.target.value }))}
-                          className="w-full rounded-xl border border-slate-200 px-3 py-2"
-                        />
-                      </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2 border-t border-slate-100">
+                    <div className="space-y-2">
+                      <label className="block text-xs font-semibold text-slate-600">
+                        Alamat Rumah / Pengiriman
+                      </label>
+                      <textarea
+                        rows={2}
+                        value={activeBuyer.address}
+                        onChange={(e) =>
+                          updateBuyer(activeBuyer.id, (b) => ({ ...b, address: e.target.value }))
+                        }
+                        className="w-full p-2.5 rounded-lg border border-slate-300 text-xs"
+                      />
                       <div className="grid grid-cols-2 gap-2">
-                        <div>
-                          <label className="block font-semibold text-slate-600 mb-1">Koordinat Latitude</label>
-                          <input
-                            type="text"
-                            placeholder="-6.9412"
-                            value={activeBuyer.mapLat}
-                            onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, mapLat: e.target.value }))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 font-mono"
-                          />
-                        </div>
-                        <div>
-                          <label className="block font-semibold text-slate-600 mb-1">Koordinat Longitude</label>
-                          <input
-                            type="text"
-                            placeholder="107.6191"
-                            value={activeBuyer.mapLng}
-                            onChange={(e) => updateBuyer(activeBuyer.id, (b) => ({ ...b, mapLng: e.target.value }))}
-                            className="w-full h-8 px-2.5 rounded-lg border border-slate-200 font-mono"
-                          />
-                        </div>
-                      </div>
-                      {validLat !== null && validLng !== null && (
-                        <a
-                          href={`https://maps.google.com/?q=${validLat},${validLng}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1.5 text-orange-700 font-bold hover:underline"
-                        >
-                          <MapPin className="h-3.5 w-3.5" />
-                          <span>Buka Titik di Google Maps</span>
-                          <ExternalLink className="h-3 w-3" />
-                        </a>
-                      )}
-                    </div>
-
-                    <div className="sm:col-span-5">
-                      <label className="block font-semibold text-slate-600 mb-1">Visual Maps Lokasi Buyer</label>
-                      {validLat !== null && validLng !== null ? (
-                        <iframe
-                          title={`Map ${activeBuyer.uniqueCode}`}
-                          className="w-full h-36 rounded-xl border border-slate-200"
-                          src={`https://www.openstreetmap.org/export/embed.html?bbox=${validLng - 0.01},${validLat - 0.01},${validLng + 0.01},${validLat + 0.01}&layer=mapnik&marker=${validLat},${validLng}`}
+                        <input
+                          type="text"
+                          placeholder="Latitude"
+                          value={activeBuyer.mapLat}
+                          onChange={(e) =>
+                            updateBuyer(activeBuyer.id, (b) => ({ ...b, mapLat: e.target.value }))
+                          }
+                          className="h-8 px-2.5 rounded-lg border border-slate-300 font-mono text-xs"
                         />
+                        <input
+                          type="text"
+                          placeholder="Longitude"
+                          value={activeBuyer.mapLng}
+                          onChange={(e) =>
+                            updateBuyer(activeBuyer.id, (b) => ({ ...b, mapLng: e.target.value }))
+                          }
+                          className="h-8 px-2.5 rounded-lg border border-slate-300 font-mono text-xs"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-600 mb-1 flex items-center gap-1">
+                        <MapPin className="h-3.5 w-3.5 text-orange-600" /> Visual Maps Lokasi Buyer
+                      </label>
+                      {validLat !== null && validLng !== null ? (
+                        <div className="rounded-xl overflow-hidden border border-slate-200 h-28 bg-slate-100">
+                          <iframe
+                            title="Buyer Map"
+                            className="w-full h-full border-0"
+                            loading="lazy"
+                            src={`https://www.openstreetmap.org/export/embed.html?bbox=${validLng - 0.012}%2C${validLat - 0.008}%2C${validLng + 0.012}%2C${validLat + 0.008}&layer=mapnik&marker=${validLat}%2C${validLng}`}
+                          />
+                        </div>
                       ) : (
-                        <div className="w-full h-36 rounded-xl border-2 border-dashed border-slate-200 bg-slate-50 flex flex-col items-center justify-center text-slate-400 p-3 text-center">
-                          <MapPin className="h-6 w-6 mb-1" />
-                          <span>Isi Latitude &amp; Longitude untuk melihat Visual Maps</span>
+                        <div className="rounded-xl border border-dashed border-slate-300 h-28 flex items-center justify-center text-xs text-slate-400">
+                          Isi Latitude &amp; Longitude untuk menampilkan peta.
                         </div>
                       )}
                     </div>
                   </div>
                 </div>
 
-                {/* Riwayat Order Buyer */}
-                <div className="bg-white rounded-3xl border border-slate-200 p-5 shadow-2xs space-y-3">
+                <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-bold text-slate-900">
+                    <h4 className="font-bold text-slate-900 text-sm">
                       Riwayat Order Buyer ({activeBuyer.orderHistory.length} PO)
-                    </h3>
+                    </h4>
                     <button
                       type="button"
                       onClick={() =>
@@ -709,66 +886,90 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                           ],
                         }))
                       }
-                      className="px-2.5 py-1 rounded-lg bg-[#2A1810] text-white font-semibold flex items-center gap-1 cursor-pointer"
+                      className="h-8 px-3 rounded-lg bg-[#2A1810] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
                     >
                       <Plus className="h-3.5 w-3.5" /> Tambah Riwayat PO
                     </button>
                   </div>
 
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse border border-slate-300">
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="bg-[#2A1810] text-white">
-                          <th className="border border-slate-400 px-2 py-1.5 text-left">Code PO</th>
-                          <th className="border border-slate-400 px-2 py-1.5 text-left">Nama Artikel</th>
-                          <th className="border border-slate-400 px-2 py-1.5 text-center w-20">Foto</th>
-                          <th className="border border-slate-400 px-2 py-1.5 text-right w-28">Harga / Pcs</th>
-                          <th className="border border-slate-400 px-2 py-1.5 text-right w-20">Qty</th>
-                          <th className="border border-slate-400 px-2 py-1.5 text-right w-32">Total Invoice</th>
-                          <th className="border border-slate-400 w-8"></th>
+                        <tr className="bg-[#3B261C] text-white">
+                          <th className="py-2 px-2.5 text-left">Code PO</th>
+                          <th className="py-2 px-2.5 text-left">Tanggal</th>
+                          <th className="py-2 px-2.5 text-left">Nama Artikel</th>
+                          <th className="py-2 px-2.5 w-20 text-center">Foto</th>
+                          <th className="py-2 px-2.5 text-right w-24">Harga / Pcs</th>
+                          <th className="py-2 px-2.5 text-right w-20">Qty</th>
+                          <th className="py-2 px-2.5 text-right w-28">Total</th>
+                          <th className="py-2 px-2 w-10"></th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {activeBuyer.orderHistory.map((h) => (
-                          <tr key={h.id}>
-                            <td className="border border-slate-300 p-1">
-                              <input
-                                type="text"
-                                value={h.codePo}
-                                onChange={(e) =>
-                                  updateBuyer(activeBuyer.id, (b) => ({
-                                    ...b,
-                                    orderHistory: b.orderHistory.map((x) =>
-                                      x.id === h.id ? { ...x, codePo: e.target.value } : x
-                                    ),
-                                  }))
-                                }
-                                className="w-full px-1.5 py-1 font-mono font-bold"
-                              />
+                      <tbody className="divide-y divide-slate-200">
+                        {activeBuyer.orderHistory.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="py-6 text-center text-slate-400">
+                              Belum ada riwayat order tercatat.
                             </td>
-                            <td className="border border-slate-300 p-1">
-                              <input
-                                type="text"
-                                value={h.articleName}
-                                onChange={(e) =>
-                                  updateBuyer(activeBuyer.id, (b) => ({
-                                    ...b,
-                                    orderHistory: b.orderHistory.map((x) =>
-                                      x.id === h.id ? { ...x, articleName: e.target.value } : x
-                                    ),
-                                  }))
-                                }
-                                className="w-full px-1.5 py-1 font-semibold"
-                              />
-                            </td>
-                            <td className="border border-slate-300 p-1 text-center">
-                              {h.photoUrl ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src={h.photoUrl} alt={h.articleName} className="w-9 h-9 object-cover rounded mx-auto border" />
-                              ) : (
-                                <label className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 hover:bg-slate-200 cursor-pointer">
-                                  <Camera className="h-3 w-3" />
-                                  <span>Foto</span>
+                          </tr>
+                        ) : (
+                          activeBuyer.orderHistory.map((h) => (
+                            <tr key={h.id} className="even:bg-slate-50/70">
+                              <td className="p-1.5">
+                                <input
+                                  type="text"
+                                  value={h.codePo}
+                                  onChange={(e) =>
+                                    updateBuyer(activeBuyer.id, (b) => ({
+                                      ...b,
+                                      orderHistory: b.orderHistory.map((x) =>
+                                        x.id === h.id ? { ...x, codePo: e.target.value } : x
+                                      ),
+                                    }))
+                                  }
+                                  className="w-full h-7 px-2 rounded border border-slate-200 font-mono font-semibold"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="date"
+                                  value={h.date || ''}
+                                  onChange={(e) =>
+                                    updateBuyer(activeBuyer.id, (b) => ({
+                                      ...b,
+                                      orderHistory: b.orderHistory.map((x) =>
+                                        x.id === h.id ? { ...x, date: e.target.value } : x
+                                      ),
+                                    }))
+                                  }
+                                  className="h-7 px-1.5 rounded border border-slate-200"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="text"
+                                  value={h.articleName}
+                                  onChange={(e) =>
+                                    updateBuyer(activeBuyer.id, (b) => ({
+                                      ...b,
+                                      orderHistory: b.orderHistory.map((x) =>
+                                        x.id === h.id ? { ...x, articleName: e.target.value } : x
+                                      ),
+                                    }))
+                                  }
+                                  placeholder="Nama artikel..."
+                                  className="w-full h-7 px-2 rounded border border-slate-200"
+                                />
+                              </td>
+                              <td className="p-1.5 text-center">
+                                <label className="inline-flex items-center gap-1 px-2 py-1 rounded bg-slate-100 cursor-pointer">
+                                  {h.photoUrl ? (
+                                    // eslint-disable-next-line @next/next/no-img-element
+                                    <img src={h.photoUrl} alt="PO" className="h-6 w-6 object-cover rounded" />
+                                  ) : (
+                                    <Camera className="h-3.5 w-3.5 text-slate-500" />
+                                  )}
                                   <input
                                     type="file"
                                     accept="image/*"
@@ -776,7 +977,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                                     onChange={async (e) => {
                                       const f = e.target.files?.[0];
                                       if (!f) return;
-                                      const url = await compressImg(f);
+                                      const url = await compressImg(f, 500, 0.7);
                                       updateBuyer(activeBuyer.id, (b) => ({
                                         ...b,
                                         orderHistory: b.orderHistory.map((x) =>
@@ -786,68 +987,94 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                                     }}
                                   />
                                 </label>
-                              )}
-                            </td>
-                            <td className="border border-slate-300 p-1">
-                              <input
-                                type="number"
-                                value={h.pricePerPcs}
-                                onChange={(e) => {
-                                  const price = Number(e.target.value) || 0;
-                                  updateBuyer(activeBuyer.id, (b) => ({
-                                    ...b,
-                                    orderHistory: b.orderHistory.map((x) =>
-                                      x.id === h.id ? { ...x, pricePerPcs: price, totalInvoice: price * x.qty } : x
-                                    ),
-                                  }));
-                                }}
-                                className="w-full px-1.5 py-1 text-right font-mono"
-                              />
-                            </td>
-                            <td className="border border-slate-300 p-1">
-                              <input
-                                type="number"
-                                value={h.qty}
-                                onChange={(e) => {
-                                  const qty = Number(e.target.value) || 0;
-                                  updateBuyer(activeBuyer.id, (b) => ({
-                                    ...b,
-                                    orderHistory: b.orderHistory.map((x) =>
-                                      x.id === h.id ? { ...x, qty, totalInvoice: x.pricePerPcs * qty } : x
-                                    ),
-                                  }));
-                                }}
-                                className="w-full px-1.5 py-1 text-right font-mono font-bold"
-                              />
-                            </td>
-                            <td className="border border-slate-300 px-2 py-1 text-right font-bold text-emerald-700 bg-slate-50">
-                              {formatRupiah(h.totalInvoice)}
-                            </td>
-                            <td className="border border-slate-300 text-center">
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateBuyer(activeBuyer.id, (b) => ({
-                                    ...b,
-                                    orderHistory: b.orderHistory.filter((x) => x.id !== h.id),
-                                  }))
-                                }
-                                className="text-rose-500 p-1 cursor-pointer"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="number"
+                                  value={h.pricePerPcs}
+                                  onChange={(e) => {
+                                    const price = Number(e.target.value) || 0;
+                                    updateBuyer(activeBuyer.id, (b) => ({
+                                      ...b,
+                                      orderHistory: b.orderHistory.map((x) =>
+                                        x.id === h.id
+                                          ? { ...x, pricePerPcs: price, totalInvoice: price * x.qty }
+                                          : x
+                                      ),
+                                    }));
+                                  }}
+                                  className="w-full h-7 px-2 rounded border border-slate-200 text-right font-mono"
+                                />
+                              </td>
+                              <td className="p-1.5">
+                                <input
+                                  type="number"
+                                  value={h.qty}
+                                  onChange={(e) => {
+                                    const qty = Number(e.target.value) || 0;
+                                    updateBuyer(activeBuyer.id, (b) => ({
+                                      ...b,
+                                      orderHistory: b.orderHistory.map((x) =>
+                                        x.id === h.id
+                                          ? { ...x, qty, totalInvoice: x.pricePerPcs * qty }
+                                          : x
+                                      ),
+                                    }));
+                                  }}
+                                  className="w-full h-7 px-2 rounded border border-slate-200 text-right font-mono font-bold"
+                                />
+                              </td>
+                              <td className="p-1.5 text-right font-bold text-emerald-700 font-mono">
+                                {formatRupiah(h.totalInvoice)}
+                              </td>
+                              <td className="p-1.5 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateBuyer(activeBuyer.id, (b) => ({
+                                      ...b,
+                                      orderHistory: b.orderHistory.filter((x) => x.id !== h.id),
+                                    }))
+                                  }
+                                  className="text-rose-500 p-1 cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                        )}
                       </tbody>
                     </table>
                   </div>
                 </div>
-              </>
-            )}
+              </div>
+
+              <div className="px-5 sm:px-6 py-3 border-t border-slate-200 bg-white flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsBuyerModalOpen(false)}
+                  className="h-9 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+                >
+                  Tutup
+                </button>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => {
+                    handleSaveAll();
+                    setIsBuyerModalOpen(false);
+                  }}
+                  className="h-9 px-4 rounded-lg bg-[#C45D27] hover:bg-[#a94d1e] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  <span>Simpan &amp; Tutup</span>
+                </button>
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ================================================================= */}
       {/* TAB B: DATABASE SUPPLIER & KATALOG PRODUK SUPPLY                  */}

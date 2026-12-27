@@ -29,6 +29,8 @@ export interface CommercialBuyerProfile {
   mapLink: string;
   orderCategories: BuyerOrderCategory[];
   orderHistory: BuyerOrderHistoryItem[];
+  isPriority?: boolean;
+  lastOrderDate?: string;
   updatedAt: string;
 }
 
