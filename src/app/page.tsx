@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar, ActiveTab, TAB_DISPLAY_LABELS } from '@/components/layout/Sidebar';
+import { Footer } from '@/components/layout/Footer';
 import { KanbanBoard } from '@/components/production/KanbanBoard';
 import { DepartmentRelayPipeline, RELAY_STAGE_ORDER_MAP } from '@/components/workflow/DepartmentRelayPipeline';
 import { DepartmentActionCommandCenter } from '@/components/workflow/DepartmentActionCommandCenter';
@@ -920,6 +921,8 @@ export default function ArmeyErpMainPage() {
   };
 
   const loadDbGenRef = useRef<number>(0);
+  const lastOrdersVersionRef = useRef<number>(0);
+  const lastTxVersionRef = useRef<number>(0);
 
   // Sync pesanan mandiri konsumen & status approval dari link tracking (/track/[id])
   // Sync data awal dari Database Server D1 / SQLite lokal & localStorage
@@ -933,16 +936,19 @@ export default function ArmeyErpMainPage() {
     const myGen = ++loadDbGenRef.current;
 
     try {
-        void syncOfficialEmployeesFromServer()
-          .then(() => syncProductionFloorFromServer())
-          .catch(() => false);
+        if (includeAuxiliary || activeTab === 'ruang_produksi') {
+          void syncProductionFloorFromServer().catch(() => false);
+        }
+
+        const ordersSince = !includeAuxiliary && lastOrdersVersionRef.current > 0 ? `&since=${lastOrdersVersionRef.current}` : '';
+        const txSince = !includeAuxiliary && lastTxVersionRef.current > 0 ? `&since=${lastTxVersionRef.current}` : '';
 
         const fetchPromises: Promise<any>[] = [
-          fetch(`/api/orders?t=${Date.now()}`, { 
+          fetch(`/api/orders?t=${Date.now()}${ordersSince}`, { 
             cache: 'no-store',
             headers: { 'Cache-Control': 'no-cache' }
           }).then(async (r) => ({ status: r.status, body: await r.json().catch(() => null) })).catch(() => null),
-          fetch(`/api/transactions?t=${Date.now()}`, { 
+          fetch(`/api/transactions?t=${Date.now()}${txSince}`, { 
             cache: 'no-store',
             headers: { 'Cache-Control': 'no-cache' }
           }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
@@ -964,13 +970,19 @@ export default function ArmeyErpMainPage() {
         }
 
         const ordersRes = ordersFetch?.body;
+        const ordersUnchanged = Boolean(ordersRes && ordersRes.success && ordersRes.unchanged);
         let dbOrders: MockOrder[] = [];
         let serverDeletedIds: string[] = [];
         let hasValidOrderResponse = false;
 
-        if (ordersRes && ordersRes.success && Array.isArray(ordersRes.data)) {
+        if (ordersUnchanged) {
+          hasValidOrderResponse = true;
+        } else if (ordersRes && ordersRes.success && Array.isArray(ordersRes.data)) {
           dbOrders = ordersRes.data;
           hasValidOrderResponse = true;
+          if (ordersRes.version) {
+            lastOrdersVersionRef.current = Number(ordersRes.version) || 0;
+          }
           if (Array.isArray(ordersRes.deletedOrderIds)) {
             serverDeletedIds = ordersRes.deletedOrderIds;
           }
@@ -987,7 +999,7 @@ export default function ArmeyErpMainPage() {
 
         let cleanDbOrders: MockOrder[] = [];
 
-        if (Array.isArray(dbOrders)) {
+        if (!ordersUnchanged && Array.isArray(dbOrders)) {
           // Ambil daftar hitam pesanan yang telah dihapus permanen (Tombstone List)
           const deletedIdsRaw = typeof window !== 'undefined' ? localStorage.getItem('armey_deleted_order_ids') : null;
           let parsedDeleted: string[] = [];
@@ -1390,13 +1402,20 @@ export default function ArmeyErpMainPage() {
           );
         }
 
-        // Ambil data transaksi dari API (Hanya timpa state jika respons server valid)
+        // Ambil data transaksi dari API (Hanya timpa state jika respons server valid & berubah)
+        if (txsRes && txsRes.success && txsRes.unchanged) {
+          return;
+        }
+
         let dbTransactions: any[] = [];
         let serverDeletedTxIds: string[] = [];
         let hasValidTxResponse = false;
         if (txsRes && txsRes.success && Array.isArray(txsRes.data)) {
           dbTransactions = txsRes.data;
           hasValidTxResponse = true;
+          if (txsRes.version) {
+            lastTxVersionRef.current = Number(txsRes.version) || 0;
+          }
           if (Array.isArray(txsRes.deletedIds)) {
             serverDeletedTxIds = txsRes.deletedIds;
           }
@@ -1554,16 +1573,12 @@ export default function ArmeyErpMainPage() {
     }, 1);
 
     const handleWindowFocus = () => {
-      loadDataFromDb(true);
       syncOrdersFromStorage();
-      syncOfficialEmployeesFromServer();
     };
 
     const handleVisibility = () => {
       if (!document.hidden) {
-        loadDataFromDb(true);
         syncOrdersFromStorage();
-        syncOfficialEmployeesFromServer();
       }
     };
 
@@ -3644,7 +3659,8 @@ export default function ArmeyErpMainPage() {
         />
 
         {/* Main Content Area (Fluid Full-Width Modern ERP Canvas) */}
-        <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 lg:p-7 pb-36 md:pb-8 transition-all duration-300 overflow-x-hidden">
+        <div className="flex-1 min-w-0 flex flex-col min-h-[calc(100vh-4rem)]">
+        <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 lg:p-7 pb-10 transition-all duration-300 overflow-x-hidden">
           {/* Accurate-Style Open Tabs Strip */}
           {openTabs.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-3 border-b border-slate-200/80 no-scrollbar">
@@ -6183,6 +6199,8 @@ export default function ArmeyErpMainPage() {
           )}
           </div>
         </main>
+        <Footer className="pb-16 md:pb-0" />
+        </div>
       </div>
 
       {/* ALL INTERACTIVE MODALS */}

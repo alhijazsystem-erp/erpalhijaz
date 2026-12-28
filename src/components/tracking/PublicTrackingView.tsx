@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Footer } from '@/components/layout/Footer';
 import { 
   CheckCircle2, 
   Clock, 
@@ -3673,6 +3674,8 @@ export const PublicTrackingView: React.FC<PublicTrackingViewProps> = ({
           onPhotoUploaded={handlePhotoUploaded}
         />
       )}
+
+      <Footer variant="dark" className="mt-10" />
     </div>
   );
 };

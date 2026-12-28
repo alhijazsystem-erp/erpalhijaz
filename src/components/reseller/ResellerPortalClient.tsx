@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Footer } from '@/components/layout/Footer';
 import { 
   Building2, 
   Bot,
@@ -8508,6 +8509,8 @@ export const ResellerPortalClient: React.FC = () => {
         manualCustomers={manualCustomers}
         manualExpenses={manualExpenses}
       />
+
+      <Footer variant="dark" className="mt-10" />
     </div>
   );
 };

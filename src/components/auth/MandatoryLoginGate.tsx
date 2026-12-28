@@ -584,12 +584,17 @@ export const MandatoryLoginGate: React.FC<MandatoryLoginGateProps> = ({
           </div>
 
           {/* Bawah: Status & Legal Footer (Desktop) */}
-          <div className="hidden lg:flex items-center justify-between pt-6 mt-8 border-t border-white/10 text-xs text-slate-400">
-            <span className="truncate font-medium">{legalName}</span>
-            <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium shrink-0">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              Sistem Aktif
-            </span>
+          <div className="hidden lg:flex flex-col gap-1.5 pt-6 mt-8 border-t border-white/10 text-xs text-slate-400">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate font-medium">{legalName}</span>
+              <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium shrink-0">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                Sistem Aktif
+              </span>
+            </div>
+            <p className="text-[11px] text-slate-400/90">
+              &copy; {new Date().getFullYear()} PT AKSELARASI LANGKAH DIGITAL. Hak Cipta Dilindungi.
+            </p>
           </div>
         </div>
 

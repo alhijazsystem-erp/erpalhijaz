@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
+  BarChart3,
   Layers,
   Shirt,
   ShoppingBag,
@@ -44,6 +46,10 @@ import {
   Factory,
   Monitor,
   ChevronRight,
+  CalendarCheck,
+  Workflow,
+  ScanFace,
+  Banknote,
 } from 'lucide-react';
 import { UserRole } from '@/lib/types';
 import { FACTORY_ROLE_CONFIGS, FactoryWorkspaceRole, isFactoryWorkspaceRole } from '@/components/production/FactoryRoleWorkspace';
@@ -224,23 +230,16 @@ interface RailCategory {
   subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
   directTab?: ActiveTab;
+  href?: string;
   badge?: string | number;
   tiles: RailTileItem[];
 }
 
-const TILE_TONE_CLASSES: Record<TileTone, string> = {
-  green: 'bg-emerald-50/90 border-emerald-200 text-emerald-900 hover:bg-emerald-100 hover:border-emerald-300',
-  blue: 'bg-sky-50/90 border-sky-200 text-sky-900 hover:bg-sky-100 hover:border-sky-300',
-  purple: 'bg-violet-50/90 border-violet-200 text-violet-900 hover:bg-violet-100 hover:border-violet-300',
-  orange: 'bg-orange-50/90 border-orange-200 text-orange-900 hover:bg-orange-100 hover:border-orange-300',
-};
+const TILE_BASE_CLASS =
+  'group bg-orange-50/75 border-orange-200/80 text-orange-900 hover:bg-orange-100/80 hover:border-orange-300 hover:text-orange-950 hover:shadow-xs';
 
-const TILE_ICON_CLASSES: Record<TileTone, string> = {
-  green: 'text-emerald-600',
-  blue: 'text-sky-600',
-  purple: 'text-violet-600',
-  orange: 'text-orange-600',
-};
+const TILE_ACTIVE_CLASS =
+  'group bg-orange-600 border-orange-600 text-white shadow-sm';
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
@@ -275,6 +274,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     top: number;
   } | null>(null);
 
+  const pathname = usePathname();
+  const router = useRouter();
   const navScrollRef = useRef<HTMLDivElement | null>(null);
 
   const isOwner = currentRole === 'owner';
@@ -372,6 +373,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setOpenFlyoutId(null);
     setSearchOpen(false);
     if (onCloseMobile) onCloseMobile();
+  };
+
+  const handleNavigateHref = (href: string) => {
+    setOpenFlyoutId(null);
+    setSearchOpen(false);
+    if (onCloseMobile) onCloseMobile();
+    router.push(href);
   };
 
   const handleRunAction = (fn?: () => void) => {
@@ -565,13 +573,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
         icon: TrendingUp,
         tiles: [
           { id: 'm_dash', label: 'Dashboard Marketing', icon: LayoutDashboard, tab: 'mkt_dashboard', tone: 'orange' },
-          { id: 'm_trk', label: 'Order Tracking & Delivery', icon: Calendar, tab: 'mkt_tracking_calendar', tone: 'purple' },
+          { id: 'm_trk', label: 'Order Tracking & Delivery', icon: Truck, tab: 'mkt_tracking_calendar', tone: 'purple' },
           { id: 'm_quo', label: 'Quotation / Waiting List', icon: ClipboardList, tab: 'mkt_quotation', tone: 'green' },
           { id: 'm_po', label: 'PO / Fix Order (Matrix)', icon: FileText, tab: 'mkt_po_fix_order', tone: 'green' },
           { id: 'm_byr', label: 'Master Buyer & Brand', icon: Users, tab: 'mkt_buyer_brand', tone: 'blue' },
           { id: 'm_ar', label: 'Monitoring AR & P&L PO', icon: Wallet, tab: 'mkt_ar_pnl', tone: 'orange' },
           { id: 'm_ord', label: 'Order List', icon: ShoppingBag, tab: 'om_order_list', tone: 'green' },
-          { id: 'm_book', label: 'Booking List', icon: Calendar, tab: 'om_booking_list', tone: 'green' },
+          { id: 'm_book', label: 'Booking List', icon: CalendarCheck, tab: 'om_booking_list', tone: 'green' },
           { id: 'm_crm', label: 'Database Konsumen CRM', icon: Database, tab: 'customer_database', tone: 'blue' },
           { id: 'm_rank', label: 'Ranking Tim Marketing', icon: Award, tab: 'marketing', tone: 'purple' },
         ],
@@ -583,7 +591,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         subtitle: 'Style Master, Sample, Budget & Jadwal',
         icon: ShoppingBag,
         tiles: [
-          { id: 'p_sop', label: 'Alur Persiapan & SOP CMT', icon: Factory, tab: 'garment_sop', tone: 'orange' },
+          { id: 'p_sop', label: 'Alur Persiapan & SOP CMT', icon: Workflow, tab: 'garment_sop', tone: 'orange' },
           { id: 'p_bud', label: 'Budget List', icon: Wallet, tab: 'om_budget_list', tone: 'green' },
           { id: 'p_cos', label: 'Costing List', icon: Calculator, tab: 'om_costing_list', tone: 'green' },
           { id: 'p_smp', label: 'Sample List', icon: Scissors, tab: 'om_sample_list', tone: 'green' },
@@ -629,7 +637,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { id: 'g_acl', label: 'Accessories List', icon: Tag, tab: 'mi_accessories_list', tone: 'blue' },
           { id: 'g_uni', label: 'Units / Satuan Barang', icon: Scale, tab: 'mi_units', tone: 'blue' },
           { id: 'g_cmt', label: 'Mitra Produksi (CMT)', icon: Scissors, tab: 'mitra_produksi', tone: 'blue' },
-          { id: 'g_sup', label: 'Mitra Supplier Pabrik', icon: Truck, tab: 'mitra_supplier', tone: 'blue' },
+          { id: 'g_sup', label: 'Mitra Supplier Pabrik', icon: Building2, tab: 'mitra_supplier', tone: 'blue' },
           ...(onOpenFabricCalc ? [{ id: 'g_calc', label: 'Hitung Kebutuhan Kain', icon: Calculator, onClick: onOpenFabricCalc, tone: 'purple' as TileTone }] : []),
           ...(onOpenBarcodeScanner ? [{ id: 'g_qr', label: 'Scan Barcode Gudang', icon: QrCode, onClick: onOpenBarcodeScanner, tone: 'green' as TileTone }] : []),
           ...(onOpenSuratJalan ? [{ id: 'g_sj', label: 'Bikin Surat Jalan', icon: FileText, onClick: onOpenSuratJalan, tone: 'purple' as TileTone }] : []),
@@ -663,9 +671,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
         tiles: [
           { id: 'h_emp', label: 'Data Karyawan', icon: Users, tab: 'hr_employees', tone: 'blue' },
           { id: 'h_cal', label: 'Kalender Kerja & Libur', icon: Calendar, tab: 'employee_calendar', tone: 'blue' },
-          ...(onOpenAttendance ? [{ id: 'h_face', label: 'Absensi Face ID (Maps)', icon: UserCheck, onClick: onOpenAttendance, tone: 'green' as TileTone }] : []),
+          ...(onOpenAttendance ? [{ id: 'h_face', label: 'Absensi Face ID (Maps)', icon: ScanFace, onClick: onOpenAttendance, tone: 'green' as TileTone }] : []),
           { id: 'h_att', label: 'Riwayat & Denda Presensi', icon: UserCheck, tab: 'hr_attendance', tone: 'purple' },
-          { id: 'h_pay', label: 'Payroll & Slip Gaji', icon: Wallet, tab: 'hr_payroll', tone: 'green' },
+          { id: 'h_pay', label: 'Payroll & Slip Gaji', icon: Banknote, tab: 'hr_payroll', tone: 'green' },
           { id: 'h_kpi', label: 'Penilaian KPI & Sanksi', icon: Target, tab: 'hrd_kpi', tone: 'purple' },
           { id: 'h_ot', label: 'Pengajuan Lembur', icon: Clock, tab: 'hr_overtime', tone: 'orange' },
           { id: 'h_rm', label: 'Klaim Reimburse', icon: Receipt, tab: 'hr_reimburse', tone: 'orange' },
@@ -716,7 +724,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const allSearchTiles = useMemo(() => {
     const out: RailTileItem[] = [];
     categories.forEach((cat) => {
-      if (cat.directTab) {
+      if (cat.href) {
+        out.push({
+          id: `href_${cat.id}`,
+          label: cat.title,
+          icon: cat.icon,
+          onClick: () => handleNavigateHref(cat.href!),
+          tone: 'orange',
+        });
+      } else if (cat.directTab) {
         out.push({
           id: `dir_${cat.id}`,
           label: cat.title,
@@ -737,6 +753,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [allSearchTiles, searchQuery]);
 
   const isCategoryActive = (cat: RailCategory) => {
+    if (cat.href) return pathname === cat.href;
+    if (pathname === '/dashboard-2') return false;
     if (cat.directTab && activeTab === cat.directTab) return true;
     return cat.tiles.some((t) => t.tab && t.tab === activeTab);
   };
@@ -834,7 +852,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 const Icon = cat.icon;
                 const isOpen = openFlyoutId === cat.id;
                 const isActive = isCategoryActive(cat);
-                const hasSubmenu = !cat.directTab && cat.tiles.length > 0;
+                const hasSubmenu = !cat.directTab && !cat.href && cat.tiles.length > 0;
                 return (
                   <button
                     key={cat.id}
@@ -842,7 +860,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={() => {
                       setHoveredTooltip(null);
                       setSearchOpen(false);
-                      if (cat.directTab) {
+                      if (cat.href) {
+                        handleNavigateHref(cat.href);
+                      } else if (cat.directTab) {
                         handleSelectTab(cat.directTab);
                       } else {
                         setOpenFlyoutId((prev) => (prev === cat.id ? null : cat.id));
@@ -895,9 +915,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {/* Bottom Fixed: Setelan & Logout (kontras & font weight terstandarisasi) */}
-          <div className="shrink-0 pt-1.5 mt-1 border-t border-white/10 space-y-0.5">
-            {isAdminOrOwner && (
+          {/* Bottom Fixed: Setelan (hanya untuk Admin & Owner) */}
+          {isAdminOrOwner && (
+            <div className="shrink-0 pt-1.5 mt-1 border-t border-white/10 space-y-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -929,23 +949,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   Setelan
                 </span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handleLogoutClick}
-              onMouseEnter={(e) =>
-                showRailTooltip(e, {
-                  title: 'Logout Akun',
-                  subtitle: 'Keluar dari sesi ERP saat ini',
-                })
-              }
-              onMouseLeave={hideRailTooltip}
-              className="w-full flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-white/75 hover:bg-rose-500/20 hover:text-rose-300 transition-all duration-150 cursor-pointer active:scale-[0.97] group"
-            >
-              <LogOut className="h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105" />
-              <span className="text-[10.5px] font-medium leading-tight tracking-[0.01em]">Logout</span>
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -979,57 +984,78 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       )}
 
-      {/* FLYOUT POP-UP GRID TILE PANEL (ALA ACCURATE ONLINE) */}
-      {activeCategory && !isCollapsed && (
-        <div className="hidden md:block fixed left-[92px] top-[72px] z-50 w-[560px] max-w-[calc(100vw-108px)] max-h-[calc(100vh-92px)] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl p-5 animate-in fade-in slide-in-from-left-2 duration-150">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
-            <div>
-              <h3 className="text-base font-extrabold text-slate-900">{activeCategory.title}</h3>
-              <p className="text-xs text-slate-500">{activeCategory.subtitle}</p>
+      {/* FLYOUT POP-UP GRID TILE PANEL */}
+      {activeCategory && !isCollapsed && (() => {
+        const CategoryIcon = activeCategory.icon;
+        return (
+          <div className="hidden md:block fixed left-[94px] top-[72px] z-50 w-[560px] max-w-[calc(100vw-110px)] max-h-[calc(100vh-92px)] overflow-y-auto bg-white border border-slate-200/90 rounded-2xl shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)] p-5 animate-in fade-in slide-in-from-left-2 duration-150">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3.5 mb-4">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-orange-50 border border-orange-200/80 text-orange-600">
+                  <CategoryIcon className="h-[18px] w-[18px]" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-[15px] font-bold tracking-tight text-slate-900 truncate">
+                    {activeCategory.title}
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5 truncate">
+                    {activeCategory.subtitle}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenFlyoutId(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                aria-label="Tutup menu"
+              >
+                <X className="h-4 w-4" />
+              </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setOpenFlyoutId(null)}
-              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
 
-          <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
-            {activeCategory.tiles.map((tile) => {
-              const Icon = tile.icon;
-              const isTileActive = tile.tab && tile.tab === activeTab;
-              return (
-                <button
-                  key={tile.id}
-                  type="button"
-                  onClick={() => {
-                    if (tile.tab) {
-                      handleSelectTab(tile.tab);
-                    } else if (tile.onClick) {
-                      handleRunAction(tile.onClick);
-                    }
-                  }}
-                  className={`flex flex-col items-center justify-center text-center gap-2 p-3 rounded-xl border transition-all cursor-pointer min-h-[88px] ${
-                    TILE_TONE_CLASSES[tile.tone]
-                  } ${isTileActive ? 'ring-2 ring-orange-500 shadow-sm' : ''}`}
-                >
-                  <Icon className={`h-6 w-6 shrink-0 ${TILE_ICON_CLASSES[tile.tone]}`} />
-                  <span className="text-[11px] font-bold leading-snug line-clamp-2">
-                    {tile.label}
-                  </span>
-                </button>
-              );
-            })}
+            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+              {activeCategory.tiles.map((tile) => {
+                const Icon = tile.icon;
+                const isTileActive = Boolean(tile.tab && tile.tab === activeTab);
+                return (
+                  <button
+                    key={tile.id}
+                    type="button"
+                    onClick={() => {
+                      if (tile.tab) {
+                        handleSelectTab(tile.tab);
+                      } else if (tile.onClick) {
+                        handleRunAction(tile.onClick);
+                      }
+                    }}
+                    className={`flex flex-col items-center justify-center text-center gap-2.5 p-3 rounded-xl border transition-all duration-150 cursor-pointer active:scale-[0.98] min-h-[96px] ${
+                      isTileActive ? TILE_ACTIVE_CLASS : TILE_BASE_CLASS
+                    }`}
+                  >
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-lg border transition-colors shrink-0 ${
+                        isTileActive
+                          ? 'bg-white/15 border-white/25 text-white'
+                          : 'bg-white border-orange-200/80 text-orange-600 group-hover:bg-orange-600 group-hover:border-orange-600 group-hover:text-white'
+                      }`}
+                    >
+                      <Icon className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="text-[11.5px] font-semibold leading-snug line-clamp-2">
+                      {tile.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* QUICK SEARCH POP-UP */}
       {searchOpen && !isCollapsed && (
-        <div className="hidden md:block fixed left-[92px] top-[72px] z-50 w-[440px] max-h-[75vh] overflow-y-auto bg-white border border-slate-200 rounded-2xl shadow-2xl p-4 space-y-3">
-          <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-2 bg-slate-50">
+        <div className="hidden md:block fixed left-[94px] top-[72px] z-50 w-[440px] max-h-[75vh] overflow-y-auto bg-white border border-slate-200/90 rounded-2xl shadow-[0_20px_50px_-12px_rgba(15,23,42,0.16)] p-4 space-y-3">
+          <div className="flex items-center gap-2 border border-slate-200 rounded-xl px-3 py-2 bg-slate-50 focus-within:bg-white focus-within:border-slate-300 transition-colors">
             <Search className="h-4 w-4 text-slate-400" />
             <input
               type="text"
@@ -1037,7 +1063,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Ketik nama menu (misal: Quotation, Gudang, Laba Rugi)..."
-              className="flex-1 bg-transparent text-xs text-slate-900 focus:outline-hidden"
+              className="flex-1 bg-transparent text-xs text-slate-900 placeholder:text-slate-400 focus:outline-hidden"
             />
             {searchQuery ? (
               <button type="button" onClick={() => setSearchQuery('')} className="text-slate-400 hover:text-slate-700 cursor-pointer">
@@ -1052,15 +1078,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="grid grid-cols-2 gap-2">
             {(searchQuery.trim() ? filteredSearchTiles : allSearchTiles.slice(0, 8)).map((tile) => {
               const Icon = tile.icon;
+              const isTileActive = Boolean(tile.tab && tile.tab === activeTab);
               return (
                 <button
                   key={tile.id}
                   type="button"
                   onClick={() => (tile.tab ? handleSelectTab(tile.tab) : handleRunAction(tile.onClick))}
-                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left cursor-pointer ${TILE_TONE_CLASSES[tile.tone]}`}
+                  className={`flex items-center gap-2.5 p-2.5 rounded-xl border text-left transition-all duration-150 cursor-pointer active:scale-[0.98] ${
+                    isTileActive ? TILE_ACTIVE_CLASS : TILE_BASE_CLASS
+                  }`}
                 >
-                  <Icon className={`h-4 w-4 shrink-0 ${TILE_ICON_CLASSES[tile.tone]}`} />
-                  <span className="text-[11px] font-bold leading-tight line-clamp-2">{tile.label}</span>
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg border transition-colors shrink-0 ${
+                      isTileActive
+                        ? 'bg-white/15 border-white/25 text-white'
+                        : 'bg-white border-orange-200/80 text-orange-600 group-hover:bg-orange-600 group-hover:border-orange-600 group-hover:text-white'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-[11.5px] font-semibold leading-tight line-clamp-2">{tile.label}</span>
                 </button>
               );
             })}
@@ -1093,14 +1130,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {categories.map((cat) => {
               const Icon = cat.icon;
-              if (cat.directTab) {
+              if (cat.href || cat.directTab) {
+                const isDirectActive = isCategoryActive(cat);
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => handleSelectTab(cat.directTab!)}
+                    onClick={() =>
+                      cat.href ? handleNavigateHref(cat.href) : handleSelectTab(cat.directTab!)
+                    }
                     className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl border font-bold text-xs ${
-                      activeTab === cat.directTab
+                      isDirectActive
                         ? 'bg-orange-600 text-white border-orange-600'
                         : 'bg-slate-50 text-slate-800 border-slate-200'
                     }`}
@@ -1121,15 +1161,26 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <div className="grid grid-cols-3 gap-2">
                     {cat.tiles.map((tile) => {
                       const TIcon = tile.icon;
+                      const isTileActive = Boolean(tile.tab && tile.tab === activeTab);
                       return (
                         <button
                           key={tile.id}
                           type="button"
                           onClick={() => (tile.tab ? handleSelectTab(tile.tab) : handleRunAction(tile.onClick))}
-                          className={`flex flex-col items-center justify-center text-center gap-1.5 p-2.5 rounded-xl border min-h-[76px] ${TILE_TONE_CLASSES[tile.tone]}`}
+                          className={`flex flex-col items-center justify-center text-center gap-1.5 p-2.5 rounded-xl border transition-all min-h-[78px] ${
+                            isTileActive ? TILE_ACTIVE_CLASS : TILE_BASE_CLASS
+                          }`}
                         >
-                          <TIcon className={`h-5 w-5 ${TILE_ICON_CLASSES[tile.tone]}`} />
-                          <span className="text-[10px] font-bold leading-tight line-clamp-2">{tile.label}</span>
+                          <span
+                            className={`flex h-7 w-7 items-center justify-center rounded-lg border shrink-0 ${
+                              isTileActive
+                                ? 'bg-white/15 border-white/25 text-white'
+                                : 'bg-white border-orange-200/80 text-orange-600'
+                            }`}
+                          >
+                            <TIcon className="h-4 w-4" />
+                          </span>
+                          <span className="text-[10.5px] font-semibold leading-tight line-clamp-2">{tile.label}</span>
                         </button>
                       );
                     })}
@@ -1138,62 +1189,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               );
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={handleLogoutClick}
-            className="mt-6 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-rose-700 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Logout Akun</span>
-          </button>
         </aside>
-
-      {/* DIALOG KONFIRMASI LOGOUT */}
-      {logoutConfirmOpen && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
-          onClick={() => setLogoutConfirmOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="logout-dialog-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
-          >
-            <div className="flex items-start gap-3">
-              <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
-                <LogOut className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 id="logout-dialog-title" className="text-sm font-bold text-slate-900">
-                  Konfirmasi Logout
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Apakah Anda yakin ingin keluar dari sesi akun ERP ini? Anda perlu login kembali untuk mengakses dashboard.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setLogoutConfirmOpen(false)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={executeLogout}
-                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-              >
-                Ya, Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };
