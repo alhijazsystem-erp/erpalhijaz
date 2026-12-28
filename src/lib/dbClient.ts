@@ -387,6 +387,7 @@ export function getDb(): DatabaseState {
       deletedBoronganIds: Array.isArray(parsed.deletedBoronganIds) ? parsed.deletedBoronganIds : [],
       garmentSopData: parsed.garmentSopData && typeof parsed.garmentSopData === 'object'
         ? {
+            ...parsed.garmentSopData,
             orders: Array.isArray(parsed.garmentSopData.orders) ? parsed.garmentSopData.orders : INITIAL_GARMENT_SOP_DATA.orders,
             samples: Array.isArray(parsed.garmentSopData.samples) ? parsed.garmentSopData.samples : INITIAL_GARMENT_SOP_DATA.samples,
             activities: Array.isArray(parsed.garmentSopData.activities) ? parsed.garmentSopData.activities : INITIAL_GARMENT_SOP_DATA.activities,
