@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
+  BarChart3,
   Layers,
   Shirt,
   ShoppingBag,
@@ -224,6 +226,7 @@ interface RailCategory {
   subtitle: string;
   icon: React.ComponentType<{ className?: string }>;
   directTab?: ActiveTab;
+  href?: string;
   badge?: string | number;
   tiles: RailTileItem[];
 }
@@ -275,6 +278,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
     top: number;
   } | null>(null);
 
+  const pathname = usePathname();
+  const router = useRouter();
   const navScrollRef = useRef<HTMLDivElement | null>(null);
 
   const isOwner = currentRole === 'owner';
@@ -372,6 +377,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
     setOpenFlyoutId(null);
     setSearchOpen(false);
     if (onCloseMobile) onCloseMobile();
+  };
+
+  const handleNavigateHref = (href: string) => {
+    setOpenFlyoutId(null);
+    setSearchOpen(false);
+    if (onCloseMobile) onCloseMobile();
+    router.push(href);
   };
 
   const handleRunAction = (fn?: () => void) => {
@@ -716,7 +728,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
   const allSearchTiles = useMemo(() => {
     const out: RailTileItem[] = [];
     categories.forEach((cat) => {
-      if (cat.directTab) {
+      if (cat.href) {
+        out.push({
+          id: `href_${cat.id}`,
+          label: cat.title,
+          icon: cat.icon,
+          onClick: () => handleNavigateHref(cat.href!),
+          tone: 'orange',
+        });
+      } else if (cat.directTab) {
         out.push({
           id: `dir_${cat.id}`,
           label: cat.title,
@@ -737,6 +757,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }, [allSearchTiles, searchQuery]);
 
   const isCategoryActive = (cat: RailCategory) => {
+    if (cat.href) return pathname === cat.href;
+    if (pathname === '/dashboard-2') return false;
     if (cat.directTab && activeTab === cat.directTab) return true;
     return cat.tiles.some((t) => t.tab && t.tab === activeTab);
   };
@@ -834,7 +856,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 const Icon = cat.icon;
                 const isOpen = openFlyoutId === cat.id;
                 const isActive = isCategoryActive(cat);
-                const hasSubmenu = !cat.directTab && cat.tiles.length > 0;
+                const hasSubmenu = !cat.directTab && !cat.href && cat.tiles.length > 0;
                 return (
                   <button
                     key={cat.id}
@@ -842,7 +864,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     onClick={() => {
                       setHoveredTooltip(null);
                       setSearchOpen(false);
-                      if (cat.directTab) {
+                      if (cat.href) {
+                        handleNavigateHref(cat.href);
+                      } else if (cat.directTab) {
                         handleSelectTab(cat.directTab);
                       } else {
                         setOpenFlyoutId((prev) => (prev === cat.id ? null : cat.id));
@@ -895,9 +919,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             )}
           </div>
 
-          {/* Bottom Fixed: Setelan & Logout (kontras & font weight terstandarisasi) */}
-          <div className="shrink-0 pt-1.5 mt-1 border-t border-white/10 space-y-0.5">
-            {isAdminOrOwner && (
+          {/* Bottom Fixed: Setelan (hanya untuk Admin & Owner) */}
+          {isAdminOrOwner && (
+            <div className="shrink-0 pt-1.5 mt-1 border-t border-white/10 space-y-0.5">
               <button
                 type="button"
                 onClick={() => {
@@ -929,23 +953,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   Setelan
                 </span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={handleLogoutClick}
-              onMouseEnter={(e) =>
-                showRailTooltip(e, {
-                  title: 'Logout Akun',
-                  subtitle: 'Keluar dari sesi ERP saat ini',
-                })
-              }
-              onMouseLeave={hideRailTooltip}
-              className="w-full flex flex-col items-center justify-center gap-1 py-2 px-1.5 rounded-xl text-white/75 hover:bg-rose-500/20 hover:text-rose-300 transition-all duration-150 cursor-pointer active:scale-[0.97] group"
-            >
-              <LogOut className="h-5 w-5 shrink-0 transition-transform duration-150 group-hover:scale-105" />
-              <span className="text-[10.5px] font-medium leading-tight tracking-[0.01em]">Logout</span>
-            </button>
-          </div>
+            </div>
+          )}
         </div>
       </aside>
 
@@ -1093,14 +1102,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {categories.map((cat) => {
               const Icon = cat.icon;
-              if (cat.directTab) {
+              if (cat.href || cat.directTab) {
+                const isDirectActive = isCategoryActive(cat);
                 return (
                   <button
                     key={cat.id}
                     type="button"
-                    onClick={() => handleSelectTab(cat.directTab!)}
+                    onClick={() =>
+                      cat.href ? handleNavigateHref(cat.href) : handleSelectTab(cat.directTab!)
+                    }
                     className={`w-full flex items-center justify-between px-3.5 py-3 rounded-xl border font-bold text-xs ${
-                      activeTab === cat.directTab
+                      isDirectActive
                         ? 'bg-orange-600 text-white border-orange-600'
                         : 'bg-slate-50 text-slate-800 border-slate-200'
                     }`}
@@ -1138,62 +1150,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               );
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={handleLogoutClick}
-            className="mt-6 w-full py-2.5 rounded-xl bg-slate-100 hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-slate-700 hover:text-rose-700 font-semibold text-xs flex items-center justify-center gap-2 transition-colors cursor-pointer"
-          >
-            <LogOut className="h-4 w-4" />
-            <span>Logout Akun</span>
-          </button>
         </aside>
-
-      {/* DIALOG KONFIRMASI LOGOUT */}
-      {logoutConfirmOpen && (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-[2px]"
-          onClick={() => setLogoutConfirmOpen(false)}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="logout-dialog-title"
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-sm rounded-2xl bg-white border border-slate-200 shadow-2xl p-5 space-y-4"
-          >
-            <div className="flex items-start gap-3">
-              <div className="shrink-0 flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 border border-rose-100">
-                <LogOut className="h-5 w-5" />
-              </div>
-              <div className="min-w-0">
-                <h3 id="logout-dialog-title" className="text-sm font-bold text-slate-900">
-                  Konfirmasi Logout
-                </h3>
-                <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                  Apakah Anda yakin ingin keluar dari sesi akun ERP ini? Anda perlu login kembali untuk mengakses dashboard.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center justify-end gap-2 pt-1">
-              <button
-                type="button"
-                onClick={() => setLogoutConfirmOpen(false)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={executeLogout}
-                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow-sm transition-colors cursor-pointer"
-              >
-                Ya, Logout
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };

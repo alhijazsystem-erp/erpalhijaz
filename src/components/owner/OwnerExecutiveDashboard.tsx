@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   TrendingUp,
   TrendingDown,
@@ -63,8 +63,15 @@ import {
   Compass,
   Globe,
   HelpCircle,
-  RotateCcw
+  RotateCcw,
+  ClipboardList,
+  PackageCheck
 } from 'lucide-react';
+import {
+  Dashboard2InventoryItem,
+  formatNumberID,
+  formatRpFull,
+} from '@/lib/dashboard2Data';
 import { MockOrder } from '@/lib/mockData';
 import { getOfficialEmployees } from '@/lib/officialEmployeesData';
 import { UserRole, WorkflowStage } from '@/lib/types';
@@ -115,7 +122,7 @@ interface OwnerExecutiveDashboardProps {
   onRefreshFinance?: () => void;
 }
 
-type DateFilterPreset = 'TODAY' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'ALL' | 'CUSTOM';
+type DateFilterPreset = 'TODAY' | 'THIS_MONTH' | 'LAST_MONTH' | 'THIS_YEAR' | 'ALL' | 'CUSTOM' | `YEAR_${number}`;
 type ExecutiveTab = 'ORDERS' | 'FINANCE' | 'SALES' | 'COMMISSION' | 'VOUCHERS' | 'WEB_TRAFFIC';
 type DivisionPulseFilter = 'ALL' | 'MARKETING' | 'DESAIN' | 'PURCHASING' | 'CUTTING' | 'APPLICATION' | 'SEWING' | 'QC_SHIPPING';
 
@@ -158,6 +165,43 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
 
   // 2. Filter Tanggal & Periode Laporan
   const [datePreset, setDatePreset] = useState<DateFilterPreset>('THIS_MONTH');
+  const [isPeriodMenuOpen, setIsPeriodMenuOpen] = useState<boolean>(false);
+  const [periodMenuAlign, setPeriodMenuAlign] = useState<'left' | 'right'>('left');
+  const periodMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const togglePeriodMenu = () => {
+    setIsPeriodMenuOpen((prev) => {
+      const next = !prev;
+      if (next && periodMenuRef.current && typeof window !== 'undefined') {
+        const rect = periodMenuRef.current.getBoundingClientRect();
+        const menuWidth = 176; // w-44
+        const wouldOverflowRight = rect.left + menuWidth > window.innerWidth - 16;
+        const wouldOverflowLeft = rect.right - menuWidth < 16;
+        setPeriodMenuAlign(wouldOverflowRight && !wouldOverflowLeft ? 'right' : 'left');
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    if (!isPeriodMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (periodMenuRef.current && !periodMenuRef.current.contains(event.target as Node)) {
+        setIsPeriodMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsPeriodMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isPeriodMenuOpen]);
   const [customStartDate, setCustomStartDate] = useState<string>(() => {
     const d = new Date();
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
@@ -171,6 +215,27 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
   const [orderSearch, setOrderSearch] = useState<string>('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | 'URGENT' | 'PRODUCTION' | 'WAITING_PAYMENT' | 'COMPLETED'>('ALL');
   const [isSigModalOpen, setIsSigModalOpen] = useState<boolean>(false);
+  const [inventoryItems, setInventoryItems] = useState<Dashboard2InventoryItem[]>([]);
+  const [showMaterialBreakdown, setShowMaterialBreakdown] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/inventory?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!active || !json) return;
+        const list = Array.isArray(json?.data)
+          ? json.data
+          : Array.isArray(json?.inventory)
+            ? json.inventory
+            : [];
+        setInventoryItems(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 4. Privasi Sensor Angka Keuangan (Gen Z Privacy Mode)
   const [hideFinancials, setHideFinancials] = useState<boolean>(() => {
@@ -234,6 +299,25 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
     setTimeout(() => setVoucherNotification(null), 3000);
   };
 
+  // Daftar tahun dinamis: selalu memuat tahun berjalan + seluruh tahun yang ada pada data orders & transactions
+  const currentYear = new Date().getFullYear();
+  const availableYears = useMemo(() => {
+    const years = new Set<number>([currentYear]);
+    const collectYear = (dateStr?: string) => {
+      if (!dateStr) return;
+      const match = String(dateStr).match(/^(\d{4})/);
+      if (match) {
+        const y = Number(match[1]);
+        if (y >= 2020 && y <= currentYear + 1) {
+          years.add(y);
+        }
+      }
+    };
+    (orders || []).forEach((o) => collectYear(o.orderDate));
+    (transactions || []).forEach((t) => collectYear(t.date));
+    return Array.from(years).sort((a, b) => b - a);
+  }, [orders, transactions, currentYear]);
+
   // Helper Filter Tanggal
   const isDateInFilter = (dateStr?: string) => {
     if (datePreset === 'ALL') return true;
@@ -241,6 +325,11 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
     const date = new Date(dateStr);
     if (isNaN(date.getTime())) return true;
     const today = new Date();
+
+    if (datePreset.startsWith('YEAR_')) {
+      const targetYear = Number(datePreset.replace('YEAR_', ''));
+      return !isNaN(targetYear) && date.getFullYear() === targetYear;
+    }
 
     switch (datePreset) {
       case 'TODAY':
@@ -649,6 +738,95 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
     window.open(waLink, '_blank');
   };
 
+  // Ringkasan 4 Card Operasional (Order Berjalan, Order Selesai, Stok Material, Barang Jadi) — selaras Dashboard 2
+  const operationalCards = useMemo(() => {
+    const activeOrders = filteredOrders.filter((o) => o.productionStatus !== 'COMPLETED');
+    const completedOrders = filteredOrders.filter((o) => o.productionStatus === 'COMPLETED');
+
+    const orderBerjalanCount = activeOrders.length;
+    const orderBerjalanPcs = activeOrders.reduce((s, o) => s + Number(o.totalQty || 0), 0);
+    const orderWorkshopCount = activeOrders.filter((o) =>
+      ['CUTTING', 'APPLICATION', 'SEWING', 'QC_PACKING'].includes(o.productionStatus)
+    ).length;
+    const orderMenungguDpCount = activeOrders.filter((o) => o.productionStatus === 'WAITING_DP').length;
+
+    const orderSelesaiCount = completedOrders.length;
+    const orderSelesaiPcs = completedOrders.reduce((s, o) => s + Number(o.totalQty || 0), 0);
+    const totalOrderCount = orderBerjalanCount + orderSelesaiCount;
+    const totalOrderPcs = orderBerjalanPcs + orderSelesaiPcs;
+
+    const invMap = new Map<
+      string,
+      { category: string; unit: string; qty: number; itemCount: number; valueRp: number; lowStockCount: number }
+    >();
+    let totalMaterialUnits = 0;
+    let totalMaterialValueRp = 0;
+    let lowStockMaterialCount = 0;
+
+    inventoryItems.forEach((item) => {
+      const qty = Number(item.remainingQty ?? item.stockQty ?? 0);
+      const min = Number(item.minStock ?? 0);
+      const unitCost = Number(item.unitCost ?? 0);
+      const valueRp = qty * unitCost;
+      const cat = item.category || 'Lainnya';
+      const unit = item.unit || 'Unit';
+
+      totalMaterialUnits += qty;
+      totalMaterialValueRp += valueRp;
+      if (qty <= min) lowStockMaterialCount += 1;
+
+      const existing = invMap.get(cat);
+      if (existing) {
+        existing.qty += qty;
+        existing.itemCount += 1;
+        existing.valueRp += valueRp;
+        if (qty <= min) existing.lowStockCount += 1;
+      } else {
+        invMap.set(cat, {
+          category: cat,
+          unit,
+          qty,
+          itemCount: 1,
+          valueRp,
+          lowStockCount: qty <= min ? 1 : 0,
+        });
+      }
+    });
+
+    const materialBreakdown = Array.from(invMap.values()).sort((a, b) => b.valueRp - a.valueRp);
+    const totalMaterialItems = inventoryItems.length;
+
+    const readyOrders = (orders || []).filter((o) =>
+      ['WAITING_SHIPPING', 'WAITING_FINAL_PAYMENT'].includes(o.productionStatus)
+    );
+    const barangJadiSiapKirimPcs = readyOrders.reduce((s, o) => s + Number(o.totalQty || 0), 0);
+    const readyValFromOrders = readyOrders.reduce((s, o) => s + Number(o.totalPrice || 0), 0);
+    const barangJadiGudangPcs = 640;
+    const warehouseReadyValueRp = 76_800_000;
+    const barangJadiPcs = barangJadiSiapKirimPcs + barangJadiGudangPcs;
+    const barangJadiValueRp = readyValFromOrders + warehouseReadyValueRp;
+
+    return {
+      orderBerjalanCount,
+      orderBerjalanPcs,
+      orderWorkshopCount,
+      orderMenungguDpCount,
+      orderSelesaiCount,
+      orderSelesaiPcs,
+      totalOrderCount,
+      totalOrderPcs,
+      totalMaterialItems,
+      totalMaterialUnits,
+      totalMaterialValueRp,
+      lowStockMaterialCount,
+      materialBreakdown,
+      barangJadiPcs,
+      barangJadiSiapKirimPcs,
+      barangJadiGudangPcs,
+      barangJadiValueRp,
+    };
+  }, [filteredOrders, orders, inventoryItems]);
+
   // Label Periode
   const periodLabel = useMemo(() => {
     const now = new Date();
@@ -656,6 +834,10 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
     const lastMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const lastMonthName = lastMonthDate.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' });
     const todayFormatted = now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+
+    if (datePreset.startsWith('YEAR_')) {
+      return `Tahun ${datePreset.replace('YEAR_', '')}`;
+    }
 
     switch (datePreset) {
       case 'TODAY': return `Hari Ini (${todayFormatted})`;
@@ -864,135 +1046,170 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
     <div className="relative space-y-4 animate-fade-in font-sans text-slate-800 selection:bg-orange-100 selection:text-orange-900">
       
       {/* ========================================================================= */}
-      {/* 1. EXECUTIVE HEADER (CLEAN TWO-TIER ALHIJAZ ENTERPRISE STYLE)             */}
+      {/* 1. EXECUTIVE HEADER (SINGLE-ROW RINGKASAN EKSEKUTIF OPERASIONAL)          */}
       {/* ========================================================================= */}
-      <div className="rounded-2xl bg-white border border-slate-200/90 text-slate-900 shadow-2xs overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-5">
-          
-          {/* Kiri: Ikon Eksekutif + Judul & Subjudul Bersih */}
-          <div className="flex items-start sm:items-center gap-4 min-w-0">
-            <div className="h-12 w-12 rounded-2xl bg-[#FCEFE7] border border-[#F2C9B6] flex items-center justify-center shrink-0 text-orange-600">
-              <Briefcase className="h-6 w-6 stroke-[1.8]" />
-            </div>
-
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-orange-600">
-                  AL HIJAZ GARMENT
-                </span>
-                <span className="text-slate-300">&bull;</span>
-                <span className="inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-semibold text-emerald-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  Sistem Aktif Real-Time
-                </span>
-              </div>
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-0.5">
-                Executive Owner Suite
-              </h1>
-              <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                Ringkasan kinerja seluruh divisi workshop, arus kas riil, margin laba bersih, dan monitor SPK aktif.
-              </p>
-            </div>
-          </div>
-
-          {/* Kanan: Aksi Cepat Owner (Sejajar Rapi) */}
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {/* Privacy Toggle Button (Financial Mask) */}
-            <button
-              onClick={toggleHideFinancials}
-              className={`h-9 flex items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-all cursor-pointer active:scale-95 ${
-                hideFinancials 
-                  ? 'bg-orange-50 border-orange-300 text-orange-800'
-                  : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700'
-              }`}
-              title={hideFinancials ? 'Tampilkan Angka Keuangan' : 'Sensor Angka Keuangan'}
-            >
-              {hideFinancials ? <EyeOff className="h-4 w-4 text-orange-600" /> : <Eye className="h-4 w-4 text-slate-500" />}
-              <span>{hideFinancials ? 'Privacy On' : 'Privacy Off'}</span>
-            </button>
-
-            {/* Tombol Pengaturan TTD Digital Direktur Utama */}
+      <header className="pb-1 flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+        {/* Kiri: Judul, Toggle Privat & Periode Aktif */}
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl sm:text-[22px] font-bold text-[#24130B] tracking-tight leading-snug">
+              Ringkasan Eksekutif Operasional
+            </h1>
             <button
               type="button"
-              onClick={() => setIsSigModalOpen(true)}
-              className="h-9 flex items-center gap-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold px-3 text-xs transition-all active:scale-95 cursor-pointer"
-              title="Atur Tanda Tangan Digital & Stempel Direktur Utama (Otomatis berlaku ke seluruh surat resmi & invoice)"
+              onClick={toggleHideFinancials}
+              className="inline-flex items-center justify-center p-1 text-[#7A6A5E] hover:text-[#24130B] transition-colors cursor-pointer shrink-0"
+              title={hideFinancials ? 'Tampilkan Angka Keuangan' : 'Sensor Angka Keuangan (Mode Privat)'}
+              aria-label={hideFinancials ? 'Tampilkan Angka Keuangan' : 'Aktifkan Mode Privat'}
             >
-              <PenTool className="h-3.5 w-3.5 text-slate-500" />
-              <span>TTD Digital</span>
+              {hideFinancials ? (
+                <EyeOff className="h-4.5 w-4.5 text-[#C7603E]" />
+              ) : (
+                <Eye className="h-4.5 w-4.5" />
+              )}
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 mt-0.5 text-xs text-[#7D6E63]">
+            <span>
+              Periode aktif: <span className="font-medium text-[#5A4A3F]">{periodLabel}</span>
+            </span>
+            {datePreset === 'THIS_MONTH' && filteredOrders.length === 0 && (orders || []).length > 0 && (
+              <button
+                type="button"
+                onClick={() => setDatePreset(`YEAR_${currentYear}`)}
+                className="inline-flex items-center gap-1 rounded-md bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer"
+                title="Klik untuk melihat seluruh order tahun berjalan"
+              >
+                0 Order bulan ini &bull; Lihat {currentYear} ({(orders || []).length} SPK)
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Kanan: Dropdown Filter Periode (Kiri) + Grup Terpadu 3 Tombol Aksi (Kanan) */}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {/* Custom Popover Dropdown Filter Periode */}
+          <div ref={periodMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={togglePeriodMenu}
+              aria-haspopup="listbox"
+              aria-expanded={isPeriodMenuOpen}
+              aria-label="Filter Periode Dashboard"
+              className={`h-9 inline-flex items-center gap-2 rounded-xl border px-3 text-xs font-semibold transition-all cursor-pointer whitespace-nowrap shadow-2xs ${
+                isPeriodMenuOpen
+                  ? 'bg-[#FAF6F2] border-[#C7603E] text-[#24130B] ring-2 ring-[#C7603E]/15'
+                  : 'bg-white hover:bg-[#FAF6F2] border-[#E8DFD5] text-[#2B1810]'
+              }`}
+            >
+              <Calendar className="h-3.5 w-3.5 text-[#5C493D] shrink-0" />
+              <span>
+                {datePreset === 'TODAY'
+                  ? 'Hari Ini'
+                  : datePreset === 'THIS_MONTH'
+                    ? 'Bulan Ini'
+                    : datePreset === 'LAST_MONTH'
+                      ? 'Bulan Lalu'
+                      : datePreset === 'THIS_YEAR'
+                        ? String(currentYear)
+                        : datePreset.startsWith('YEAR_')
+                          ? datePreset.replace('YEAR_', '')
+                          : 'Semua'}
+              </span>
+              <ChevronDown
+                className={`h-3.5 w-3.5 text-[#7A6A5E] shrink-0 transition-transform duration-150 ${
+                  isPeriodMenuOpen ? 'rotate-180 text-[#C7603E]' : ''
+                }`}
+              />
             </button>
 
+            {isPeriodMenuOpen && (
+              <div
+                role="listbox"
+                aria-label="Pilih Periode"
+                className={`absolute ${
+                  periodMenuAlign === 'right' ? 'right-0' : 'left-0'
+                } mt-1.5 w-44 max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-[#E8DFD5] shadow-[0_12px_32px_-8px_rgba(36,19,11,0.16)] p-1.5 z-50`}
+              >
+                {(
+                  [
+                    { id: 'TODAY' as DateFilterPreset, label: 'Hari Ini' },
+                    { id: 'THIS_MONTH' as DateFilterPreset, label: 'Bulan Ini' },
+                    { id: 'LAST_MONTH' as DateFilterPreset, label: 'Bulan Lalu' },
+                    ...availableYears.map((yr) => ({
+                      id: `YEAR_${yr}` as DateFilterPreset,
+                      label: String(yr),
+                    })),
+                    { id: 'ALL' as DateFilterPreset, label: 'Semua' },
+                  ]
+                ).map((item) => {
+                  const isSelected =
+                    datePreset === item.id ||
+                    (datePreset === 'THIS_YEAR' && item.id === `YEAR_${currentYear}`);
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setDatePreset(item.id);
+                        setIsPeriodMenuOpen(false);
+                      }}
+                      className={`w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#FCEFE7] text-[#663300] font-bold'
+                          : 'text-[#3D2A1F] hover:bg-[#FAF6F2] font-medium'
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {isSelected && <Check className="h-3.5 w-3.5 text-[#C7603E] shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* 3 Tombol Aksi Icon-Only Dijadikan Satu Grup */}
+          <div className="inline-flex items-center rounded-xl bg-[#F9F5F0] border border-[#E8DFD5] divide-x divide-[#E8DFD5] overflow-hidden">
             {onOpenMasterData && (
               <button
                 type="button"
                 onClick={onOpenMasterData}
-                className="h-9 flex items-center gap-1.5 rounded-xl bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold px-3 text-xs transition-all active:scale-95 cursor-pointer"
-                title="Master Data Terpusat: Produk & Biaya HPP Lengkap (Owner Only)"
+                className="h-9 w-9 inline-flex items-center justify-center text-[#5C493D] hover:text-[#2B1810] hover:bg-[#F1E9E0] transition-colors cursor-pointer"
+                title="Master Data & HPP"
+                aria-label="Master Data & HPP"
               >
-                <Layers className="h-3.5 w-3.5 text-slate-500" />
-                <span>Master Data &amp; HPP</span>
+                <Layers className="h-4 w-4 shrink-0" />
               </button>
             )}
+
+            <button
+              type="button"
+              onClick={() => setIsSigModalOpen(true)}
+              className="h-9 w-9 inline-flex items-center justify-center text-[#5C493D] hover:text-[#2B1810] hover:bg-[#F1E9E0] transition-colors cursor-pointer"
+              title="TTD Digital"
+              aria-label="TTD Digital"
+            >
+              <PenTool className="h-4 w-4 shrink-0" />
+            </button>
 
             {onOpenHppPricing && (
               <button
                 type="button"
                 onClick={onOpenHppPricing}
-                className="h-9 flex items-center gap-1.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold px-3.5 text-xs transition-all shadow-2xs active:scale-95 cursor-pointer"
-                title="Kalkulator HPP, Simulasi Margin & Laporan Komisi Marketing"
+                className="h-9 w-9 inline-flex items-center justify-center text-[#5C493D] hover:text-[#2B1810] hover:bg-[#F1E9E0] transition-colors cursor-pointer"
+                title="Kalkulator HPP & Komisi"
+                aria-label="Kalkulator HPP & Komisi"
               >
-                <Calculator className="h-4 w-4 text-white" />
-                <span>Kalkulator HPP &amp; Komisi</span>
+                <Calculator className="h-4 w-4 shrink-0" />
               </button>
             )}
           </div>
         </div>
-
-        {/* Bilah Sekunder: Periode Laporan Terpisah Rapi */}
-        <div className="hidden md:flex items-center justify-between gap-3 px-5 sm:px-6 py-2.5 bg-slate-50/80 border-t border-slate-100 text-xs">
-          <div className="flex items-center gap-2 text-slate-500">
-            <span className="font-medium">Periode Analisis:</span>
-            <span className="font-semibold text-slate-800">{periodLabel}</span>
-            {datePreset === 'THIS_MONTH' && filteredOrders.length === 0 && (orders || []).length > 0 && (
-              <button
-                type="button"
-                onClick={() => setDatePreset('THIS_YEAR')}
-                className="ml-1 inline-flex items-center gap-1 rounded-full bg-orange-50 hover:bg-orange-100 text-orange-700 border border-orange-200 px-2.5 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer"
-                title="Klik untuk melihat seluruh order tahun berjalan"
-              >
-                0 Order bulan ini • Lihat 2026 ({(orders || []).length} SPK)
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center bg-white border border-slate-200 rounded-xl p-0.5 gap-0.5 shadow-2xs">
-            {(['TODAY', 'THIS_MONTH', 'LAST_MONTH', 'THIS_YEAR', 'ALL'] as DateFilterPreset[]).map((preset) => {
-              const labels: Record<DateFilterPreset, string> = {
-                TODAY: 'Hari Ini',
-                THIS_MONTH: 'Bulan Ini',
-                LAST_MONTH: 'Bulan Lalu',
-                THIS_YEAR: '2026',
-                ALL: 'Semua',
-                CUSTOM: 'Kustom'
-              };
-              const active = datePreset === preset;
-              return (
-                <button
-                  key={preset}
-                  onClick={() => setDatePreset(preset)}
-                  className={`px-3 py-1 rounded-lg font-semibold text-xs transition-all cursor-pointer ${
-                    active
-                      ? 'bg-orange-600 text-white shadow-2xs'
-                      : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                  }`}
-                >
-                  {labels[preset]}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
+      </header>
 
       {/* Notifikasi Approval Quotation Order Baru untuk Owner */}
       {['owner', 'admin'].includes(currentRole) && (
@@ -1001,44 +1218,13 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
         />
       )}
 
-      {/* Mobile-Friendly Period Selector Bar (Khusus Layar HP / Smartphone) */}
-      <div className="md:hidden flex flex-wrap items-center justify-between gap-1.5 p-2 rounded-2xl bg-[#2A1810] border border-[#3E2418] shadow-sm text-xs">
-        <span className="text-xs font-semibold text-white/70 pl-1.5 shrink-0">Periode:</span>
-        <div className="flex flex-wrap items-center gap-1">
-          {(['TODAY', 'THIS_MONTH', 'LAST_MONTH', 'THIS_YEAR', 'ALL'] as DateFilterPreset[]).map((preset) => {
-            const labels: Record<DateFilterPreset, string> = {
-              TODAY: 'Hari Ini',
-              THIS_MONTH: 'Bulan Ini',
-              LAST_MONTH: 'Bulan Lalu',
-              THIS_YEAR: '2026',
-              ALL: 'Semua',
-              CUSTOM: 'Kustom'
-            };
-            const active = datePreset === preset;
-            return (
-              <button
-                key={preset}
-                onClick={() => setDatePreset(preset)}
-                className={`px-2 py-1 rounded-xl text-[12px] font-semibold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-orange-600 text-white shadow-xs'
-                    : 'text-white/85 hover:text-white hover:bg-[#3A2218]'
-                }`}
-              >
-                {labels[preset]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
       {/* ========================================================================= */}
       {/* 2. 4 CLEAN UNIFIED KPI METRIC CARDS (CORPORATE ORANGE + SLATE)            */}
       {/* ========================================================================= */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         
         {/* CARD 1: NET PROFIT */}
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs hover:shadow-xs hover:border-orange-200 transition-all">
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-emerald-500 p-5 shadow-2xs hover:shadow-xs transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-100">
@@ -1066,7 +1252,7 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
         </div>
 
         {/* CARD 2: GROSS REVENUE */}
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs hover:shadow-xs hover:border-orange-200 transition-all">
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-[#C7603E] p-5 shadow-2xs hover:shadow-xs transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-100">
@@ -1099,7 +1285,7 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
         </div>
 
         {/* CARD 3: REAL CASH COLLECTED / NET CASH */}
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs hover:shadow-xs hover:border-orange-200 transition-all">
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-[#663300] p-5 shadow-2xs hover:shadow-xs transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-100">
@@ -1138,7 +1324,7 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
         </div>
 
         {/* CARD 4: OUTSTANDING RECEIVABLES */}
-        <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs hover:shadow-xs hover:border-orange-200 transition-all">
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-amber-500 p-5 shadow-2xs hover:shadow-xs transition-all">
           <div className="flex items-center justify-between">
             <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
               <div className="p-1.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-100">
@@ -1165,7 +1351,220 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
           </div>
         </div>
 
+        {/* CARD 5: TOTAL ORDER BERJALAN (SELARAS DASHBOARD 2) */}
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-[#C7603E] p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-orange-50 text-orange-600 border border-orange-100">
+                <ClipboardList className="h-4 w-4" />
+              </div>
+              Total Order Berjalan
+            </span>
+            <span className="rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold px-2.5 py-0.5 whitespace-nowrap">
+              Berjalan
+            </span>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums">
+                {hideFinancials ? '••' : formatNumberID(operationalCards.orderBerjalanCount)}
+              </span>
+              <span className="text-xs font-semibold text-slate-600">SPK aktif</span>
+            </div>
+            <div className="text-[13px] font-semibold text-[#663300] tabular-nums mt-1">
+              {hideFinancials ? '•••• pcs' : `${formatNumberID(operationalCards.orderBerjalanPcs)} pcs`} sedang diproses
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+            <span>
+              Workshop:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {hideFinancials ? '•• SPK' : `${formatNumberID(operationalCards.orderWorkshopCount)} SPK`}
+              </strong>
+            </span>
+            <span>
+              Menunggu DP:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {hideFinancials ? '••' : formatNumberID(operationalCards.orderMenungguDpCount)}
+              </strong>
+            </span>
+          </div>
+        </div>
+
+        {/* CARD 6: TOTAL ORDER SELESAI (SELARAS DASHBOARD 2) */}
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-emerald-500 p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
+                <CheckCircle2 className="h-4 w-4" />
+              </div>
+              Total Order Selesai
+            </span>
+            <span className="rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold px-2.5 py-0.5 whitespace-nowrap">
+              Selesai
+            </span>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums">
+                {hideFinancials ? '••' : formatNumberID(operationalCards.orderSelesaiCount)}
+              </span>
+              <span className="text-xs font-semibold text-slate-600">SPK selesai</span>
+            </div>
+            <div className="text-[13px] font-semibold text-emerald-700 tabular-nums mt-1">
+              {hideFinancials ? '•••• pcs' : `${formatNumberID(operationalCards.orderSelesaiPcs)} pcs`} tuntas dikirim
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+            <span>
+              Total Periode:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {hideFinancials ? '•• SPK' : `${formatNumberID(operationalCards.totalOrderCount)} SPK`}
+              </strong>
+            </span>
+            <span className="font-medium text-slate-700 tabular-nums">
+              {hideFinancials ? '•••• pcs' : `${formatNumberID(operationalCards.totalOrderPcs)} pcs`}
+            </span>
+          </div>
+        </div>
+
+        {/* CARD 7: TOTAL STOK MATERIAL (SELARAS DASHBOARD 2) */}
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-[#663300] p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-orange-50 text-[#663300] border border-orange-100">
+                <Boxes className="h-4 w-4" />
+              </div>
+              Total Stok Material
+            </span>
+            {operationalCards.lowStockMaterialCount > 0 && (
+              <span className="rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold px-2.5 py-0.5 whitespace-nowrap tabular-nums">
+                {hideFinancials ? '•• menipis' : `${formatNumberID(operationalCards.lowStockMaterialCount)} menipis`}
+              </span>
+            )}
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums">
+                {hideFinancials ? '••••' : formatNumberID(operationalCards.totalMaterialUnits)}
+              </span>
+              <span className="text-xs font-semibold text-slate-600">unit fisik</span>
+            </div>
+            <div className="text-[13px] font-semibold text-slate-800 tabular-nums whitespace-nowrap mt-1">
+              {hideFinancials ? 'Rp ••••••••' : formatRpFull(operationalCards.totalMaterialValueRp)}
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+            <span>
+              {hideFinancials
+                ? '•• SKU · • kategori'
+                : `${formatNumberID(operationalCards.totalMaterialItems)} SKU · ${operationalCards.materialBreakdown.length} kategori`}
+            </span>
+            {operationalCards.materialBreakdown.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowMaterialBreakdown((prev) => !prev)}
+                className="font-semibold text-[#C7603E] hover:text-[#AA4E30] cursor-pointer whitespace-nowrap"
+              >
+                {showMaterialBreakdown ? 'Tutup' : 'Rincian'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* CARD 8: TOTAL BARANG JADI (SELARAS DASHBOARD 2) */}
+        <div className="rounded-2xl bg-white border border-slate-200 border-t-[3px] border-t-slate-500 p-5 shadow-2xs hover:shadow-xs transition-all flex flex-col justify-between gap-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[14px] font-bold text-slate-700 flex items-center gap-2">
+              <div className="p-1.5 rounded-lg bg-slate-100 text-slate-700 border border-slate-200">
+                <PackageCheck className="h-4 w-4" />
+              </div>
+              Total Barang Jadi
+            </span>
+            <span className="rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold px-2.5 py-0.5 whitespace-nowrap">
+              Gudang &amp; Kirim
+            </span>
+          </div>
+          <div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-2xl sm:text-[26px] font-extrabold text-slate-900 tabular-nums">
+                {hideFinancials ? '••••' : formatNumberID(operationalCards.barangJadiPcs)}
+              </span>
+              <span className="text-xs font-semibold text-slate-600">pcs</span>
+            </div>
+            <div className="text-[13px] font-semibold text-slate-800 tabular-nums whitespace-nowrap mt-1">
+              {hideFinancials ? 'Rp ••••••••' : formatRpFull(operationalCards.barangJadiValueRp)}
+            </div>
+          </div>
+          <div className="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs text-slate-600">
+            <span>
+              Siap Kirim:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {hideFinancials ? '•••• pcs' : `${formatNumberID(operationalCards.barangJadiSiapKirimPcs)} pcs`}
+              </strong>
+            </span>
+            <span>
+              Gudang:{' '}
+              <strong className="text-slate-900 tabular-nums">
+                {hideFinancials ? '••• pcs' : `${formatNumberID(operationalCards.barangJadiGudangPcs)} pcs`}
+              </strong>
+            </span>
+          </div>
+        </div>
+
       </div>
+
+      {/* RINCIAN KATEGORI STOK MATERIAL INLINE (BILA DIBUKA DARI CARD STOK MATERIAL) */}
+      {showMaterialBreakdown && operationalCards.materialBreakdown.length > 0 && (
+        <div className="rounded-2xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900">
+              Rincian Stok Material per Kategori
+            </h3>
+            <span className="text-xs font-semibold text-slate-600 tabular-nums">
+              Total Nilai: {hideFinancials ? 'Rp ••••••••' : formatRpFull(operationalCards.totalMaterialValueRp)}
+            </span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                  <th className="px-4 py-2.5">Kategori Material</th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">Jumlah SKU</th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">Stok Fisik</th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">Stok Menipis</th>
+                  <th className="px-4 py-2.5 text-right whitespace-nowrap">Nilai Persediaan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-sm">
+                {operationalCards.materialBreakdown.map((m) => (
+                  <tr key={m.category} className="hover:bg-slate-50/70">
+                    <td className="px-4 py-2.5 font-semibold text-slate-900">{m.category}</td>
+                    <td className="px-4 py-2.5 text-right text-slate-700 tabular-nums whitespace-nowrap">
+                      {hideFinancials ? '•• item' : `${formatNumberID(m.itemCount)} item`}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      {hideFinancials ? `•••• ${m.unit}` : `${formatNumberID(m.qty)} ${m.unit}`}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums whitespace-nowrap">
+                      {m.lowStockCount > 0 ? (
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                          {hideFinancials ? '•• item' : `${formatNumberID(m.lowStockCount)} item`}
+                        </span>
+                      ) : (
+                        <span className="text-xs text-slate-500">{hideFinancials ? '•• item' : '0 item'}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-slate-900 tabular-nums whitespace-nowrap">
+                      {hideFinancials ? 'Rp ••••••••' : formatRpFull(m.valueRp)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {/* ========================================================================= */}
       {/* 2.4 GRAFIK KINERJA PENJUALAN, PENGELUARAN & MARGIN BULANAN (JAN - DES)     */}
@@ -1185,48 +1584,41 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
       />
 
       {/* ========================================================================= */}
-      {/* 3. WORKSHOP PRODUCTION PIPELINE (7-STATION RELAY)                         */}
+      {/* 3. WORKSHOP PRODUCTION PIPELINE (7-STATION RELAY - CLEAN SECTION STYLE)   */}
       {/* ========================================================================= */}
-      <div className="rounded-2xl bg-white border border-slate-200 p-4 sm:p-5 shadow-2xs">
-        {/* Header Block Dark Espresso */}
-        <div className="relative overflow-hidden rounded-xl bg-[#2A1810] text-white p-3.5 sm:p-4 border border-[#3E2418] shadow-2xs mb-4">
-          <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2.5">
-              <div className="p-2 rounded-xl bg-white/10 border border-white/15 text-orange-300 shadow-inner">
-                <Activity className="h-4 w-4" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-white">
-                    Workshop Relay Pipeline
-                  </h2>
-                  <span className="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-white/10 text-orange-200 border border-white/15">
-                    7 Divisi Produksi
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 mt-0.5">
-                  Klik divisi untuk menyaring SPK yang sedang diproses di stasiun kerja tersebut.
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2.5 text-xs">
-              <span className="text-xs text-slate-200 bg-white/10 px-3 py-1 rounded-full border border-white/15 font-semibold tabular-nums">
-                SPK Aktif: <b className="text-white font-bold">{activeRunningOrders.length}</b>
+      <section className="space-y-4 pt-2">
+        {/* Header Clean (Selaras Grafik Kinerja Tahunan & Radar Antrean Workshop) */}
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2 flex-wrap">
+              <span>Workshop Relay Pipeline</span>
+              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700">
+                7 Divisi Produksi
               </span>
-              {divisionFilter !== 'ALL' && (
-                <button
-                  onClick={() => setDivisionFilter('ALL')}
-                  className="text-xs font-semibold text-orange-300 hover:text-white underline cursor-pointer transition-colors"
-                >
-                  Reset Filter
-                </button>
-              )}
-            </div>
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
+              Klik divisi untuk menyaring SPK yang sedang diproses di stasiun kerja tersebut.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 text-xs shrink-0">
+            <span className="px-3 py-1 rounded-xl bg-white border border-slate-200 text-slate-600 font-medium tabular-nums shadow-2xs">
+              SPK Aktif: <strong className="text-slate-900 font-bold">{activeRunningOrders.length}</strong>
+            </span>
+            {divisionFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => setDivisionFilter('ALL')}
+                className="px-3 py-1 rounded-xl bg-[#FCEFE7] hover:bg-[#F9E2D0] text-[#883D24] border border-[#F2C9B6] text-xs font-semibold cursor-pointer transition-colors"
+              >
+                Reset Filter
+              </button>
+            )}
           </div>
         </div>
 
         {/* 7 Stasiun Pipeline Desain Bersih & Elegan */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2.5">
+        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
           {[
             { key: 'MARKETING' as const, num: '01', name: 'Marketing', sub: 'Order & DP', count: divisionCounts.marketing, icon: Phone },
             { key: 'DESAIN' as const, num: '02', name: 'Desain', sub: 'Mockup & ACC', count: divisionCounts.desain, icon: Palette },
@@ -1241,11 +1633,12 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
             return (
               <button
                 key={st.key}
+                type="button"
                 onClick={() => setDivisionFilter(isSelected ? 'ALL' : st.key)}
-                className={`p-3 rounded-xl border text-left transition-all duration-150 cursor-pointer shadow-2xs group relative overflow-hidden ${
+                className={`p-3.5 rounded-2xl border text-left transition-all duration-150 cursor-pointer shadow-2xs group relative overflow-hidden ${
                   isSelected
                     ? 'bg-orange-50/70 border-orange-600 ring-2 ring-orange-200/80'
-                    : 'bg-white border-slate-200 hover:border-orange-200 hover:bg-orange-50/30'
+                    : 'bg-white border-slate-200 hover:border-orange-200 hover:shadow-xs'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -1273,7 +1666,7 @@ export const OwnerExecutiveDashboard: React.FC<OwnerExecutiveDashboardProps> = (
             );
           })}
         </div>
-      </div>
+      </section>
 
       {/* ========================================================================= */}
       {/* 3.5 COMPACT RADAR & TARGET STRIP (HORIZONTAL 2-COLUMN)                    */}
