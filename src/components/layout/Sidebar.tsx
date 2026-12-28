@@ -481,7 +481,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             { id: 'm_byr', label: 'Master Buyer & Brand', icon: Users, tab: 'mkt_buyer_brand', tone: 'blue' },
             { id: 'm_ar', label: 'Monitoring AR & P&L PO', icon: Wallet, tab: 'mkt_ar_pnl', tone: 'orange' },
             { id: 'm_rank', label: 'Ranking Tim Marketing', icon: Award, tab: 'marketing', tone: 'purple' },
-            { id: 'm_crm', label: 'Database Konsumen CRM', icon: Database, tab: 'customer_database', tone: 'blue' },
             { id: 'm_sop', label: 'Alur Persiapan & SOP CMT', icon: Factory, tab: 'garment_sop', tone: 'orange' },
           ],
         });
@@ -572,7 +571,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
           { id: 'm_ar', label: 'Monitoring AR & P&L PO', icon: Wallet, tab: 'mkt_ar_pnl', tone: 'orange' },
           { id: 'm_ord', label: 'Order List', icon: ShoppingBag, tab: 'om_order_list', tone: 'green' },
           { id: 'm_book', label: 'Booking List', icon: Calendar, tab: 'om_booking_list', tone: 'green' },
-          { id: 'm_crm', label: 'Database Konsumen CRM', icon: Database, tab: 'customer_database', tone: 'blue' },
           { id: 'm_rank', label: 'Ranking Tim Marketing', icon: Award, tab: 'marketing', tone: 'purple' },
         ],
       },
