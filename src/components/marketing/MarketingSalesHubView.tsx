@@ -557,7 +557,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                 {/* Toolbar ala Accurate + Al Hijaz */}
                 <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="h-9 px-3 rounded-lg bg-[#475569] text-white text-[13px] font-semibold inline-flex items-center">
+                    <span className="h-9 px-3 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 text-[13px] font-semibold inline-flex items-center">
                       Order Tracking &amp; Delivery
                     </span>
                     <button
@@ -610,16 +610,16 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-[#475569] text-white text-xs font-semibold">
-                        <th className="py-3 px-3.5 text-left border-r border-white/15">PO / Artikel</th>
-                        <th className="py-3 px-3.5 text-left border-r border-white/15">Buyer</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Qty PO</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Cutting</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Sewing</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Finishing/Trim</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Iron</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Folding</th>
-                        <th className="py-3 px-3.5 text-right border-r border-white/15">Packing (Krg)</th>
+                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                        <th className="py-3 px-3.5 text-left border-r border-slate-200">PO / Artikel</th>
+                        <th className="py-3 px-3.5 text-left border-r border-slate-200">Buyer</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Qty PO</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Cutting</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Sewing</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Finishing/Trim</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Iron</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Folding</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Packing (Krg)</th>
                         <th className="py-3 px-3.5 text-center">Status Kirim</th>
                       </tr>
                     </thead>
@@ -824,14 +824,14 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="bg-[#475569] text-white text-xs font-semibold select-none">
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nomor #</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Tgl Kirim</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
-                      <th className="py-3 px-3.5 border-r border-white/15">Keterangan / Artikel</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Qty</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Harga / Pcs</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Status</th>
+                    <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold select-none">
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Nomor #</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Tgl Kirim</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Pelanggan / Buyer</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200">Keterangan / Artikel</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 text-right whitespace-nowrap">Qty</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 text-right whitespace-nowrap">Harga / Pcs</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Status</th>
                       <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>
@@ -1047,15 +1047,15 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="bg-[#475569] text-white text-xs font-semibold select-none">
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nomor PO #</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Deadline Kirim</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
-                      <th className="py-3 px-3.5 border-r border-white/15">Artikel &amp; Model</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Qty</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Nilai PO</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">DP &amp; Bahan</th>
-                      <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Status PO</th>
+                    <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold select-none">
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Nomor PO #</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Deadline Kirim</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Pelanggan / Buyer</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200">Artikel &amp; Model</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 text-right whitespace-nowrap">Qty</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 text-right whitespace-nowrap">Nilai PO</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">DP &amp; Bahan</th>
+                      <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Status PO</th>
                       <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
                     </tr>
                   </thead>

@@ -518,7 +518,7 @@ export const ResellerDashboard: React.FC = () => {
 
             <div className="overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="bg-[#475569] text-white text-xs font-semibold">
+                <thead className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
                     <tr>
                     <th className="p-3">Rank</th>
                     <th className="p-3">Nama Mitra Reseller</th>

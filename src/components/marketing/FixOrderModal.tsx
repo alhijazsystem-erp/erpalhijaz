@@ -846,7 +846,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
               <div className="overflow-x-auto border border-slate-200 rounded-xl">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-[#475569] text-white">
+                    <tr className="bg-slate-100 text-slate-700 border-b border-slate-300">
                       <th className="py-2.5 px-3">Warna</th>
                       {activeSizes.map((sz) => (
                         <th key={sz} className="py-2.5 px-2 text-center w-20">{sz}</th>
@@ -1505,7 +1505,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                 <div className="overflow-x-auto border border-slate-200 rounded-xl">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-[#475569] text-white">
+                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-300">
                         <th className="py-2 px-2.5 w-10 text-center">No</th>
                         <th className="py-2 px-3">Deskripsi Ukuran</th>
                         {activeSizes.map((sz) => (

@@ -408,14 +408,14 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="bg-[#475569] text-white text-xs font-semibold select-none">
-                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Code #</th>
-                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nama Buyer / Owner</th>
-                  <th className="py-3 px-3.5 border-r border-white/15">Brand</th>
-                  <th className="py-3 px-3.5 border-r border-white/15">Order &amp; Artikel</th>
-                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Terakhir Order</th>
-                  <th className="py-3 px-3.5 border-r border-white/15 text-right whitespace-nowrap">Total Nilai</th>
-                  <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Status</th>
+                <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold select-none">
+                  <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Code #</th>
+                  <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Nama Buyer / Owner</th>
+                  <th className="py-3 px-3.5 border-r border-slate-200">Brand</th>
+                  <th className="py-3 px-3.5 border-r border-slate-200">Order &amp; Artikel</th>
+                  <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Terakhir Order</th>
+                  <th className="py-3 px-3.5 border-r border-slate-200 text-right whitespace-nowrap">Total Nilai</th>
+                  <th className="py-3 px-3.5 border-r border-slate-200 whitespace-nowrap">Status</th>
                   <th className="py-3 px-3.5 text-right whitespace-nowrap">Aksi</th>
                 </tr>
               </thead>
@@ -895,7 +895,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="bg-[#475569] text-white">
+                        <tr className="bg-slate-100 text-slate-700 border-b border-slate-300">
                           <th className="py-2 px-2.5 text-left">Code PO</th>
                           <th className="py-2 px-2.5 text-left">Tanggal</th>
                           <th className="py-2 px-2.5 text-left">Nama Artikel</th>

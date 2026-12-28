@@ -1044,14 +1044,14 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-[#475569] text-white text-xs font-semibold">
-                    <th className="py-3 px-3.5 border-r border-white/15">No. SPK / PO</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Klien / Pemesan</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Artikel &amp; Model</th>
-                    <th className="py-3 px-3.5 text-right border-r border-white/15">Qty</th>
-                    <th className="py-3 px-3.5 text-right border-r border-white/15">Nilai Order</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Status</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Deadline</th>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                    <th className="py-3 px-3.5 border-r border-slate-200">No. SPK / PO</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Klien / Pemesan</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Artikel &amp; Model</th>
+                    <th className="py-3 px-3.5 text-right border-r border-slate-200">Qty</th>
+                    <th className="py-3 px-3.5 text-right border-r border-slate-200">Nilai Order</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Status</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Deadline</th>
                     <th className="py-3 px-3.5 text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -1269,13 +1269,13 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-[#475569] text-white text-xs font-semibold">
-                    <th className="py-3 px-3.5 border-r border-white/15">Kode Booking / Quo</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Klien / Brand</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Artikel / Produk</th>
-                    <th className="py-3 px-3.5 text-right border-r border-white/15">Qty</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Target Line</th>
-                    <th className="py-3 px-3.5 border-r border-white/15">Target Kirim</th>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                    <th className="py-3 px-3.5 border-r border-slate-200">Kode Booking / Quo</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Klien / Brand</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Artikel / Produk</th>
+                    <th className="py-3 px-3.5 text-right border-r border-slate-200">Qty</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Target Line</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Target Kirim</th>
                     <th className="py-3 px-3.5 text-center">Status</th>
                   </tr>
                 </thead>
