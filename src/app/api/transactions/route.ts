@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { 
+  getDb,
   getTransactions, 
   addTransaction, 
   updateTransaction,
@@ -10,13 +11,25 @@ import {
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const db = getDb();
+    const { searchParams } = new URL(request.url);
+    const sinceParam = searchParams.get('since');
+    const headers = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
+
+    if (sinceParam && db.version && Number(sinceParam) === db.version) {
+      return NextResponse.json(
+        { success: true, unchanged: true, version: db.version },
+        { headers }
+      );
+    }
+
     const list = getTransactions();
     const deletedIds = getDeletedTransactionIdsDb();
     return NextResponse.json(
-      { success: true, data: list, deletedIds },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+      { success: true, data: list, deletedIds, version: db.version || Date.now() },
+      { headers }
     );
   } catch (error) {
     return NextResponse.json({ success: false, message: 'Gagal mengambil data transaksi' }, { status: 500 });

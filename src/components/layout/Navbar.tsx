@@ -405,7 +405,7 @@ export const Navbar: React.FC<NavbarProps> = ({
 
         <div className="hidden sm:block h-5 w-px bg-slate-200/90" />
 
-        {/* Logo Resmi ALHIJAZ & Identitas ERP */}
+        {/* Logo Resmi ALHIJAZ */}
         <div className="flex items-center gap-2 sm:gap-3 select-none min-w-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -413,20 +413,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             alt="ALHIJAZ — Menebarkan Keanggunan"
             className="h-6 sm:h-10 w-auto object-contain shrink-0"
           />
-          <div className="hidden sm:block h-6 w-px bg-slate-200/90 shrink-0" />
-          <div className="hidden sm:flex flex-col min-w-0">
-            <div className="flex items-center gap-1.5">
-              <span className="text-[15px] font-bold tracking-tight text-slate-900">
-                GARMENT
-              </span>
-              <span className="inline-flex items-center rounded-md bg-orange-50 border border-orange-200 px-1.5 py-0.5 text-[10.5px] font-bold text-orange-700 uppercase tracking-wider leading-none">
-                ERP
-              </span>
-            </div>
-            <span className="text-xs font-normal text-slate-500 leading-none mt-1 truncate">
-              Sistem Manajemen Produksi &amp; Bisnis
-            </span>
-          </div>
         </div>
       </div>
 
@@ -441,40 +427,6 @@ export const Navbar: React.FC<NavbarProps> = ({
           <Plus className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-white shrink-0" />
           <span className="sm:hidden">Order</span>
           <span className="hidden sm:inline">Order Baru</span>
-        </button>
-
-        {/* Indikator Status Cloud Sync & Fast-Sync Manual Button */}
-        <button
-          onClick={onFastSync}
-          disabled={isManualSyncing}
-          className={`h-8 sm:h-9 flex items-center gap-1.5 sm:gap-2 px-2 sm:px-3 rounded-xl border text-xs font-medium transition-all cursor-pointer shrink-0 ${
-            realtimeStatus === 'connected'
-              ? 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50 hover:border-emerald-300'
-              : realtimeStatus === 'connecting'
-              ? 'bg-amber-50/80 border-amber-200 text-amber-800 hover:bg-amber-100/80'
-              : 'bg-rose-50/80 border-rose-200 text-rose-800 hover:bg-rose-100/80'
-          }`}
-          title={
-            realtimeStatus === 'connected'
-              ? 'Terhubung Cloud Realtime. Klik untuk sinkronisasi manual.'
-              : realtimeStatus === 'connecting'
-              ? 'Sedang menghubungkan ke server realtime... Klik untuk coba lagi.'
-              : 'Terputus dari cloud realtime. Klik untuk sinkronisasi sekarang.'
-          }
-        >
-          <span
-            className={`flex h-2 w-2 rounded-full shrink-0 ${
-              realtimeStatus === 'connected'
-                ? 'bg-emerald-500 ring-3 ring-emerald-500/20'
-                : realtimeStatus === 'connecting'
-                ? 'bg-amber-500 ring-3 ring-amber-500/20'
-                : 'bg-rose-500 ring-3 ring-rose-500/20'
-            }`}
-          />
-          <span className="hidden sm:inline text-xs font-medium text-slate-700">
-            {realtimeStatus === 'connected' ? 'Live Cloud' : realtimeStatus === 'connecting' ? 'Menghubungkan...' : 'Offline'}
-          </span>
-          <RotateCcw className={`h-3.5 w-3.5 shrink-0 text-slate-400 ${isManualSyncing ? 'animate-spin text-emerald-600' : ''}`} />
         </button>
 
         {/* Pusat Notifikasi Realtime (Pengajuan HRD, Deadline, Estafet & ACC Desain) */}

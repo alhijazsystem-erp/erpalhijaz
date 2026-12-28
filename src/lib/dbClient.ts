@@ -241,6 +241,7 @@ function sanitizeDeletedIds(list: any): string[] {
 const globalForDb = globalThis as unknown as {
   __armey_memory_db?: DatabaseState;
   __armey_last_mtime?: number;
+  __armey_presence?: Record<string, PresenceRecord>;
 };
 
 /**
@@ -2347,34 +2348,41 @@ export function toggleChatMessageReaction(messageId: string, emoji: string, send
 }
 
 // ==========================================
-// REAL-TIME TEAM PRESENCE (ONLINE / OFFLINE)
+// REAL-TIME TEAM PRESENCE (ONLINE / OFFLINE) - IN-MEMORY ONLY
 // ==========================================
+// Presence bersifat ephemeral (status online sesaat), sehingga disimpan murni di memori
+// tanpa saveDb() agar tidak menulis ulang file DB 2MB+, tidak memicu sync PostgreSQL,
+// dan tidak mengubah db.version setiap 5 detik.
+function getPresenceStore(): Record<string, PresenceRecord> {
+  if (!globalForDb.__armey_presence) {
+    globalForDb.__armey_presence = {};
+  }
+  return globalForDb.__armey_presence;
+}
+
 export function updateTeamPresence(role: string, employeeName?: string): Record<string, PresenceRecord> {
-  const db = getDb();
-  if (!db.presence) db.presence = {};
-  
-  db.presence[role] = {
+  const store = getPresenceStore();
+
+  store[role] = {
     role,
     lastSeen: Date.now(),
-    employeeName: employeeName || db.presence[role]?.employeeName || role,
+    employeeName: employeeName || store[role]?.employeeName || role,
     isOnline: true,
   };
 
-  saveDb(db);
   return getTeamPresence();
 }
 
 export function getTeamPresence(): Record<string, PresenceRecord> {
-  const db = getDb();
   const now = Date.now();
-  const rawPresence = db.presence || {};
+  const rawPresence = getPresenceStore();
   const evaluated: Record<string, PresenceRecord> = {};
 
   // Semua divisi resmi
   const ROLES = ['owner', 'admin', 'desain', 'marketing', 'purchasing', 'produksi', 'content', 'digital_marketing', 'shipping'];
   ROLES.forEach((r) => {
     const entry = rawPresence[r];
-    const isLive = entry ? (now - entry.lastSeen < 12000) : false; // Aktif dalam 12 detik terakhir
+    const isLive = entry ? (now - entry.lastSeen < 15000) : false; // Aktif dalam 15 detik terakhir
     evaluated[r] = {
       role: r,
       lastSeen: entry?.lastSeen || 0,

@@ -18,21 +18,36 @@ export async function GET(request: Request) {
     }
 
     const db = getDb();
+    const currentVersion = db.version || Date.now();
+    const { searchParams } = new URL(request.url);
+    const sinceParam = searchParams.get('since');
+    const noStoreHeaders = {
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    };
+
+    // Jika klien sudah memegang versi terbaru, kirim respons ringan tanpa payload penuh (~280 KB -> ~55 byte)
+    if (sinceParam && db.version && Number(sinceParam) === db.version) {
+      return NextResponse.json(
+        {
+          success: true,
+          unchanged: true,
+          version: db.version,
+        },
+        { headers: noStoreHeaders }
+      );
+    }
+
     const orders = db.orders || [];
     return NextResponse.json(
       { 
         success: true, 
         data: orders, 
-        version: db.version || Date.now(),
+        version: currentVersion,
         deletedOrderIds: db.deletedOrderIds || [] 
       },
-      {
-        headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
-          'Pragma': 'no-cache',
-          'Expires': '0',
-        }
-      }
+      { headers: noStoreHeaders }
     );
   } catch (error) {
     return NextResponse.json({ success: false, message: 'Gagal mengambil data pesanan' }, { status: 500 });

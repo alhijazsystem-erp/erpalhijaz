@@ -1,4 +1,5 @@
 import { UserRole } from '@/lib/types';
+import { syncEngine } from '@/lib/syncEngine';
 
 export interface ArmeyOfficialEmployee {
   id: string;               // e.g. "ARM-EMP-001"
@@ -525,44 +526,56 @@ export async function syncOfficialEmployeesFromServer(): Promise<ArmeyOfficialEm
   return getOfficialEmployees();
 }
 
+let employeeSyncRefCount = 0;
+let unregisterEmployeeSyncTask: (() => void) | null = null;
+let employeeOnlineHandler: (() => void) | null = null;
+
 /**
- * Memulai Real-Time Polling & Event Listener untuk Sinkronisasi Otomatis Antar-Perangkat (HP & PC)
+ * Memulai Real-Time Sync Karyawan melalui Unified Sync Engine (1 timer terpusat).
+ * Menggunakan reference counter agar beberapa komponen yang memanggil fungsi ini
+ * tetap berbagi 1 task tunggal tanpa duplikasi polling.
  */
-export function startRealtimeEmployeeSync(intervalMs = 3000): () => void {
+export function startRealtimeEmployeeSync(_intervalMs = 15000): () => void {
   if (typeof window === 'undefined') return () => {};
 
-  // 1. Sinkronisasi instan saat pertama dijalankan
-  syncOfficialEmployeesFromServer();
+  employeeSyncRefCount++;
 
-  // 2. Interval polling berkala (setiap 3 detik)
-  const timer = setInterval(() => {
-    syncOfficialEmployeesFromServer();
-  }, intervalMs);
+  if (employeeSyncRefCount === 1) {
+    // 1. Daftarkan 1 task tunggal ke Unified Sync Engine (tiap 3 tick = ~15s idle, instan saat server version berubah/fokus)
+    unregisterEmployeeSyncTask = syncEngine.registerTask(
+      'official_employees_sync',
+      async () => {
+        await syncOfficialEmployeesFromServer();
+      },
+      3
+    );
 
-  // 3. Listener instan saat user membuka tab / unlock layar HP / kembali ke browser
-  const handleVisibility = () => {
-    if (!document.hidden) {
-      syncOfficialEmployeesFromServer();
-    }
-  };
+    // 2. Listener instan saat koneksi kembali online
+    employeeOnlineHandler = () => {
+      void syncOfficialEmployeesFromServer();
+    };
+    window.addEventListener('online', employeeOnlineHandler);
+  } else {
+    // Komponen tambahan yang mount cukup memicu 1 refresh non-blocking
+    void syncOfficialEmployeesFromServer();
+  }
 
-  const handleFocus = () => {
-    syncOfficialEmployeesFromServer();
-  };
-
-  const handleOnline = () => {
-    syncOfficialEmployeesFromServer();
-  };
-
-  window.addEventListener('focus', handleFocus);
-  document.addEventListener('visibilitychange', handleVisibility);
-  window.addEventListener('online', handleOnline);
-
+  let stopped = false;
   return () => {
-    clearInterval(timer);
-    window.removeEventListener('focus', handleFocus);
-    document.removeEventListener('visibilitychange', handleVisibility);
-    window.removeEventListener('online', handleOnline);
+    if (stopped) return;
+    stopped = true;
+    employeeSyncRefCount = Math.max(0, employeeSyncRefCount - 1);
+
+    if (employeeSyncRefCount === 0) {
+      if (unregisterEmployeeSyncTask) {
+        unregisterEmployeeSyncTask();
+        unregisterEmployeeSyncTask = null;
+      }
+      if (employeeOnlineHandler) {
+        window.removeEventListener('online', employeeOnlineHandler);
+        employeeOnlineHandler = null;
+      }
+    }
   };
 }
 
