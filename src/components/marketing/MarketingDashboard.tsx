@@ -85,7 +85,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
   onNavigateToTab,
   onOpenPriceSimulator
 }) => {
-  const [activeTab, setActiveTab] = useState<DashboardTab>('OVERVIEW');
+  const [activeTab, setActiveTab] = useState<DashboardTab>('LEADERBOARD');
   const [revenueConfig, setRevenueConfig] = useState<RevenueTargetConfig>(() => getRevenueTargetConfig());
 
   // Sinkronisasi target saat ada perubahan setting
@@ -599,7 +599,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
               </span>
             </div>
             <h2 className="text-xl md:text-2xl font-black text-slate-900 mt-1.5 tracking-tight">
-              Dashboard Marketing & Estimasi Komisi Penjualan
+              Ranking &amp; Leaderboard Tim Marketing
             </h2>
             <p className="text-xs text-slate-500 mt-0.5">
               Pantau target omzet tim, performa closing individual, estimasi komisi transparan terhubung langsung dengan pesanan Owner & Admin.
@@ -638,92 +638,15 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
           </div>
         </div>
 
-        {/* Tab Switcher: Overview vs Estimasi Komisi vs Leaderboard */}
+        {/* Tab Switcher: Leaderboard Sales */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3.5 border-t border-slate-100">
           <div className="flex items-center gap-1 bg-slate-100/90 p-1.5 rounded-xl border border-slate-200/80">
             <button
-              onClick={() => setActiveTab('OVERVIEW')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                activeTab === 'OVERVIEW'
-                  ? 'bg-white text-slate-950 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <TrendingUp className="h-3.5 w-3.5 text-indigo-600" />
-              <span>Ringkasan Omzet</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('COMMISSION')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                activeTab === 'COMMISSION'
-                  ? 'bg-white text-emerald-950 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <DollarSign className="h-3.5 w-3.5 text-emerald-600" />
-              <span>Estimasi Komisi</span>
-              <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold px-1.5 py-0.2 rounded-full">
-                Realtime
-              </span>
-            </button>
-
-            <button
               onClick={() => setActiveTab('LEADERBOARD')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                activeTab === 'LEADERBOARD'
-                  ? 'bg-white text-amber-950 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
+              className="flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all bg-white text-amber-950 shadow-xs border border-slate-200"
             >
               <Trophy className="h-3.5 w-3.5 text-amber-500" />
               <span>Leaderboard Sales</span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('PROMOS')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all ${
-                activeTab === 'PROMOS'
-                  ? 'bg-white text-purple-950 shadow-xs border border-purple-300'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Sparkles className="h-3.5 w-3.5 text-purple-600" />
-              <span>Promo & Banner Web</span>
-              <span className="text-[10px] bg-purple-50 text-purple-700 border border-purple-200 font-bold px-1.5 py-0.2 rounded-full">
-                {promosList.filter(p => p.isActive).length} Aktif
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('WEB_ANALYTICS')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                activeTab === 'WEB_ANALYTICS'
-                  ? 'bg-white text-cyan-900 shadow-xs border border-cyan-400 ring-1 ring-cyan-500/20'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Globe className="h-3.5 w-3.5 text-cyan-600" />
-              <span>Trafik Web (Live)</span>
-              <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-              </span>
-            </button>
-
-            <button
-              onClick={() => setActiveTab('SPONSORSHIPS')}
-              className={`flex items-center gap-2 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer ${
-                activeTab === 'SPONSORSHIPS'
-                  ? 'bg-white text-violet-950 shadow-xs border border-violet-400 ring-1 ring-violet-500/20'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Handshake className="h-3.5 w-3.5 text-violet-600" />
-              <span>Sponsorship & Event</span>
-              <span className="text-[10px] bg-violet-100 text-violet-800 border border-violet-200 font-bold px-1.5 py-0.2 rounded-full">
-                Website
-              </span>
             </button>
           </div>
 
