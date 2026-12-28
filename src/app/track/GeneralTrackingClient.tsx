@@ -488,7 +488,7 @@ function TrackingContent({ initialOrders }: GeneralTrackingClientProps) {
       {/* FOOTER MINI */}
       <footer className="border-t border-slate-800/80 bg-slate-950 px-4 py-4 text-center text-xs text-slate-500 mt-auto">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          <p>© {new Date().getFullYear()} AL HIJAZ GARMENT WORKSHOP — AL HIJAZ GARMENT</p>
+          <p>© {new Date().getFullYear()} <span className="font-semibold text-slate-300">PT AKSELARASI LANGKAH DIGITAL</span>. Seluruh Hak Cipta Dilindungi.</p>
           <div className="flex items-center gap-4 text-slate-400 font-medium">
             <Link href="/katalog" className="hover:text-white transition-colors">
               Katalog Produk

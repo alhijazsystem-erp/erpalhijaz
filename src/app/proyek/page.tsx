@@ -33,6 +33,7 @@ import {
 
 import { initialOrders, MockOrder } from '@/lib/mockData';
 import { WorkflowStage } from '@/lib/types';
+import { Footer } from '@/components/layout/Footer';
 import { formatRupiah, formatDateIndo } from '@/lib/utils';
 import { createWhatsAppDirectLink, WhatsAppTemplates } from '@/lib/whatsapp';
 import { SpkPrintModal } from '@/components/orders/SpkPrintModal';
@@ -667,6 +668,8 @@ export default function LatestProjectsPage() {
           </div>
         )}
       </main>
+
+      <Footer className="mt-12" />
 
       {/* MODAL CETAK SPK */}
       {selectedSpkOrder && (

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar, ActiveTab } from '@/components/layout/Sidebar';
+import { Footer } from '@/components/layout/Footer';
 import { Dashboard2Content } from '@/components/dashboard2/Dashboard2Content';
 import { MockOrder } from '@/lib/mockData';
 import {
@@ -178,6 +179,7 @@ export default function Dashboard2Page() {
             isLoading={isLoading}
             onRefresh={loadData}
           />
+          <Footer className="mt-10 rounded-xl border border-slate-200/80" />
         </main>
       </div>
 

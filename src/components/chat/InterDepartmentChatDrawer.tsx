@@ -841,7 +841,7 @@ export const InterDepartmentChatDrawer: React.FC<InterDepartmentChatDrawerProps>
         </div>
       )}
 
-      {/* Floating Chat Launcher Button (Simpel, Rapi & Tidak Mengganggu Konten) */}
+      {/* Floating Chat Launcher Button (Icon-Only Ringkas) */}
       <div className="fixed bottom-16 sm:bottom-18 md:bottom-5 right-4 z-40 print:hidden select-none">
         <button
           type="button"
@@ -849,18 +849,14 @@ export const InterDepartmentChatDrawer: React.FC<InterDepartmentChatDrawerProps>
             setIsOpen(!isOpen);
             if (!isOpen) setUnreadCount(0);
           }}
-          className="relative inline-flex items-center gap-2 h-10 px-3.5 rounded-full bg-[#2A1810] hover:bg-[#3A2218] text-white text-xs font-semibold shadow-md border border-white/15 active:scale-95 transition-all cursor-pointer"
-          title="Chat Koordinasi Tim Workshop"
+          className="relative inline-flex items-center justify-center h-11 w-11 rounded-full bg-[#2A1810] hover:bg-[#3A2218] text-white shadow-lg border border-white/15 active:scale-95 transition-all cursor-pointer"
+          title="Chat Tim Workshop"
+          aria-label="Chat Tim Workshop"
         >
-          <MessageSquare className="h-4 w-4 text-orange-400 shrink-0" />
-          <span className="hidden sm:inline">Chat Tim</span>
-          <span className="inline-flex items-center gap-1 text-[11px] text-white/75 font-medium">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shrink-0" />
-            {onlineCount}
-          </span>
+          <MessageSquare className="h-5 w-5 text-orange-400 shrink-0" />
 
           {unreadCount > 0 && (
-            <span className="flex h-4 min-w-[16px] px-1 items-center justify-center rounded-full bg-orange-600 text-[10px] font-bold text-white">
+            <span className="absolute -top-1 -right-1 flex h-4.5 min-w-[18px] px-1 items-center justify-center rounded-full bg-orange-600 text-[10px] font-bold text-white ring-2 ring-white tabular-nums">
               {unreadCount}
             </span>
           )}

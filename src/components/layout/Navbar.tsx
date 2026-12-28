@@ -24,8 +24,6 @@ import {
   Truck,
   MessageSquare,
   Menu,
-  Headphones,
-  Music,
   Smartphone,
   LogOut,
   Upload,
@@ -477,20 +475,6 @@ export const Navbar: React.FC<NavbarProps> = ({
             {realtimeStatus === 'connected' ? 'Live Cloud' : realtimeStatus === 'connecting' ? 'Menghubungkan...' : 'Offline'}
           </span>
           <RotateCcw className={`h-3.5 w-3.5 shrink-0 text-slate-400 ${isManualSyncing ? 'animate-spin text-emerald-600' : ''}`} />
-        </button>
-
-        {/* Pemutar Musik Kerja Santai (Ikon Minimalis) */}
-        <button
-          type="button"
-          onClick={() => {
-            if (typeof window !== 'undefined') {
-              window.dispatchEvent(new CustomEvent('armey_open_music_player'));
-            }
-          }}
-          className="hidden sm:flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-900 transition-colors cursor-pointer shrink-0"
-          title="Musik Kerja Santai"
-        >
-          <Headphones className="h-4 w-4" />
         </button>
 
         {/* Pusat Notifikasi Realtime (Pengajuan HRD, Deadline, Estafet & ACC Desain) */}

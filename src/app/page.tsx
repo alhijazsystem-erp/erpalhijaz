@@ -46,6 +46,7 @@ import {
 } from 'lucide-react';
 import { Navbar } from '@/components/layout/Navbar';
 import { Sidebar, ActiveTab, TAB_DISPLAY_LABELS } from '@/components/layout/Sidebar';
+import { Footer } from '@/components/layout/Footer';
 import { KanbanBoard } from '@/components/production/KanbanBoard';
 import { DepartmentRelayPipeline, RELAY_STAGE_ORDER_MAP } from '@/components/workflow/DepartmentRelayPipeline';
 import { DepartmentActionCommandCenter } from '@/components/workflow/DepartmentActionCommandCenter';
@@ -3644,7 +3645,8 @@ export default function ArmeyErpMainPage() {
         />
 
         {/* Main Content Area (Fluid Full-Width Modern ERP Canvas) */}
-        <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 lg:p-7 pb-36 md:pb-8 transition-all duration-300 overflow-x-hidden">
+        <div className="flex-1 min-w-0 flex flex-col min-h-[calc(100vh-4rem)]">
+        <main className="flex-1 min-w-0 p-3.5 sm:p-5 md:p-6 lg:p-7 pb-10 transition-all duration-300 overflow-x-hidden">
           {/* Accurate-Style Open Tabs Strip */}
           {openTabs.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto pb-3 mb-3 border-b border-slate-200/80 no-scrollbar">
@@ -6183,6 +6185,8 @@ export default function ArmeyErpMainPage() {
           )}
           </div>
         </main>
+        <Footer className="pb-16 md:pb-0" />
+        </div>
       </div>
 
       {/* ALL INTERACTIVE MODALS */}
