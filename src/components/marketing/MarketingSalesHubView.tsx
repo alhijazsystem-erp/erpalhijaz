@@ -93,6 +93,8 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   >('ALL');
   const [poSearch, setPoSearch] = useState('');
   const [poStatusFilter, setPoStatusFilter] = useState<'ALL' | 'DRAFT' | 'LOCKED'>('ALL');
+  const [trackingSearch, setTrackingSearch] = useState('');
+  const [trackingStatusFilter, setTrackingStatusFilter] = useState<'ALL' | 'PROSES' | 'SELESAI'>('ALL');
   const [fixOrderModal, setFixOrderModal] = useState<{
     orderId: string;
     initialTab: 1 | 2 | 3 | 4 | 5 | 6;
@@ -278,6 +280,21 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     () => orderPipelines.reduce((s, p) => s + p.poValue, 0),
     [orderPipelines]
   );
+
+  const filteredTrackingPipelines = useMemo(() => {
+    const qLower = trackingSearch.trim().toLowerCase();
+    return orderPipelines.filter((p) => {
+      if (trackingStatusFilter === 'SELESAI' && p.selesai <= 0) return false;
+      if (trackingStatusFilter === 'PROSES' && p.selesai > 0) return false;
+      if (!qLower) return true;
+      return (
+        (p.order.code || '').toLowerCase().includes(qLower) ||
+        (p.order.buyerName || '').toLowerCase().includes(qLower) ||
+        (p.order.productName || '').toLowerCase().includes(qLower) ||
+        (p.fixRec?.brandName || '').toLowerCase().includes(qLower)
+      );
+    });
+  }, [orderPipelines, trackingSearch, trackingStatusFilter]);
 
   const buyerProfiles = useMemo(
     () =>
@@ -521,52 +538,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
 
   return (
     <div className="space-y-4 pb-10">
-      {/* HERO HEADER GERBANG MARKETING & SALES (Hanya di Dashboard Marketing / Tracking) */}
-      {subTab === 'tracking_calendar' ? (
-      <div className="rounded-3xl bg-gradient-to-br from-[#2A1810] via-[#3A2217] to-[#1D100A] text-white p-5 sm:p-6 shadow-xl border border-[#543426]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="px-2.5 py-0.5 rounded-md bg-orange-600 text-white text-[11px] font-bold">
-                GERBANG AWAL ERP • MARKETING &amp; SALES
-              </span>
-              {saveNotice && (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold">
-                  {saveNotice}
-                </span>
-              )}
-            </div>
-            <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight">
-              Command Center Sales, PO, Tracking &amp; Pembayaran Buyer
-            </h1>
-            <p className="text-xs sm:text-sm text-orange-100/80">
-              Pintu masuk utama seluruh order: Quotation → Fix Order (Matrix Warna×Size) → Master Buyer &amp; Brand → Order Tracking &amp; AR.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 shrink-0 text-xs">
-            <div className="rounded-xl bg-white/10 border border-white/10 p-3">
-              <span className="text-[11px] text-orange-200/80 block">PO Aktif</span>
-              <span className="text-base font-extrabold">{sopData.orders.length} PO</span>
-            </div>
-            <div className="rounded-xl bg-white/10 border border-white/10 p-3">
-              <span className="text-[11px] text-orange-200/80 block">Nilai Order Aktif</span>
-              <span className="text-sm font-extrabold text-emerald-300">{formatRupiah(totalActivePoValue)}</span>
-            </div>
-            <div className="rounded-xl bg-white/10 border border-white/10 p-3">
-              <span className="text-[11px] text-orange-200/80 block">Quotation</span>
-              <span className="text-base font-extrabold text-amber-300">{quotations.length} List</span>
-            </div>
-            <div className="rounded-xl bg-white/10 border border-white/10 p-3">
-              <span className="text-[11px] text-orange-200/80 block">AR Overdue</span>
-              <span className={`text-sm font-extrabold ${arSummary.overdue > 0 ? 'text-rose-300' : 'text-emerald-300'}`}>
-                {formatRupiah(arSummary.overdue)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
-      ) : saveNotice ? (
+      {saveNotice ? (
         <div className="px-3.5 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center justify-between">
           <span>{saveNotice}</span>
         </div>
@@ -580,70 +552,133 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
         <>
           {/* 1. ORDER TRACKING PIPELINE & DELIVERY CALENDAR */}
           {subTab === 'tracking_calendar' && (
-            <div className="space-y-4 text-xs">
-              <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                      Order Tracking Pipeline (Real-Time Pabrik)
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Pantau posisi setiap PO dari Cutting, Sewing, Finishing, Iron, Folding, Packing hingga Selesai.
-                    </p>
+            <div className="space-y-4">
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden text-[13px]">
+                {/* Toolbar ala Accurate + Al Hijaz */}
+                <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="h-9 px-3 rounded-lg bg-[#3B261C] text-white text-[13px] font-semibold inline-flex items-center">
+                      Order Tracking &amp; Delivery
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fetch(`/api/garment-sop?t=${Date.now()}`, { cache: 'no-store' })
+                          .then((res) => (res.ok ? res.json() : null))
+                          .then((json) => {
+                            if (json?.success && json?.data) {
+                              setSopData(json.data);
+                              setSaveNotice('Data tracking diperbarui dari server');
+                              setTimeout(() => setSaveNotice(null), 2200);
+                            }
+                          })
+                          .catch(() => {});
+                      }}
+                      title="Refresh Data Tracking"
+                      className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </button>
+                    <select
+                      value={trackingStatusFilter}
+                      onChange={(e) => setTrackingStatusFilter(e.target.value as 'ALL' | 'PROSES' | 'SELESAI')}
+                      className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
+                    >
+                      <option value="ALL">Status: Semua</option>
+                      <option value="PROSES">Status: Proses</option>
+                      <option value="SELESAI">Status: Selesai</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:flex-initial">
+                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={trackingSearch}
+                        onChange={(e) => setTrackingSearch(e.target.value)}
+                        placeholder="Cari PO / Buyer / Artikel..."
+                        className="h-9 pl-8 pr-3 w-full sm:w-64 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-500"
+                      />
+                    </div>
+                    <div className="h-9 min-w-[42px] px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] font-bold text-slate-800 flex items-center justify-center">
+                      {filteredTrackingPipelines.length}
+                    </div>
                   </div>
                 </div>
 
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse">
+                  <table className="w-full text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                        <th className="p-2.5 text-left">PO / Artikel</th>
-                        <th className="p-2.5 text-left">Buyer</th>
-                        <th className="p-2.5 text-right">Qty PO</th>
-                        <th className="p-2.5 text-right">Cutting</th>
-                        <th className="p-2.5 text-right">Sewing</th>
-                        <th className="p-2.5 text-right">Finishing/Trim</th>
-                        <th className="p-2.5 text-right">Iron</th>
-                        <th className="p-2.5 text-right">Folding</th>
-                        <th className="p-2.5 text-right">Packing (Karung)</th>
-                        <th className="p-2.5 text-center">Status Kirim</th>
+                      <tr className="bg-[#3B261C] text-white text-xs font-semibold">
+                        <th className="py-3 px-3.5 text-left border-r border-white/15">PO / Artikel</th>
+                        <th className="py-3 px-3.5 text-left border-r border-white/15">Buyer</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Qty PO</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Cutting</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Sewing</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Finishing/Trim</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Iron</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Folding</th>
+                        <th className="py-3 px-3.5 text-right border-r border-white/15">Packing (Krg)</th>
+                        <th className="py-3 px-3.5 text-center">Status Kirim</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {orderPipelines.map((p) => (
+                    <tbody className="divide-y divide-slate-200/80 text-[13px]">
+                      {filteredTrackingPipelines.map((p) => (
                         <tr
                           key={p.order.id}
                           onClick={() => {
                             setSelectedOrderId(p.order.id);
                             setSubTab('po_fix_order');
                           }}
-                          className="hover:bg-orange-50/40 cursor-pointer"
+                          className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 cursor-pointer transition-colors"
                         >
-                          <td className="p-2.5">
-                            <div className="font-mono font-bold text-slate-900">{p.order.code}</div>
-                            <div className="text-[11px] text-slate-500">{p.order.productName}</div>
+                          <td className="py-2.5 px-3.5">
+                            <div className="font-mono font-semibold text-slate-900">{p.order.code}</div>
+                            <div className="text-xs text-slate-500">{p.order.productName}</div>
                           </td>
-                          <td className="p-2.5 font-semibold text-slate-700">{p.order.buyerName}</td>
-                          <td className="p-2.5 text-right font-mono font-bold">{p.order.estimatedQty.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono">{p.cut.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono">{p.sew.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono">{p.trim.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono">{p.iron.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono">{p.fold.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono">{p.pack.toLocaleString('id-ID')} Krg</td>
-                          <td className="p-2.5 text-center">
+                          <td className="py-2.5 px-3.5 font-medium text-slate-700">{p.order.buyerName}</td>
+                          <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-900">
+                            {p.order.estimatedQty.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-700">
+                            {p.cut.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-700">
+                            {p.sew.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-700">
+                            {p.trim.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-700">
+                            {p.iron.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-700">
+                            {p.fold.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-700">
+                            {p.pack.toLocaleString('id-ID')} Krg
+                          </td>
+                          <td className="py-2.5 px-3.5 text-center">
                             {p.selesai > 0 ? (
-                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
                                 Selesai ({p.selesai} Pcs)
                               </span>
                             ) : (
-                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-bold">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 text-xs font-semibold">
                                 Proses
                               </span>
                             )}
                           </td>
                         </tr>
                       ))}
+                      {filteredTrackingPipelines.length === 0 && (
+                        <tr>
+                          <td colSpan={10} className="py-10 px-4 text-center text-[13px] text-slate-500">
+                            Belum ada data tracking PO yang sesuai filter.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>

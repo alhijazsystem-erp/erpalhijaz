@@ -19,6 +19,7 @@ import {
   AlertCircle,
   Lock,
   FileSignature,
+  RefreshCw,
 } from 'lucide-react';
 import { MockOrder } from '@/lib/mockData';
 import {
@@ -176,6 +177,8 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
   onOpenSuratJalan,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
+  const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | 'OPEN' | 'SELESAI'>('ALL');
+  const [bookingStatusFilter, setBookingStatusFilter] = useState<'ALL' | 'Confirmed' | 'Pending DP' | 'Converted to SPK'>('ALL');
   const [sopState, setSopState] = useState<GarmentSopStatePayload>(DEFAULT_SOP_STATE);
   const [bookings, setBookings] = useState<BookingRecord[]>(INITIAL_BOOKINGS);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
@@ -230,6 +233,39 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
 
   const lastOmMutationAtRef = React.useRef<number>(0);
 
+  const triggerOrderMgmtRefresh = React.useCallback(() => {
+    const startedAt = Date.now();
+    fetch(`/api/garment-sop?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const payload = json?.data ?? json;
+        if (payload && Array.isArray(payload.orders) && lastOmMutationAtRef.current <= startedAt) {
+          setSopState({ ...DEFAULT_SOP_STATE, ...payload });
+        }
+      })
+      .catch(() => {});
+
+    fetch(`/api/operations-sync?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        const payload = json?.data ?? json;
+        if (!payload || lastOmMutationAtRef.current > startedAt) return;
+        if (Array.isArray(payload.bookings)) {
+          setBookings(payload.bookings);
+          try {
+            localStorage.setItem(BOOKING_STORAGE_KEY, JSON.stringify(payload.bookings));
+          } catch {}
+        }
+        if (Array.isArray(payload.budgets)) {
+          setBudgets(payload.budgets);
+          try {
+            localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(payload.budgets));
+          } catch {}
+        }
+      })
+      .catch(() => {});
+  }, []);
+
   useEffect(() => {
     let active = true;
 
@@ -247,36 +283,7 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
     } catch {}
 
     const refreshOrderMgmt = () => {
-      const startedAt = Date.now();
-      fetch(`/api/garment-sop?t=${Date.now()}`, { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((json) => {
-          const payload = json?.data ?? json;
-          if (active && payload && Array.isArray(payload.orders) && lastOmMutationAtRef.current <= startedAt) {
-            setSopState({ ...DEFAULT_SOP_STATE, ...payload });
-          }
-        })
-        .catch(() => {});
-
-      fetch(`/api/operations-sync?t=${Date.now()}`, { cache: 'no-store' })
-        .then((res) => (res.ok ? res.json() : null))
-        .then((json) => {
-          const payload = json?.data ?? json;
-          if (!active || !payload || lastOmMutationAtRef.current > startedAt) return;
-          if (Array.isArray(payload.bookings)) {
-            setBookings(payload.bookings);
-            try {
-              localStorage.setItem(BOOKING_STORAGE_KEY, JSON.stringify(payload.bookings));
-            } catch {}
-          }
-          if (Array.isArray(payload.budgets)) {
-            setBudgets(payload.budgets);
-            try {
-              localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify(payload.budgets));
-            } catch {}
-          }
-        })
-        .catch(() => {});
+      if (active) triggerOrderMgmtRefresh();
     };
 
     refreshOrderMgmt();
@@ -342,16 +349,110 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
     );
   }, [orders, searchQuery]);
 
-  const filteredBookings = useMemo(() => {
+  const unifiedOrderRows = useMemo(() => {
+    const seenCodes = new Set<string>();
+    const sopMapped = (sopState.orders || []).map((o) => {
+      seenCodes.add((o.code || '').toUpperCase());
+      const fixRec = sopState.commercialFixOrders?.[o.id];
+      const unitPrice = fixRec?.priceCmtOrSample || o.negotiatedPricePerPcs || 0;
+      const totalValue = unitPrice * (o.estimatedQty || 0);
+      const isDone =
+        sopState.finishingPackings?.some((f) => f.orderId === o.id && f.readyForShipment) ||
+        o.status === 'APPROVED_TO_PPIC';
+      return {
+        id: `sop-${o.id}`,
+        spkNumber: o.code,
+        customerName: o.buyerName,
+        customerPhone: fixRec?.buyerPhone || '-',
+        productType: o.productName,
+        fabricType: `${fixRec?.brandName ? `${fixRec.brandName} • ` : ''}${o.businessModel}`,
+        totalQty: o.estimatedQty || 0,
+        totalPrice: totalValue,
+        productionStatus: fixRec?.offerStatus === 'PENAWARAN_FIX' ? 'FIX ORDER' : o.status,
+        deadline: fixRec?.deliveryDate || fixRec?.exFactoryDate || o.dueDate || '-',
+        isDone,
+        source: 'SOP' as const,
+        mockOrder: undefined as MockOrder | undefined,
+        sopOrder: o,
+      };
+    });
+
+    const mockMapped = orders
+      .filter((o) => !seenCodes.has((o.spkNumber || '').toUpperCase()))
+      .map((o) => ({
+        id: o.id,
+        spkNumber: o.spkNumber,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone || '-',
+        productType: o.productType,
+        fabricType: o.fabricType,
+        totalQty: o.totalQty,
+        totalPrice: o.totalPrice,
+        productionStatus: o.productionStatus,
+        deadline: o.deadline,
+        isDone: /selesai|kirim|done/i.test(o.productionStatus || ''),
+        source: 'MOCK' as const,
+        mockOrder: o,
+        sopOrder: undefined as GarmentSopOrder | undefined,
+      }));
+
+    const combined = [...sopMapped, ...mockMapped];
     const q = searchQuery.toLowerCase().trim();
-    if (!q) return bookings;
-    return bookings.filter(
-      (b) =>
+    return combined.filter((row) => {
+      if (orderStatusFilter === 'OPEN' && row.isDone) return false;
+      if (orderStatusFilter === 'SELESAI' && !row.isDone) return false;
+      if (!q) return true;
+      return (
+        (row.spkNumber || '').toLowerCase().includes(q) ||
+        (row.customerName || '').toLowerCase().includes(q) ||
+        (row.productType || '').toLowerCase().includes(q) ||
+        (row.fabricType || '').toLowerCase().includes(q)
+      );
+    });
+  }, [sopState.orders, sopState.commercialFixOrders, sopState.finishingPackings, orders, searchQuery, orderStatusFilter]);
+
+  const filteredBookings = useMemo(() => {
+    const seenCodes = new Set<string>();
+    const quotationBookings: BookingRecord[] = (sopState.quotationItems || [])
+      .filter((q) => q.bookingLine || !q.convertedToPoCode)
+      .map((q) => {
+        seenCodes.add((q.quotationNo || '').toUpperCase());
+        const mappedStatus: BookingRecord['status'] = q.convertedToPoCode
+          ? 'Converted to SPK'
+          : q.ownerApprovalStatus === 'APPROVED_OWNER'
+          ? 'Confirmed'
+          : 'Pending DP';
+        return {
+          id: `quo-${q.id}`,
+          bookingCode: q.quotationNo,
+          clientName: q.brandName ? `${q.buyerName} (${q.brandName})` : q.buyerName,
+          productName: q.articleName || '-',
+          qtyPcs: q.estimatedQty || 0,
+          targetLine: q.bookingLine || 'Menunggu Alokasi Line',
+          bookingDate: (q.updatedAt || '').slice(0, 10) || '-',
+          targetDelivery: q.targetDeliveryDate || '-',
+          status: mappedStatus,
+          notes: q.notes || (q.businessModel ? `Model ${q.businessModel}` : ''),
+        };
+      });
+
+    const combined = [
+      ...quotationBookings,
+      ...bookings.filter((b) => !seenCodes.has((b.bookingCode || '').toUpperCase())),
+    ];
+
+    const q = searchQuery.toLowerCase().trim();
+    return combined.filter((b) => {
+      if (bookingStatusFilter !== 'ALL' && b.status !== bookingStatusFilter) return false;
+      if (!q) return true;
+      return (
         b.bookingCode.toLowerCase().includes(q) ||
         b.clientName.toLowerCase().includes(q) ||
-        b.productName.toLowerCase().includes(q)
-    );
-  }, [bookings, searchQuery]);
+        b.productName.toLowerCase().includes(q) ||
+        (b.targetLine || '').toLowerCase().includes(q)
+      );
+    });
+  }, [sopState.quotationItems, bookings, searchQuery, bookingStatusFilter]);
 
   const filteredBudgets = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
@@ -1020,64 +1121,135 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             </div>
           </div>
 
-          {/* Daftar SPK Order Aktif */}
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-            <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70">
-              <h2 className="text-sm font-bold text-slate-900">Daftar SPK Pesanan Aktif Workshop</h2>
+          {/* Daftar SPK Order Aktif (Accurate + Al Hijaz Style) */}
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs text-[13px]">
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                {onCreateNewOrder && (
+                  <button
+                    type="button"
+                    onClick={onCreateNewOrder}
+                    className="h-9 px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Order Baru
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerOrderMgmtRefresh();
+                    setSopNotice('Daftar Order disinkronkan ulang');
+                    setTimeout(() => setSopNotice(null), 2200);
+                  }}
+                  title="Refresh Order List"
+                  className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+                <select
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value as 'ALL' | 'OPEN' | 'SELESAI')}
+                  className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
+                >
+                  <option value="ALL">Status: Semua</option>
+                  <option value="OPEN">Status: Berjalan</option>
+                  <option value="SELESAI">Status: Selesai / Siap</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari No. SPK / Buyer / Artikel..."
+                    className="h-9 pl-8 pr-3 w-full sm:w-64 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="h-9 min-w-[42px] px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] font-bold text-slate-800 flex items-center justify-center">
+                  {unifiedOrderRows.length}
+                </div>
+              </div>
             </div>
+
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                    <th className="px-4 py-3">No. SPK</th>
-                    <th className="px-4 py-3">Klien / Pemesan</th>
-                    <th className="px-4 py-3">Model &amp; Bahan</th>
-                    <th className="px-4 py-3 text-right">Qty</th>
-                    <th className="px-4 py-3 text-right">Nilai Order</th>
-                    <th className="px-4 py-3">Status Divisi</th>
-                    <th className="px-4 py-3">Deadline</th>
-                    <th className="px-4 py-3 text-right">Aksi</th>
+                  <tr className="bg-[#3B261C] text-white text-xs font-semibold">
+                    <th className="py-3 px-3.5 border-r border-white/15">No. SPK / PO</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Klien / Pemesan</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Artikel &amp; Model</th>
+                    <th className="py-3 px-3.5 text-right border-r border-white/15">Qty</th>
+                    <th className="py-3 px-3.5 text-right border-r border-white/15">Nilai Order</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Status</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Deadline</th>
+                    <th className="py-3 px-3.5 text-right">Aksi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {filteredOrders.map((ord) => (
-                    <tr key={ord.id} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-4 py-3 font-bold text-orange-700">{ord.spkNumber}</td>
-                      <td className="px-4 py-3">
+                <tbody className="divide-y divide-slate-200/80 text-[13px]">
+                  {unifiedOrderRows.map((ord) => (
+                    <tr
+                      key={ord.id}
+                      className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors"
+                    >
+                      <td className="py-2.5 px-3.5 font-mono font-semibold text-orange-700">
+                        {ord.spkNumber}
+                      </td>
+                      <td className="py-2.5 px-3.5">
                         <p className="font-semibold text-slate-900">{ord.customerName}</p>
                         <p className="text-xs text-slate-500">{ord.customerPhone}</p>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="py-2.5 px-3.5">
                         <p className="font-medium text-slate-800">{ord.productType}</p>
                         <p className="text-xs text-slate-500">{ord.fabricType}</p>
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-800">{ord.totalQty} pcs</td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-900">
+                      <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-800">
+                        {ord.totalQty.toLocaleString('id-ID')} pcs
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-900">
                         {formatRupiah(ord.totalPrice)}
                       </td>
-                      <td className="px-4 py-3">
-                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-orange-50 text-orange-700 border border-orange-200">
+                      <td className="py-2.5 px-3.5">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                            ord.isDone
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-orange-50 text-orange-700 border-orange-200'
+                          }`}
+                        >
                           {ord.productionStatus}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{ord.deadline}</td>
-                      <td className="px-4 py-3 text-right">
-                        {onViewOrderDetail && (
+                      <td className="py-2.5 px-3.5 text-slate-600">{ord.deadline}</td>
+                      <td className="py-2.5 px-3.5 text-right">
+                        {ord.mockOrder && onViewOrderDetail ? (
                           <button
                             type="button"
-                            onClick={() => onViewOrderDetail(ord)}
+                            onClick={() => onViewOrderDetail(ord.mockOrder!)}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-slate-700 hover:text-orange-700 hover:bg-orange-50 border border-slate-200 cursor-pointer"
                           >
                             Detail
                             <ArrowUpRight className="h-3.5 w-3.5" />
                           </button>
-                        )}
+                        ) : ord.sopOrder ? (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCmtOrder(ord.sopOrder!)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold text-orange-700 bg-orange-50 hover:bg-orange-100 border border-orange-200 cursor-pointer"
+                          >
+                            <FileSignature className="h-3.5 w-3.5" />
+                            CMT
+                          </button>
+                        ) : null}
                       </td>
                     </tr>
                   ))}
-                  {filteredOrders.length === 0 && (
+                  {unifiedOrderRows.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
+                      <td colSpan={8} className="py-10 px-4 text-center text-[13px] text-slate-500">
                         Tidak ada data order yang sesuai pencarian.
                       </td>
                     </tr>
@@ -1176,38 +1348,96 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             </form>
           )}
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs text-[13px]">
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowBookingForm((v) => !v)}
+                  className="h-9 px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  Tambah Booking
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerOrderMgmtRefresh();
+                    setSopNotice('Booking List disinkronkan ulang');
+                    setTimeout(() => setSopNotice(null), 2200);
+                  }}
+                  title="Refresh Booking List"
+                  className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+                <select
+                  value={bookingStatusFilter}
+                  onChange={(e) => setBookingStatusFilter(e.target.value as 'ALL' | 'Confirmed' | 'Pending DP' | 'Converted to SPK')}
+                  className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
+                >
+                  <option value="ALL">Status: Semua</option>
+                  <option value="Confirmed">Status: Confirmed</option>
+                  <option value="Pending DP">Status: Pending DP</option>
+                  <option value="Converted to SPK">Status: Converted to SPK</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari Kode / Klien / Line..."
+                    className="h-9 pl-8 pr-3 w-full sm:w-64 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="h-9 min-w-[42px] px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] font-bold text-slate-800 flex items-center justify-center">
+                  {filteredBookings.length}
+                </div>
+              </div>
+            </div>
+
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                    <th className="px-4 py-3">Kode Booking</th>
-                    <th className="px-4 py-3">Klien</th>
-                    <th className="px-4 py-3">Artikel / Produk</th>
-                    <th className="px-4 py-3 text-right">Qty</th>
-                    <th className="px-4 py-3">Target Line</th>
-                    <th className="px-4 py-3">Target Kirim</th>
-                    <th className="px-4 py-3">Status</th>
+                  <tr className="bg-[#3B261C] text-white text-xs font-semibold">
+                    <th className="py-3 px-3.5 border-r border-white/15">Kode Booking / Quo</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Klien / Brand</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Artikel / Produk</th>
+                    <th className="py-3 px-3.5 text-right border-r border-white/15">Qty</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Target Line</th>
+                    <th className="py-3 px-3.5 border-r border-white/15">Target Kirim</th>
+                    <th className="py-3 px-3.5 text-center">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-slate-200/80 text-[13px]">
                   {filteredBookings.map((b) => (
-                    <tr key={b.id} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-3 font-bold text-orange-700">{b.bookingCode}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{b.clientName}</td>
-                      <td className="px-4 py-3">
+                    <tr
+                      key={b.id}
+                      className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors"
+                    >
+                      <td className="py-2.5 px-3.5 font-mono font-semibold text-orange-700">
+                        {b.bookingCode}
+                      </td>
+                      <td className="py-2.5 px-3.5 font-semibold text-slate-900">{b.clientName}</td>
+                      <td className="py-2.5 px-3.5">
                         <p className="font-medium text-slate-800">{b.productName}</p>
                         {b.notes && <p className="text-xs text-slate-500">{b.notes}</p>}
                       </td>
-                      <td className="px-4 py-3 text-right font-semibold">{b.qtyPcs} pcs</td>
-                      <td className="px-4 py-3 text-slate-700">{b.targetLine}</td>
-                      <td className="px-4 py-3 text-slate-600">{b.targetDelivery}</td>
-                      <td className="px-4 py-3">
+                      <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-800">
+                        {b.qtyPcs.toLocaleString('id-ID')} pcs
+                      </td>
+                      <td className="py-2.5 px-3.5 text-slate-700">{b.targetLine}</td>
+                      <td className="py-2.5 px-3.5 text-slate-600">{b.targetDelivery}</td>
+                      <td className="py-2.5 px-3.5 text-center">
                         <span
-                          className={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
+                          className={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold border ${
                             b.status === 'Confirmed'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : 'bg-amber-50 text-amber-800 border-amber-200'
                           }`}
                         >
                           {b.status}
@@ -1215,6 +1445,13 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
                       </td>
                     </tr>
                   ))}
+                  {filteredBookings.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="py-10 px-4 text-center text-[13px] text-slate-500">
+                        Belum ada data booking line yang sesuai pencarian.
+                      </td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
