@@ -129,7 +129,7 @@ body {
 
   /* Data Table Headers & Cells */
   .erp-table-th {
-    @apply px-4 py-3 text-left text-xs font-semibold text-slate-600 bg-slate-50 border-b border-slate-200;
+    @apply px-3.5 py-3 text-left text-xs font-semibold text-white bg-[#475569] border-b border-slate-500;
   }
   .erp-table-td {
     @apply px-4 py-3 text-sm text-slate-700 border-b border-slate-100;

@@ -408,7 +408,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-[13px]">
               <thead>
-                <tr className="bg-[#3B261C] text-white text-xs font-semibold select-none">
+                <tr className="bg-[#475569] text-white text-xs font-semibold select-none">
                   <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Code #</th>
                   <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nama Buyer / Owner</th>
                   <th className="py-3 px-3.5 border-r border-white/15">Brand</th>
@@ -895,7 +895,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                   <div className="overflow-x-auto border border-slate-200 rounded-xl">
                     <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="bg-[#3B261C] text-white">
+                        <tr className="bg-[#475569] text-white">
                           <th className="py-2 px-2.5 text-left">Code PO</th>
                           <th className="py-2 px-2.5 text-left">Tanggal</th>
                           <th className="py-2 px-2.5 text-left">Nama Artikel</th>

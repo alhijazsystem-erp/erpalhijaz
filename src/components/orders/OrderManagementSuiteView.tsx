@@ -1044,7 +1044,7 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-[#3B261C] text-white text-xs font-semibold">
+                  <tr className="bg-[#475569] text-white text-xs font-semibold">
                     <th className="py-3 px-3.5 border-r border-white/15">No. SPK / PO</th>
                     <th className="py-3 px-3.5 border-r border-white/15">Klien / Pemesan</th>
                     <th className="py-3 px-3.5 border-r border-white/15">Artikel &amp; Model</th>
@@ -1269,7 +1269,7 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-[#3B261C] text-white text-xs font-semibold">
+                  <tr className="bg-[#475569] text-white text-xs font-semibold">
                     <th className="py-3 px-3.5 border-r border-white/15">Kode Booking / Quo</th>
                     <th className="py-3 px-3.5 border-r border-white/15">Klien / Brand</th>
                     <th className="py-3 px-3.5 border-r border-white/15">Artikel / Produk</th>

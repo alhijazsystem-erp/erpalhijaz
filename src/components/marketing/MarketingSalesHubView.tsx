@@ -557,7 +557,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                 {/* Toolbar ala Accurate + Al Hijaz */}
                 <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="h-9 px-3 rounded-lg bg-[#3B261C] text-white text-[13px] font-semibold inline-flex items-center">
+                    <span className="h-9 px-3 rounded-lg bg-[#475569] text-white text-[13px] font-semibold inline-flex items-center">
                       Order Tracking &amp; Delivery
                     </span>
                     <button
@@ -610,7 +610,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-[#3B261C] text-white text-xs font-semibold">
+                      <tr className="bg-[#475569] text-white text-xs font-semibold">
                         <th className="py-3 px-3.5 text-left border-r border-white/15">PO / Artikel</th>
                         <th className="py-3 px-3.5 text-left border-r border-white/15">Buyer</th>
                         <th className="py-3 px-3.5 text-right border-r border-white/15">Qty PO</th>
@@ -824,7 +824,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="bg-[#3B261C] text-white text-xs font-semibold select-none">
+                    <tr className="bg-[#475569] text-white text-xs font-semibold select-none">
                       <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nomor #</th>
                       <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Tgl Kirim</th>
                       <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
@@ -1047,7 +1047,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-[13px]">
                   <thead>
-                    <tr className="bg-[#3B261C] text-white text-xs font-semibold select-none">
+                    <tr className="bg-[#475569] text-white text-xs font-semibold select-none">
                       <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Nomor PO #</th>
                       <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Deadline Kirim</th>
                       <th className="py-3 px-3.5 border-r border-white/15 whitespace-nowrap">Pelanggan / Buyer</th>
