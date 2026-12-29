@@ -53,6 +53,7 @@ interface FixOrderModalProps {
   onClose: () => void;
   onSave: (nextRec: CommercialFixOrderRecord, notice: string) => void;
   onUpdateSampleStatus?: (orderId: string, nextStatus: 'PENDING' | 'REVISI' | 'ACC') => void;
+  onSendToSample?: (orderId: string) => void;
 }
 
 const ALL_PRESET_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'All Size'] as const;
@@ -77,6 +78,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   onClose,
   onSave,
   onUpdateSampleStatus,
+  onSendToSample,
 }) => {
   const [tab, setTab] = useState<FixOrderTab>(initialTab);
 
@@ -667,11 +669,13 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
               }`}
             >
               2. Sample ({sampleRecord?.sampleCode || 'Belum'}):{' '}
-              {sampleRecord?.buyerStatus === 'ACC'
-                ? 'ACC Buyer ✓'
-                : sampleRecord?.buyerStatus === 'REVISI'
-                  ? 'Revisi Sample'
-                  : 'Proses / Pending'}
+              {!sampleRecord
+                ? 'Belum Dikirim'
+                : sampleRecord.buyerStatus === 'ACC'
+                  ? 'ACC Buyer ✓'
+                  : sampleRecord.buyerStatus === 'REVISI'
+                    ? 'Revisi Sample'
+                    : 'Proses / Pending'}
             </span>
             <span
               className={`px-2 py-0.5 rounded-md font-semibold border ${
@@ -692,7 +696,16 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
               4. Gudang: {draft.fabricStatus === 'LENGKAP' ? 'Bahan Lengkap ✓' : draft.fabricStatus === 'PARSIAL' ? 'Bahan Parsial' : 'Bahan Belum'}
             </span>
           </div>
-          {onUpdateSampleStatus && (
+          {!sampleRecord && onSendToSample ? (
+            <button
+              type="button"
+              onClick={() => onSendToSample(order.id)}
+              className="h-7 px-3 rounded-lg bg-[#C85A28] hover:bg-[#B44D1F] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-2xs"
+            >
+              <Send className="h-3 w-3" />
+              <span>Kirim ke Sample</span>
+            </button>
+          ) : onUpdateSampleStatus && sampleRecord ? (
             <div className="flex items-center gap-1">
               <span className="text-[10px] font-semibold text-slate-500 mr-1">Update Sample:</span>
               {(['PENDING', 'REVISI', 'ACC'] as const).map((st) => (
@@ -714,7 +727,7 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                 </button>
               ))}
             </div>
-          )}
+          ) : null}
         </div>
 
         {/* Content */}

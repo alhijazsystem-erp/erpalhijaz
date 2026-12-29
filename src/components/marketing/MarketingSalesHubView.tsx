@@ -599,27 +599,6 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
         ? { ...item, buyerApproval: 'APPROVED' as QuotationApprovalStatus, convertedToPoCode: newPoCode }
         : item
     );
-    const existingSamples = sopData.samples || [];
-    const hasSample = existingSamples.some((s) => s.orderId === newId);
-    const isRepeatOrder = q.orderNature === 'REPEAT';
-    const newSample: SampleEngineeringRecord = {
-      id: `smp-${Date.now()}`,
-      orderId: newId,
-      sampleCode: `SMP-${newPoCode}`,
-      patternNotes: `Sample otomatis dari Quotation ${q.quotationNo} (${q.articleName})`,
-      revisionCount: 0,
-      salesStatus: isRepeatOrder ? 'ACC' : 'PENDING',
-      buyerStatus: isRepeatOrder ? 'ACC' : 'PENDING',
-      workingHoursPerDay: 8,
-      targetOutputPerDay: 200,
-      selectedLineName: q.bookingLine || 'Line 1',
-      spvProduksiNotes: '',
-      spvLineBriefingDone: false,
-      karuPanelPrepared: false,
-      helperToolsPrepared: false,
-    };
-    const nextSamples = hasSample ? existingSamples : [newSample, ...existingSamples];
-
     setQuotations(updatedQuotations);
     setSelectedOrderId(newId);
 
@@ -631,17 +610,48 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
           ...(sopData.commercialFixOrders || {}),
           [newId]: newFixRec,
         },
-        samples: nextSamples,
         arMonitoringItems: [newAr, ...arItems],
         quotationItems: updatedQuotations,
       },
-      `Quotation ${q.quotationNo} masuk PO (${newPoCode}) & otomatis dibuatkan Sample (${newSample.sampleCode})!`
+      `Quotation ${q.quotationNo} masuk Fix Order (${newPoCode})! Lengkapi detail PO lalu klik Kirim ke Sample.`
     );
     if (onJumpToPoTab) {
       onJumpToPoTab();
     } else {
       setSubTab('po_fix_order');
     }
+  };
+
+  const handleSendPoToSample = (ord: GarmentSopOrder) => {
+    const existingSamples = sopData.samples || [];
+    if (existingSamples.some((s) => s.orderId === ord.id)) {
+      setSaveNotice(`PO ${ord.code} sudah terdaftar di List Sampel.`);
+      return;
+    }
+    const fixRec = sopData.commercialFixOrders?.[ord.id];
+    const newSample: SampleEngineeringRecord = {
+      id: `smp-${Date.now()}`,
+      orderId: ord.id,
+      sampleCode: `SMP-${ord.code}`,
+      patternNotes: `Sample PO ${ord.code} (${ord.productName}) • ${fixRec?.generalNote || ord.cmtNotes || ''}`.trim(),
+      revisionCount: 0,
+      salesStatus: 'PENDING',
+      buyerStatus: 'PENDING',
+      workingHoursPerDay: 8,
+      targetOutputPerDay: ord.estTargetPerDay || 200,
+      selectedLineName: 'Line 1',
+      spvProduksiNotes: '',
+      spvLineBriefingDone: false,
+      karuPanelPrepared: false,
+      helperToolsPrepared: false,
+    };
+    persistSopData(
+      {
+        ...sopData,
+        samples: [newSample, ...existingSamples],
+      },
+      `PO ${ord.code} berhasil dikirim ke List Sampel (${newSample.sampleCode})!`
+    );
   };
 
   return (
@@ -1206,16 +1216,18 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                               ? 'Bahan Parsial'
                               : 'Bahan Belum';
                         const sampleRec = (sopData.samples || []).find((s) => s.orderId === ord.id);
-                        const sampleBadgeText =
-                          sampleRec?.buyerStatus === 'ACC'
+                        const sampleBadgeText = !sampleRec
+                          ? 'Sample: Belum Dikirim'
+                          : sampleRec.buyerStatus === 'ACC'
                             ? 'Sample: ACC ✓'
-                            : sampleRec?.buyerStatus === 'REVISI'
+                            : sampleRec.buyerStatus === 'REVISI'
                               ? 'Sample: Revisi'
-                              : 'Sample: Pending';
-                        const sampleBadgeCls =
-                          sampleRec?.buyerStatus === 'ACC'
+                              : 'Sample: Proses';
+                        const sampleBadgeCls = !sampleRec
+                          ? 'text-slate-400'
+                          : sampleRec.buyerStatus === 'ACC'
                             ? 'text-emerald-700 font-semibold'
-                            : sampleRec?.buyerStatus === 'REVISI'
+                            : sampleRec.buyerStatus === 'REVISI'
                               ? 'text-amber-700 font-semibold'
                               : 'text-sky-700 font-medium';
 
@@ -1277,6 +1289,15 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
 
                             <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
                               <div className="inline-flex items-center justify-end gap-1.5">
+                                {!sampleRec && (
+                                  <button
+                                    type="button"
+                                    onClick={() => handleSendPoToSample(ord)}
+                                    className="h-7 px-2.5 rounded-md bg-[#C85A28] hover:bg-[#B44D1F] text-white text-xs font-semibold cursor-pointer"
+                                  >
+                                    Kirim Sample
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 1 })}
@@ -1525,6 +1546,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
             isSaving={isSaving}
             isOwnerOrAdmin={['owner', 'admin'].includes((currentRole || '').toLowerCase())}
             onClose={() => setFixOrderModal(null)}
+            onSendToSample={() => handleSendPoToSample(modalOrder)}
             onUpdateSampleStatus={(orderId, nextStatus) => {
               const curSamples = sopData.samples || [];
               const exists = curSamples.some((s) => s.orderId === orderId);
