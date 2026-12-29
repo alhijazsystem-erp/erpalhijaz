@@ -3863,6 +3863,7 @@ export default function ArmeyErpMainPage() {
                 onOpenTracking={() => setActiveTab('tracking')}
                 onOpenCalendar={() => setActiveTab('production_calendar')}
                 onOpenContentCreator={() => setActiveTab('content_creator')}
+                onNavigateTab={(tab) => setActiveTab(tab as any)}
               />
             ) : currentRole === 'desain' ? (
               <DesignDedicatedDashboard
@@ -6046,6 +6047,7 @@ export default function ArmeyErpMainPage() {
                 onOpenTracking={() => setActiveTab('mkt_tracking_calendar')}
                 onOpenCalendar={() => setActiveTab('production_calendar')}
                 onOpenContentCreator={() => setActiveTab('content_creator')}
+                onNavigateTab={(tab) => setActiveTab(tab as any)}
               />
             ) : (
             <MarketingDashboard
