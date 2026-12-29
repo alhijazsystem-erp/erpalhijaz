@@ -43,15 +43,6 @@ export function useRealtimeSync({ onSyncTrigger, enabled = true }: UseRealtimeSy
     []
   );
 
-  const forceFastSync = useCallback(async () => {
-    setIsManualSyncing(true);
-    try {
-      await triggerSync(true);
-    } finally {
-      setTimeout(() => setIsManualSyncing(false), 600);
-    }
-  }, [triggerSync]);
-
   const connectSSE = useCallback(() => {
     if (!enabled || typeof window === 'undefined') return;
 
@@ -106,6 +97,18 @@ export function useRealtimeSync({ onSyncTrigger, enabled = true }: UseRealtimeSy
       setStatus('disconnected');
     }
   }, [enabled, triggerSync]);
+
+  const forceFastSync = useCallback(async () => {
+    setIsManualSyncing(true);
+    try {
+      if (!eventSourceRef.current || eventSourceRef.current.readyState === EventSource.CLOSED) {
+        connectSSE();
+      }
+      await triggerSync(true);
+    } finally {
+      setTimeout(() => setIsManualSyncing(false), 600);
+    }
+  }, [connectSSE, triggerSync]);
 
   useEffect(() => {
     if (!enabled) return;
