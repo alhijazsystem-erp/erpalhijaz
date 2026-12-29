@@ -387,6 +387,8 @@ export function getDb(): DatabaseState {
       deletedBoronganIds: Array.isArray(parsed.deletedBoronganIds) ? parsed.deletedBoronganIds : [],
       garmentSopData: parsed.garmentSopData && typeof parsed.garmentSopData === 'object'
         ? {
+            ...INITIAL_GARMENT_SOP_DATA,
+            ...parsed.garmentSopData,
             orders: Array.isArray(parsed.garmentSopData.orders) ? parsed.garmentSopData.orders : INITIAL_GARMENT_SOP_DATA.orders,
             samples: Array.isArray(parsed.garmentSopData.samples) ? parsed.garmentSopData.samples : INITIAL_GARMENT_SOP_DATA.samples,
             activities: Array.isArray(parsed.garmentSopData.activities) ? parsed.garmentSopData.activities : INITIAL_GARMENT_SOP_DATA.activities,
@@ -394,6 +396,28 @@ export function getDb(): DatabaseState {
             hourlyLogs: Array.isArray(parsed.garmentSopData.hourlyLogs) ? parsed.garmentSopData.hourlyLogs : INITIAL_GARMENT_SOP_DATA.hourlyLogs,
             qcPermaks: Array.isArray(parsed.garmentSopData.qcPermaks) ? parsed.garmentSopData.qcPermaks : INITIAL_GARMENT_SOP_DATA.qcPermaks,
             finishingPackings: Array.isArray(parsed.garmentSopData.finishingPackings) ? parsed.garmentSopData.finishingPackings : INITIAL_GARMENT_SOP_DATA.finishingPackings,
+            massProductionDossiers:
+              parsed.garmentSopData.massProductionDossiers && typeof parsed.garmentSopData.massProductionDossiers === 'object'
+                ? parsed.garmentSopData.massProductionDossiers
+                : {},
+            cmtPrepFlows:
+              parsed.garmentSopData.cmtPrepFlows && typeof parsed.garmentSopData.cmtPrepFlows === 'object'
+                ? parsed.garmentSopData.cmtPrepFlows
+                : {},
+            commercialFixOrders:
+              parsed.garmentSopData.commercialFixOrders && typeof parsed.garmentSopData.commercialFixOrders === 'object'
+                ? parsed.garmentSopData.commercialFixOrders
+                : {},
+            buyerProfiles: Array.isArray(parsed.garmentSopData.buyerProfiles) ? parsed.garmentSopData.buyerProfiles : [],
+            brandMasters: Array.isArray(parsed.garmentSopData.brandMasters) ? parsed.garmentSopData.brandMasters : [],
+            supplierProfiles: Array.isArray(parsed.garmentSopData.supplierProfiles) ? parsed.garmentSopData.supplierProfiles : [],
+            arMonitoringItems: Array.isArray(parsed.garmentSopData.arMonitoringItems) ? parsed.garmentSopData.arMonitoringItems : [],
+            quotationItems: Array.isArray(parsed.garmentSopData.quotationItems) ? parsed.garmentSopData.quotationItems : [],
+            styleMasters:
+              parsed.garmentSopData.styleMasters && typeof parsed.garmentSopData.styleMasters === 'object'
+                ? parsed.garmentSopData.styleMasters
+                : {},
+            technicalHppSheets: Array.isArray(parsed.garmentSopData.technicalHppSheets) ? parsed.garmentSopData.technicalHppSheets : [],
             updatedAt: parsed.garmentSopData.updatedAt || INITIAL_GARMENT_SOP_DATA.updatedAt,
           }
         : INITIAL_GARMENT_SOP_DATA,
