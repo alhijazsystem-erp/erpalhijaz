@@ -179,6 +179,8 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
   const [searchQuery, setSearchQuery] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState<'ALL' | 'OPEN' | 'SELESAI'>('ALL');
   const [bookingStatusFilter, setBookingStatusFilter] = useState<'ALL' | 'Confirmed' | 'Pending DP' | 'Converted to SPK'>('ALL');
+  const [sampleStatusFilter, setSampleStatusFilter] = useState<'ALL' | 'ACC' | 'REVISI' | 'PENDING'>('ALL');
+  const [showSamplePanel, setShowSamplePanel] = useState(false);
   const [sopState, setSopState] = useState<GarmentSopStatePayload>(DEFAULT_SOP_STATE);
   const [bookings, setBookings] = useState<BookingRecord[]>(INITIAL_BOOKINGS);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
@@ -468,19 +470,23 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
       const ord = sopState.orders.find((o) => o.id === s.orderId);
       return {
         ...s,
+        sampleCode: s.sampleCode || `SMP-${ord?.code || s.orderId}`,
         spkNumber: ord?.code || s.sampleCode || s.orderId,
         buyerName: ord?.buyerName || '-',
         productName: ord?.productName || '-',
       };
     });
-    if (!q) return list;
-    return list.filter(
-      (s) =>
+    return list.filter((s) => {
+      if (sampleStatusFilter !== 'ALL' && s.buyerStatus !== sampleStatusFilter) return false;
+      if (!q) return true;
+      return (
+        (s.sampleCode || '').toLowerCase().includes(q) ||
         s.spkNumber.toLowerCase().includes(q) ||
         s.buyerName.toLowerCase().includes(q) ||
         s.productName.toLowerCase().includes(q)
-    );
-  }, [sopState, searchQuery]);
+      );
+    });
+  }, [sopState, searchQuery, sampleStatusFilter]);
 
   const handleAddBooking = (e: React.FormEvent) => {
     e.preventDefault();
@@ -1583,9 +1589,9 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
         </div>
       )}
 
-      {/* 5. SAMPLE LIST + SAMPLE ENGINEERING & KALKULATOR BALANCING */}
+      {/* 5. SAMPLE LIST (Accurate Clean Table Style) */}
       {activeSection === 'om_sample_list' && (
-        <div className="space-y-5">
+        <div className="space-y-4">
           {sopNotice && (
             <div className="px-4 py-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium flex items-center gap-2 print:hidden">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
@@ -1593,64 +1599,133 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
             </div>
           )}
 
-          <SampleEngineeringBalancingPanel
-            sopState={sopState}
-            onPersistSopState={persistSopState}
-          />
+          {showSamplePanel && (
+            <SampleEngineeringBalancingPanel
+              sopState={sopState}
+              onPersistSopState={persistSopState}
+            />
+          )}
 
-          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs print:hidden">
-            <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70">
-              <h2 className="text-sm font-bold text-slate-900">Ringkasan Daftar Sample &amp; Status ACC</h2>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs text-[13px] print:hidden">
+            {/* Toolbar ala Accurate */}
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowSamplePanel((v) => !v)}
+                  className="h-9 px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="h-4 w-4" />
+                  {showSamplePanel ? 'Tutup Form Sample' : 'Input / Kelola Sample'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    triggerOrderMgmtRefresh();
+                    setSopNotice('Daftar Sample disinkronkan ulang');
+                    setTimeout(() => setSopNotice(null), 2200);
+                  }}
+                  title="Refresh List Sampel"
+                  className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </button>
+                <select
+                  value={sampleStatusFilter}
+                  onChange={(e) => setSampleStatusFilter(e.target.value as 'ALL' | 'ACC' | 'REVISI' | 'PENDING')}
+                  className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
+                >
+                  <option value="ALL">Status: Semua</option>
+                  <option value="ACC">Status: ACC Buyer</option>
+                  <option value="REVISI">Status: Revisi</option>
+                  <option value="PENDING">Status: Pending</option>
+                </select>
+              </div>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari Kode / SPK / Buyer..."
+                    className="h-9 pl-8 pr-3 w-full sm:w-64 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="h-9 min-w-[42px] px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] font-bold text-slate-800 flex items-center justify-center">
+                  {sampleRows.length}
+                </div>
+              </div>
             </div>
+
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table className="w-full text-left border-collapse text-[13px]">
                 <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase tracking-wider">
-                    <th className="px-4 py-3">SPK / Order</th>
-                    <th className="px-4 py-3">Buyer</th>
-                    <th className="px-4 py-3">Artikel</th>
-                    <th className="px-4 py-3">Line / Catatan</th>
-                    <th className="px-4 py-3 text-right">Target / Hari</th>
-                    <th className="px-4 py-3 text-right">Revisi</th>
-                    <th className="px-4 py-3">Approval Buyer</th>
-                    <th className="px-4 py-3">Approval Sales</th>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                    <th className="py-3 px-3.5 border-r border-slate-200">Kode Sample</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">No. SPK / PO</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Buyer</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Artikel / Produk</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Line / Catatan</th>
+                    <th className="py-3 px-3.5 text-right border-r border-slate-200">Target / Hari</th>
+                    <th className="py-3 px-3.5 text-right border-r border-slate-200">Revisi</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Approval Buyer</th>
+                    <th className="py-3 px-3.5 text-center">Approval Sales</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
+                <tbody className="divide-y divide-slate-200/80 text-[13px]">
                   {sampleRows.map((s) => (
-                    <tr key={s.id} className="hover:bg-slate-50/80">
-                      <td className="px-4 py-3 font-bold text-orange-700">{s.spkNumber}</td>
-                      <td className="px-4 py-3 font-semibold text-slate-900">{s.buyerName}</td>
-                      <td className="px-4 py-3 text-slate-800">{s.productName}</td>
-                      <td className="px-4 py-3 text-slate-700">{s.selectedLineName || s.patternNotes || '-'}</td>
-                      <td className="px-4 py-3 text-right font-semibold">{s.targetOutputPerDay} pcs</td>
-                      <td className="px-4 py-3 text-right font-semibold text-slate-600">{s.revisionCount}x</td>
-                      <td className="px-4 py-3">
+                    <tr
+                      key={s.id}
+                      onClick={() => setShowSamplePanel(true)}
+                      className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 cursor-pointer transition-colors"
+                    >
+                      <td className="py-2.5 px-3.5 font-mono font-semibold text-slate-900">
+                        {s.sampleCode}
+                      </td>
+                      <td className="py-2.5 px-3.5 font-mono font-semibold text-orange-700">
+                        {s.spkNumber}
+                      </td>
+                      <td className="py-2.5 px-3.5 font-semibold text-slate-900">{s.buyerName}</td>
+                      <td className="py-2.5 px-3.5 text-slate-800">{s.productName}</td>
+                      <td className="py-2.5 px-3.5 text-slate-700">{s.selectedLineName || s.patternNotes || '-'}</td>
+                      <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-800">
+                        {s.targetOutputPerDay} pcs
+                      </td>
+                      <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-600">
+                        {s.revisionCount}x
+                      </td>
+                      <td className="py-2.5 px-3.5">
                         <span
-                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-semibold ${
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${
                             s.buyerStatus === 'ACC'
-                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                              : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : s.buyerStatus === 'REVISI'
+                              ? 'bg-amber-50 text-amber-800 border-amber-200'
+                              : 'bg-slate-100 text-slate-700 border-slate-200'
                           }`}
                         >
                           {s.buyerStatus === 'ACC' ? (
                             <>
-                              <CheckCircle2 className="h-3.5 w-3.5" /> ACC Buyer
+                              <CheckCircle2 className="h-3 w-3" /> ACC Buyer
                             </>
                           ) : (
                             <>
-                              <Clock className="h-3.5 w-3.5" /> {s.buyerStatus}
+                              <Clock className="h-3 w-3" /> {s.buyerStatus}
                             </>
                           )}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-slate-600">{s.salesStatus}</td>
+                      <td className="py-2.5 px-3.5 text-center text-slate-700 font-medium">
+                        {s.salesStatus}
+                      </td>
                     </tr>
                   ))}
                   {sampleRows.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="px-4 py-10 text-center text-sm text-slate-500">
-                        Belum ada data sample di SOP Garment. Silakan input melalui role Bagian Sample atau form di atas.
+                      <td colSpan={9} className="py-10 px-4 text-center text-[13px] text-slate-500">
+                        Belum ada data sample yang sesuai pencarian. Klik &quot;Input / Kelola Sample&quot; untuk menambahkan.
                       </td>
                     </tr>
                   )}
