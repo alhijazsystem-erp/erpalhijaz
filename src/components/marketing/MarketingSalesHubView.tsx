@@ -387,6 +387,40 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     );
   };
 
+  const handleBuyerAcceptRevisedPrice = (q: QuotationWaitingListItem) => {
+    const agreedPrice = Number(q.ownerRevisedPrice) || Number(q.unitPrice) || 0;
+    const nowIso = new Date().toISOString();
+    const nextRev = (q.revisionNo || 1) + 1;
+    const nextQuotations = quotations.map((item) =>
+      item.id === q.id
+        ? {
+            ...item,
+            unitPrice: agreedPrice,
+            ownerApprovalStatus: 'WAITING_OWNER' as const,
+            buyerApproval: 'APPROVED' as QuotationApprovalStatus,
+            revisionNo: nextRev,
+            revisionReason: `Buyer DEAL harga revisi Owner (${formatRupiah(agreedPrice)}/pcs)`,
+            revisionHistory: [
+              ...(item.revisionHistory || []),
+              {
+                rev: nextRev,
+                date: nowIso,
+                unitPrice: agreedPrice,
+                estimatedQty: item.estimatedQty,
+                note: `Buyer setuju harga revisi Owner (${formatRupiah(agreedPrice)}/pcs)`,
+              },
+            ],
+            updatedAt: nowIso,
+          }
+        : item
+    );
+    setQuotations(nextQuotations);
+    persistSopData(
+      { ...sopData, quotationItems: nextQuotations },
+      `Buyer DEAL ${formatRupiah(agreedPrice)}/pcs untuk ${q.quotationNo}! Notifikasi dikirim ke Owner untuk ACC & masuk Fix Order.`
+    );
+  };
+
   const handleOwnerQuickDecision = (
     q: QuotationWaitingListItem,
     decision: 'APPROVED_OWNER' | 'REJECTED_OWNER'
@@ -1004,6 +1038,15 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                         Tolak
                                       </button>
                                     </>
+                                  ) : ownerSt === 'REVISE_PRICE_OWNER' && q.ownerRevisedPrice ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleBuyerAcceptRevisedPrice(q)}
+                                      className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                      title="Buyer setuju harga revisi Owner — update harga & kirim notifikasi ke Owner"
+                                    >
+                                      Buyer Deal ({formatRupiah(q.ownerRevisedPrice)})
+                                    </button>
                                   ) : ownerSt !== 'WAITING_OWNER' ? (
                                     <button
                                       type="button"
