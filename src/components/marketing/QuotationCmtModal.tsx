@@ -1965,25 +1965,26 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
           </div>
 
           <div className="flex items-center gap-2">
-            {step < 4 && (
+            {step < 4 ? (
               <button
                 type="button"
                 onClick={() => setStep((s) => (s + 1) as WizardStep)}
-                className="h-9 px-4 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors"
+                className="h-9 px-5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer shadow-xs transition-colors"
               >
                 <span>{step === 3 ? 'Output Form CMT' : 'Selanjutnya'}</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </button>
+            ) : (
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleSubmitSave}
+                className="h-9 px-5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs transition-colors"
+              >
+                <Check className="h-4 w-4" />
+                <span>Simpan ke Database</span>
+              </button>
             )}
-            <button
-              type="button"
-              disabled={isSaving}
-              onClick={handleSubmitSave}
-              className="h-9 px-5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 shadow-xs transition-colors"
-            >
-              <Check className="h-4 w-4" />
-              <span>Simpan ke Database</span>
-            </button>
           </div>
         </div>
       </div>
