@@ -1021,41 +1021,44 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                   PDF
                                 </button>
                                 {q.convertedToPoCode ? null : (q.orderNature || 'NEW') === 'NEW' && ownerSt !== 'APPROVED_OWNER' ? (
-                                  isOwnerOnly ? (
-                                    <>
+                                  <>
+                                    {ownerSt === 'REVISE_PRICE_OWNER' && q.ownerRevisedPrice && (
                                       <button
                                         type="button"
-                                        onClick={() => handleOwnerQuickDecision(q, 'APPROVED_OWNER')}
-                                        className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                        onClick={() => handleBuyerAcceptRevisedPrice(q)}
+                                        className="h-7 px-2.5 rounded-md bg-[#C85A28] hover:bg-[#B44D1F] text-white text-xs font-semibold cursor-pointer"
+                                        title="Buyer setuju harga revisi Owner — update harga & kirim notifikasi ke Owner"
                                       >
-                                        ACC
+                                        Buyer Deal ({formatRupiah(q.ownerRevisedPrice)})
                                       </button>
+                                    )}
+                                    {isOwnerOnly ? (
+                                      <>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOwnerQuickDecision(q, 'APPROVED_OWNER')}
+                                          className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                        >
+                                          ACC
+                                        </button>
+                                        <button
+                                          type="button"
+                                          onClick={() => handleOwnerQuickDecision(q, 'REJECTED_OWNER')}
+                                          className="h-7 px-2.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer"
+                                        >
+                                          Tolak
+                                        </button>
+                                      </>
+                                    ) : ownerSt !== 'REVISE_PRICE_OWNER' && ownerSt !== 'WAITING_OWNER' ? (
                                       <button
                                         type="button"
-                                        onClick={() => handleOwnerQuickDecision(q, 'REJECTED_OWNER')}
-                                        className="h-7 px-2.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold cursor-pointer"
+                                        onClick={() => handleRequestOwnerApproval(q)}
+                                        className="h-7 px-2.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
                                       >
-                                        Tolak
+                                        Ajukan
                                       </button>
-                                    </>
-                                  ) : ownerSt === 'REVISE_PRICE_OWNER' && q.ownerRevisedPrice ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleBuyerAcceptRevisedPrice(q)}
-                                      className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
-                                      title="Buyer setuju harga revisi Owner — update harga & kirim notifikasi ke Owner"
-                                    >
-                                      Buyer Deal ({formatRupiah(q.ownerRevisedPrice)})
-                                    </button>
-                                  ) : ownerSt !== 'WAITING_OWNER' ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => handleRequestOwnerApproval(q)}
-                                      className="h-7 px-2.5 rounded-md bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold cursor-pointer"
-                                    >
-                                      Ajukan
-                                    </button>
-                                  ) : null
+                                    ) : null}
+                                  </>
                                 ) : (
                                   <button
                                     type="button"
