@@ -114,6 +114,7 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
   const [selectedSupplierId, setSelectedSupplierId] = useState<string>(suppliers[0]?.id || '');
   const [search, setSearch] = useState('');
   const [buyerPriorityFilter, setBuyerPriorityFilter] = useState<'ALL' | 'PRIORITY' | 'REGULAR'>('ALL');
+  const [arStatusFilter, setArStatusFilter] = useState<'ALL' | 'PAID' | 'OVERDUE' | 'PARTIAL' | 'NOT_YET_DUE'>('ALL');
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
   const [newBrandInput, setNewBrandInput] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -1534,44 +1535,95 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
             </div>
           </div>
 
-          <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h3 className="text-sm font-bold text-slate-900">Monitoring Pembayaran Customer &amp; AR Aging</h3>
-                <p className="text-[11px] text-slate-500">
-                  Pantau Invoice, DP, Sisa Tagihan (Outstanding), Jatuh Tempo (Overdue), &amp; Target Penagihan.
-                </p>
+          <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs text-[13px]">
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleAddArItem}
+                  className="h-9 px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                >
+                  <Plus className="h-4 w-4" /> Tambah Invoice AR
+                </button>
+                <select
+                  value={arStatusFilter}
+                  onChange={(e) => setArStatusFilter(e.target.value as 'ALL' | 'PAID' | 'OVERDUE' | 'PARTIAL' | 'NOT_YET_DUE')}
+                  className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
+                >
+                  <option value="ALL">Status: Semua</option>
+                  <option value="PAID">Status: PAID</option>
+                  <option value="PARTIAL">Status: PARTIAL</option>
+                  <option value="OVERDUE">Status: OVERDUE</option>
+                  <option value="NOT_YET_DUE">Status: NOT YET DUE</option>
+                </select>
               </div>
-              <button
-                type="button"
-                onClick={handleAddArItem}
-                className="h-9 px-3.5 rounded-xl bg-[#2A1810] text-white font-bold flex items-center gap-1.5 cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" /> Tambah Invoice AR
-              </button>
+
+              <div className="flex items-center gap-2 w-full sm:w-auto">
+                <div className="relative flex-1 sm:flex-initial">
+                  <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Cari Invoice / PO / Buyer..."
+                    className="h-9 pl-8 pr-3 w-full sm:w-64 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-500"
+                  />
+                </div>
+                <div className="h-9 min-w-[42px] px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] font-bold text-slate-800 flex items-center justify-center">
+                  {arItems.filter((ar) => {
+                    const st = computeArStatus(ar);
+                    if (arStatusFilter === 'PAID' && st !== 'PAID') return false;
+                    if (arStatusFilter === 'OVERDUE' && st !== 'OVERDUE') return false;
+                    if (arStatusFilter === 'PARTIAL' && st !== 'PARTIAL') return false;
+                    if (arStatusFilter === 'NOT_YET_DUE' && st !== 'NOT_YET_DUE') return false;
+                    const q = search.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (ar.invoiceNumber || '').toLowerCase().includes(q) ||
+                      (ar.codePo || '').toLowerCase().includes(q) ||
+                      (ar.buyerName || '').toLowerCase().includes(q)
+                    );
+                  }).length}
+                </div>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-xs border-collapse">
+              <table className="w-full text-[13px] border-collapse">
                 <thead>
-                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                    <th className="p-2 text-left">No. Invoice</th>
-                    <th className="p-2 text-left">Code PO</th>
-                    <th className="p-2 text-left">Buyer / Brand</th>
-                    <th className="p-2 text-right">Total Invoice (Rp)</th>
-                    <th className="p-2 text-right">Paid / DP (Rp)</th>
-                    <th className="p-2 text-right">Outstanding</th>
-                    <th className="p-2 text-left">Jatuh Tempo</th>
-                    <th className="p-2 text-center">Status</th>
-                    <th className="p-2 text-center">Hapus</th>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                    <th className="py-3 px-3 text-left border-r border-slate-200">No. Invoice</th>
+                    <th className="py-3 px-3 text-left border-r border-slate-200">Code PO</th>
+                    <th className="py-3 px-3 text-left border-r border-slate-200">Buyer / Brand</th>
+                    <th className="py-3 px-3 text-right border-r border-slate-200">Total Invoice (Rp)</th>
+                    <th className="py-3 px-3 text-right border-r border-slate-200">Paid / DP (Rp)</th>
+                    <th className="py-3 px-3 text-right border-r border-slate-200">Outstanding</th>
+                    <th className="py-3 px-3 text-left border-r border-slate-200">Jatuh Tempo</th>
+                    <th className="py-3 px-3 text-center border-r border-slate-200">Status</th>
+                    <th className="py-3 px-3 text-center">Hapus</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {arItems.map((ar) => {
+                <tbody className="divide-y divide-slate-200/80 text-[13px]">
+                  {arItems
+                    .filter((ar) => {
+                      const st = computeArStatus(ar);
+                      if (arStatusFilter === 'PAID' && st !== 'PAID') return false;
+                      if (arStatusFilter === 'OVERDUE' && st !== 'OVERDUE') return false;
+                      if (arStatusFilter === 'PARTIAL' && st !== 'PARTIAL') return false;
+                      if (arStatusFilter === 'NOT_YET_DUE' && st !== 'NOT_YET_DUE') return false;
+                      const q = search.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        (ar.invoiceNumber || '').toLowerCase().includes(q) ||
+                        (ar.codePo || '').toLowerCase().includes(q) ||
+                        (ar.buyerName || '').toLowerCase().includes(q)
+                      );
+                    })
+                    .map((ar) => {
                     const status = computeArStatus(ar);
                     const outstanding = Math.max(0, (ar.totalInvoice || 0) - (ar.paidDp || 0));
                     return (
-                      <tr key={ar.id} className="hover:bg-slate-50">
+                      <tr key={ar.id} className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors">
                         <td className="p-1.5">
                           <input
                             type="text"

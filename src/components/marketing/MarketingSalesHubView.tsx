@@ -95,6 +95,8 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
   const [poStatusFilter, setPoStatusFilter] = useState<'ALL' | 'DRAFT' | 'LOCKED'>('ALL');
   const [trackingSearch, setTrackingSearch] = useState('');
   const [trackingStatusFilter, setTrackingStatusFilter] = useState<'ALL' | 'PROSES' | 'SELESAI'>('ALL');
+  const [arPnlSearch, setArPnlSearch] = useState('');
+  const [arPnlMarginFilter, setArPnlMarginFilter] = useState<'ALL' | 'PROFIT' | 'LOSS'>('ALL');
   const [fixOrderModal, setFixOrderModal] = useState<{
     orderId: string;
     initialTab: 1 | 2 | 3 | 4 | 5 | 6;
@@ -295,6 +297,21 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       );
     });
   }, [orderPipelines, trackingSearch, trackingStatusFilter]);
+
+  const filteredArPnlOrders = useMemo(() => {
+    const qLower = arPnlSearch.trim().toLowerCase();
+    return orderPipelines.filter((p) => {
+      if (arPnlMarginFilter === 'PROFIT' && p.estProfit < 0) return false;
+      if (arPnlMarginFilter === 'LOSS' && p.estProfit >= 0) return false;
+      if (!qLower) return true;
+      return (
+        (p.order.code || '').toLowerCase().includes(qLower) ||
+        (p.order.buyerName || '').toLowerCase().includes(qLower) ||
+        (p.order.productName || '').toLowerCase().includes(qLower) ||
+        (p.fixRec?.brandName || '').toLowerCase().includes(qLower)
+      );
+    });
+  }, [orderPipelines, arPnlSearch, arPnlMarginFilter]);
 
   const buyerProfiles = useMemo(
     () =>
@@ -1202,48 +1219,125 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
           {/* 5. MONITORING AR & HISTORI P&L PER PO */}
           {subTab === 'ar_pnl' && (
             <div className="space-y-4">
-              <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="h-4 w-4 text-orange-600" />
-                  <div>
-                    <h2 className="text-sm sm:text-base font-bold text-slate-900">
-                      Histori Transaksi Customer &amp; Estimasi P&amp;L per PO
-                    </h2>
-                    <p className="text-[11px] text-slate-500">
-                      Perbandingan Nilai Kontrak PO vs Estimasi HPP &amp; Margin Laba per PO / Customer.
-                    </p>
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs text-[13px]">
+                {/* Toolbar ala Accurate */}
+                <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="h-9 px-3 rounded-lg bg-slate-100 text-slate-800 border border-slate-300 text-[13px] font-semibold inline-flex items-center gap-1.5">
+                      <TrendingUp className="h-4 w-4 text-orange-600" />
+                      Estimasi P&amp;L per PO
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        fetch(`/api/garment-sop?t=${Date.now()}`, { cache: 'no-store' })
+                          .then((res) => (res.ok ? res.json() : null))
+                          .then((json) => {
+                            if (json?.success && json?.data) {
+                              setSopData(json.data);
+                              setSaveNotice('Data P&L PO & AR diperbarui dari server');
+                              setTimeout(() => setSaveNotice(null), 2200);
+                            }
+                          })
+                          .catch(() => {});
+                      }}
+                      title="Refresh Data P&L"
+                      className="h-9 w-9 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center cursor-pointer transition-colors"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </button>
+                    <select
+                      value={arPnlMarginFilter}
+                      onChange={(e) => setArPnlMarginFilter(e.target.value as 'ALL' | 'PROFIT' | 'LOSS')}
+                      className="h-9 px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-700 font-medium focus:outline-none focus:border-orange-500 cursor-pointer"
+                    >
+                      <option value="ALL">Margin: Semua</option>
+                      <option value="PROFIT">Margin: Profit (+)</option>
+                      <option value="LOSS">Margin: Minus (-)</option>
+                    </select>
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                    <div className="relative flex-1 sm:flex-initial">
+                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={arPnlSearch}
+                        onChange={(e) => setArPnlSearch(e.target.value)}
+                        placeholder="Cari Code PO / Buyer / Artikel..."
+                        className="h-9 pl-8 pr-3 w-full sm:w-64 rounded-lg border border-slate-200 bg-white text-[13px] text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-orange-500"
+                      />
+                    </div>
+                    <div className="h-9 min-w-[42px] px-2.5 rounded-lg border border-slate-200 bg-white text-[13px] font-bold text-slate-800 flex items-center justify-center">
+                      {filteredArPnlOrders.length}
+                    </div>
                   </div>
                 </div>
+
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs border-collapse">
+                  <table className="w-full text-[13px] border-collapse">
                     <thead>
-                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
-                        <th className="p-2.5 text-left">Code PO</th>
-                        <th className="p-2.5 text-left">Buyer / Artikel</th>
-                        <th className="p-2.5 text-right">Qty</th>
-                        <th className="p-2.5 text-right">Nilai PO</th>
-                        <th className="p-2.5 text-right">Est. HPP Total</th>
-                        <th className="p-2.5 text-right">Est. Profit</th>
-                        <th className="p-2.5 text-right">Margin</th>
+                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                        <th className="py-3 px-3.5 text-left border-r border-slate-200">Code PO</th>
+                        <th className="py-3 px-3.5 text-left border-r border-slate-200">Buyer / Artikel</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Qty</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Nilai PO</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Est. HPP Total</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Est. Profit</th>
+                        <th className="py-3 px-3.5 text-right border-r border-slate-200">Margin</th>
+                        <th className="py-3 px-3.5 text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {orderPipelines.map((p) => (
-                        <tr key={p.order.id} className="hover:bg-slate-50">
-                          <td className="p-2.5 font-mono font-bold text-slate-900">{p.order.code}</td>
-                          <td className="p-2.5">
-                            <div className="font-semibold text-slate-800">{p.order.buyerName}</div>
-                            <div className="text-[11px] text-slate-500">{p.order.productName}</div>
+                    <tbody className="divide-y divide-slate-200/80 text-[13px]">
+                      {filteredArPnlOrders.map((p) => (
+                        <tr
+                          key={p.order.id}
+                          className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors"
+                        >
+                          <td className="py-2.5 px-3.5 font-mono font-semibold text-orange-700 whitespace-nowrap">
+                            {p.order.code}
                           </td>
-                          <td className="p-2.5 text-right font-mono">{p.order.estimatedQty.toLocaleString('id-ID')}</td>
-                          <td className="p-2.5 text-right font-mono font-bold">{formatRupiah(p.poValue)}</td>
-                          <td className="p-2.5 text-right font-mono text-slate-600">{formatRupiah(p.estHppTotal)}</td>
-                          <td className={`p-2.5 text-right font-mono font-bold ${p.estProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                          <td className="py-2.5 px-3.5">
+                            <div className="font-semibold text-slate-900">{p.order.buyerName}</div>
+                            <div className="text-xs text-slate-500">{p.order.productName}</div>
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-800">
+                            {p.order.estimatedQty.toLocaleString('id-ID')}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-900">
+                            {formatRupiah(p.poValue)}
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right font-mono text-slate-600">
+                            {formatRupiah(p.estHppTotal)}
+                          </td>
+                          <td
+                            className={`py-2.5 px-3.5 text-right font-mono font-bold ${
+                              p.estProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'
+                            }`}
+                          >
                             {formatRupiah(p.estProfit)}
                           </td>
-                          <td className="p-2.5 text-right font-mono font-bold">{p.marginPct}%</td>
+                          <td className="py-2.5 px-3.5 text-right font-mono font-bold text-slate-800">
+                            {p.marginPct}%
+                          </td>
+                          <td className="py-2.5 px-3.5 text-right whitespace-nowrap">
+                            <button
+                              type="button"
+                              onClick={() => setFixOrderModal({ orderId: p.order.id, initialTab: 1 })}
+                              className="h-7 px-2.5 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium cursor-pointer"
+                            >
+                              Buka PO
+                            </button>
+                          </td>
                         </tr>
                       ))}
+                      {filteredArPnlOrders.length === 0 && (
+                        <tr>
+                          <td colSpan={8} className="py-10 px-4 text-center text-[13px] text-slate-500">
+                            Tidak ada data P&amp;L PO yang sesuai filter.
+                          </td>
+                        </tr>
+                      )}
                     </tbody>
                   </table>
                 </div>
