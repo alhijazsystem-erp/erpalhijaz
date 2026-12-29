@@ -24,6 +24,7 @@ import {
   GarmentSopOrder,
   GarmentSopStatePayload,
   INITIAL_GARMENT_SOP_DATA,
+  SampleEngineeringRecord,
 } from '@/lib/garmentSopTypes';
 import {
   CommercialBrandMaster,
@@ -598,6 +599,27 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
         ? { ...item, buyerApproval: 'APPROVED' as QuotationApprovalStatus, convertedToPoCode: newPoCode }
         : item
     );
+    const existingSamples = sopData.samples || [];
+    const hasSample = existingSamples.some((s) => s.orderId === newId);
+    const isRepeatOrder = q.orderNature === 'REPEAT';
+    const newSample: SampleEngineeringRecord = {
+      id: `smp-${Date.now()}`,
+      orderId: newId,
+      sampleCode: `SMP-${newPoCode}`,
+      patternNotes: `Sample otomatis dari Quotation ${q.quotationNo} (${q.articleName})`,
+      revisionCount: 0,
+      salesStatus: isRepeatOrder ? 'ACC' : 'PENDING',
+      buyerStatus: isRepeatOrder ? 'ACC' : 'PENDING',
+      workingHoursPerDay: 8,
+      targetOutputPerDay: 200,
+      selectedLineName: q.bookingLine || 'Line 1',
+      spvProduksiNotes: '',
+      spvLineBriefingDone: false,
+      karuPanelPrepared: false,
+      helperToolsPrepared: false,
+    };
+    const nextSamples = hasSample ? existingSamples : [newSample, ...existingSamples];
+
     setQuotations(updatedQuotations);
     setSelectedOrderId(newId);
 
@@ -609,10 +631,11 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
           ...(sopData.commercialFixOrders || {}),
           [newId]: newFixRec,
         },
+        samples: nextSamples,
         arMonitoringItems: [newAr, ...arItems],
         quotationItems: updatedQuotations,
       },
-      `Quotation ${q.quotationNo} dikonversi menjadi Fix Order ${newPoCode}!`
+      `Quotation ${q.quotationNo} masuk PO (${newPoCode}) & otomatis dibuatkan Sample (${newSample.sampleCode})!`
     );
     if (onJumpToPoTab) {
       onJumpToPoTab();
@@ -1182,6 +1205,19 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                             : fixRec?.fabricStatus === 'PARSIAL'
                               ? 'Bahan Parsial'
                               : 'Bahan Belum';
+                        const sampleRec = (sopData.samples || []).find((s) => s.orderId === ord.id);
+                        const sampleBadgeText =
+                          sampleRec?.buyerStatus === 'ACC'
+                            ? 'Sample: ACC ✓'
+                            : sampleRec?.buyerStatus === 'REVISI'
+                              ? 'Sample: Revisi'
+                              : 'Sample: Pending';
+                        const sampleBadgeCls =
+                          sampleRec?.buyerStatus === 'ACC'
+                            ? 'text-emerald-700 font-semibold'
+                            : sampleRec?.buyerStatus === 'REVISI'
+                              ? 'text-amber-700 font-semibold'
+                              : 'text-sky-700 font-medium';
 
                         return (
                           <tr
@@ -1223,7 +1259,8 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                             </td>
 
                             <td className="py-2.5 px-3.5 whitespace-nowrap text-xs text-slate-600">
-                              {dpLabel} &bull; {fabricLabel}
+                              <div>{dpLabel} &bull; {fabricLabel}</div>
+                              <div className={sampleBadgeCls}>{sampleBadgeText}</div>
                             </td>
 
                             <td className="py-2.5 px-3.5 whitespace-nowrap">
@@ -1477,15 +1514,55 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
             q.convertedToPoCode === modalOrder.code ||
             (fixRec?.quotationRefNo && q.quotationNo === fixRec.quotationRefNo)
         );
+        const modalSample = (sopData.samples || []).find((s) => s.orderId === modalOrder.id);
         return (
           <FixOrderModal
             order={modalOrder}
             record={fixRec}
             sourceQuotation={linkedQuotation}
+            sampleRecord={modalSample}
             initialTab={fixOrderModal.initialTab}
             isSaving={isSaving}
             isOwnerOrAdmin={['owner', 'admin'].includes((currentRole || '').toLowerCase())}
             onClose={() => setFixOrderModal(null)}
+            onUpdateSampleStatus={(orderId, nextStatus) => {
+              const curSamples = sopData.samples || [];
+              const exists = curSamples.some((s) => s.orderId === orderId);
+              const nextSamples: SampleEngineeringRecord[] = exists
+                ? curSamples.map((s) =>
+                    s.orderId === orderId
+                      ? {
+                          ...s,
+                          salesStatus: nextStatus,
+                          buyerStatus: nextStatus,
+                          revisionCount: nextStatus === 'REVISI' ? (s.revisionCount || 0) + 1 : s.revisionCount,
+                        }
+                      : s
+                  )
+                : [
+                    {
+                      id: `smp-${Date.now()}`,
+                      orderId,
+                      sampleCode: `SMP-${modalOrder.code}`,
+                      patternNotes: `Sample PO ${modalOrder.code}`,
+                      revisionCount: nextStatus === 'REVISI' ? 1 : 0,
+                      salesStatus: nextStatus,
+                      buyerStatus: nextStatus,
+                      workingHoursPerDay: 8,
+                      targetOutputPerDay: modalOrder.estTargetPerDay || 200,
+                      selectedLineName: 'Line 1',
+                      spvProduksiNotes: '',
+                      spvLineBriefingDone: false,
+                      karuPanelPrepared: false,
+                      helperToolsPrepared: false,
+                    },
+                    ...curSamples,
+                  ];
+              persistSopData(
+                { ...sopData, samples: nextSamples },
+                `Status Sample ${modalOrder.code} diperbarui menjadi ${nextStatus}!`
+              );
+            }}
             onSave={(nextRec, notice) => {
               persistSopData(
                 {

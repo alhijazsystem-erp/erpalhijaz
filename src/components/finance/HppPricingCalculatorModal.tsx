@@ -56,7 +56,7 @@ import {
   KonveksiHppCalculationResult
 } from '@/lib/hppService';
 import { getStoredProductTypes } from '@/lib/catalogService';
-import { GarmentSopOrder } from '@/lib/garmentSopTypes';
+import { GarmentSopOrder, SampleEngineeringRecord } from '@/lib/garmentSopTypes';
 import {
   CommercialFixOrderRecord,
   createInitialCommercialFixOrder,
@@ -585,10 +585,30 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
             updatedAt: nowIso,
           };
 
+          const existingSamples: SampleEngineeringRecord[] = Array.isArray(sopData.samples) ? sopData.samples : [];
+          const isRepeat = targetQ.orderNature === 'REPEAT';
+          const newSample: SampleEngineeringRecord = {
+            id: `smp-${Date.now()}`,
+            orderId: newId,
+            sampleCode: `SMP-${finalPoCode}`,
+            patternNotes: `Sample otomatis dari Quotation ${targetQ.quotationNo} (${targetQ.articleName})`,
+            revisionCount: 0,
+            salesStatus: isRepeat ? 'ACC' : 'PENDING',
+            buyerStatus: isRepeat ? 'ACC' : 'PENDING',
+            workingHoursPerDay: 8,
+            targetOutputPerDay: sewingMode === 'LINE' ? lineTargetOutput : 200,
+            selectedLineName: targetQ.bookingLine || 'Line 1',
+            spvProduksiNotes: '',
+            spvLineBriefingDone: false,
+            karuPanelPrepared: false,
+            helperToolsPrepared: false,
+          };
+
           updatedPayload = {
             ...updatedPayload,
             orders: [newOrder, ...existingOrders],
             commercialFixOrders: { ...(sopData.commercialFixOrders || {}), [newId]: newFixRec },
+            samples: [newSample, ...existingSamples],
             arMonitoringItems: [newAr, ...existingAr],
           };
         }

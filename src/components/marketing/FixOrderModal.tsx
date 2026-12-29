@@ -30,7 +30,7 @@ import {
   Undo2,
   Redo2,
 } from 'lucide-react';
-import { GarmentSopOrder } from '@/lib/garmentSopTypes';
+import { GarmentSopOrder, SampleEngineeringRecord } from '@/lib/garmentSopTypes';
 import { QuotationWaitingListItem } from '@/lib/commercialMasterTypes';
 import {
   ColorSizeMatrixRow,
@@ -46,11 +46,13 @@ interface FixOrderModalProps {
   order: GarmentSopOrder;
   record?: CommercialFixOrderRecord;
   sourceQuotation?: QuotationWaitingListItem;
+  sampleRecord?: SampleEngineeringRecord;
   initialTab?: FixOrderTab;
   isSaving?: boolean;
   isOwnerOrAdmin?: boolean;
   onClose: () => void;
   onSave: (nextRec: CommercialFixOrderRecord, notice: string) => void;
+  onUpdateSampleStatus?: (orderId: string, nextStatus: 'PENDING' | 'REVISI' | 'ACC') => void;
 }
 
 const ALL_PRESET_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '3XL', 'All Size'] as const;
@@ -68,11 +70,13 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   order,
   record,
   sourceQuotation,
+  sampleRecord,
   initialTab = 1,
   isSaving = false,
   isOwnerOrAdmin = false,
   onClose,
   onSave,
+  onUpdateSampleStatus,
 }) => {
   const [tab, setTab] = useState<FixOrderTab>(initialTab);
 
@@ -565,11 +569,11 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
   };
 
   const tabs: Array<{ id: FixOrderTab; label: string; icon: React.ReactNode }> = [
-    { id: 1, label: '1. Ringkasan PO', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
-    { id: 2, label: '2. Matrix Warna × Size', icon: <Layers className="h-3.5 w-3.5" /> },
-    { id: 3, label: '3. Spesifikasi & Sketsa', icon: <MapPin className="h-3.5 w-3.5" /> },
-    { id: 4, label: '4. Aksesoris & Kritikal', icon: <Package className="h-3.5 w-3.5" /> },
-    { id: 5, label: '5. DP, Bahan & PPIC', icon: <Wallet className="h-3.5 w-3.5" /> },
+    { id: 1, label: '1. Ringkasan PO (MD)', icon: <ClipboardCheck className="h-3.5 w-3.5" /> },
+    { id: 2, label: '2. Matrix Warna × Size (MD)', icon: <Layers className="h-3.5 w-3.5" /> },
+    { id: 3, label: '3. Spec & Sketsa (MD/Pola)', icon: <MapPin className="h-3.5 w-3.5" /> },
+    { id: 4, label: '4. Aksesoris & Kritikal (MD)', icon: <Package className="h-3.5 w-3.5" /> },
+    { id: 5, label: '5. DP, Bahan & PPIC (Keu/Gudang)', icon: <Wallet className="h-3.5 w-3.5" /> },
     { id: 6, label: '6. Output PO (A4)', icon: <FileText className="h-3.5 w-3.5" /> },
   ];
 
@@ -636,6 +640,81 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
               </button>
             );
           })}
+        </div>
+
+        {/* Gerbang Kesiapan Produksi Masal (Standar Garment Lintas Divisi) */}
+        <div className="bg-[#FAF8F5] border-b border-slate-200 px-5 sm:px-6 py-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-[#2A1810] uppercase tracking-wider text-[10px]">
+              Gerbang Produksi Masal:
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md font-semibold border ${
+                isLocked
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-white text-slate-700 border-slate-200'
+              }`}
+            >
+              1. MD/Spec: {isLocked ? 'Fix ✓' : 'Draft'}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md font-semibold border ${
+                sampleRecord?.buyerStatus === 'ACC'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : sampleRecord?.buyerStatus === 'REVISI'
+                    ? 'bg-amber-50 text-amber-800 border-amber-200'
+                    : 'bg-sky-50 text-sky-800 border-sky-200'
+              }`}
+            >
+              2. Sample ({sampleRecord?.sampleCode || 'Belum'}):{' '}
+              {sampleRecord?.buyerStatus === 'ACC'
+                ? 'ACC Buyer ✓'
+                : sampleRecord?.buyerStatus === 'REVISI'
+                  ? 'Revisi Sample'
+                  : 'Proses / Pending'}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md font-semibold border ${
+                draft.dpStatus === 'LUNAS' || draft.dpStatus === 'DP_MASUK'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-white text-slate-600 border-slate-200'
+              }`}
+            >
+              3. Keuangan: {draft.dpStatus === 'LUNAS' ? 'Lunas ✓' : draft.dpStatus === 'DP_MASUK' ? 'DP Masuk ✓' : 'Belum DP'}
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-md font-semibold border ${
+                draft.fabricStatus === 'LENGKAP'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-white text-slate-600 border-slate-200'
+              }`}
+            >
+              4. Gudang: {draft.fabricStatus === 'LENGKAP' ? 'Bahan Lengkap ✓' : draft.fabricStatus === 'PARSIAL' ? 'Bahan Parsial' : 'Bahan Belum'}
+            </span>
+          </div>
+          {onUpdateSampleStatus && (
+            <div className="flex items-center gap-1">
+              <span className="text-[10px] font-semibold text-slate-500 mr-1">Update Sample:</span>
+              {(['PENDING', 'REVISI', 'ACC'] as const).map((st) => (
+                <button
+                  key={st}
+                  type="button"
+                  onClick={() => onUpdateSampleStatus(order.id, st)}
+                  className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer transition-colors ${
+                    (sampleRecord?.buyerStatus || 'PENDING') === st
+                      ? st === 'ACC'
+                        ? 'bg-emerald-600 text-white border-emerald-600'
+                        : st === 'REVISI'
+                          ? 'bg-amber-600 text-white border-amber-600'
+                          : 'bg-[#2A1810] text-white border-[#2A1810]'
+                      : 'bg-white text-slate-600 border-slate-300 hover:bg-slate-100'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* Content */}
