@@ -126,6 +126,16 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
       minPricePerPcs: initialItem.minPricePerPcs ?? 0,
       sizeBreakdown: sb,
       customSizes: defaultSizes,
+      colorMatrix:
+        initialItem.colorMatrix && initialItem.colorMatrix.length > 0
+          ? initialItem.colorMatrix
+          : [
+              {
+                id: 'cm-1',
+                colorName: initialItem.colorBreakdown || '',
+                sizes: Object.fromEntries(defaultSizes.map((s) => [s.label, Number(s.qty) || 0])),
+              },
+            ],
       extraArticles: initialItem.extraArticles || [],
       detailPhotos:
         initialItem.detailPhotos && initialItem.detailPhotos.length > 0
@@ -197,6 +207,33 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     () => (draft.customSizes || []).reduce((sum, s) => sum + (Number(s.qty) || 0), 0),
     [draft.customSizes]
   );
+
+  const syncMatrixDraft = (
+    nextMatrix: { id: string; colorName: string; sizes: Record<string, number> }[],
+    nextSizesList: QuotationSizeEntry[]
+  ) => {
+    const updatedSizes = nextSizesList.map((sz) => ({
+      ...sz,
+      qty: nextMatrix.reduce((sum, row) => sum + (Number(row.sizes?.[sz.label]) || 0), 0),
+    }));
+    const grandTotal = updatedSizes.reduce((sum, s) => sum + (Number(s.qty) || 0), 0);
+    const colorSummary = nextMatrix
+      .filter((r) => r.colorName.trim())
+      .map((r) => {
+        const rowSum = updatedSizes.reduce((sum, s) => sum + (Number(r.sizes?.[s.label]) || 0), 0);
+        return rowSum > 0 ? `${r.colorName.trim()} (${rowSum})` : r.colorName.trim();
+      })
+      .join(', ');
+
+    setDraft((p) => ({
+      ...p,
+      colorMatrix: nextMatrix,
+      customSizes: updatedSizes,
+      colorBreakdown: colorSummary || p.colorBreakdown,
+      estimatedQty: grandTotal > 0 ? grandTotal : p.estimatedQty,
+      updatedAt: new Date().toISOString(),
+    }));
+  };
 
   const isBelowMinPrice =
     (Number(draft.minPricePerPcs) || 0) > 0 &&
@@ -1081,108 +1118,187 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                   </div>
                 </div>
 
-                {/* Warna, Size Dinamis, Foto */}
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-3 border-t border-slate-100">
-                  <div className="md:col-span-4">
-                    <label className="block text-xs font-medium text-slate-600 mb-1.5">
-                      Jumlah Order Warna
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Contoh: Black (400), Sage (500)"
-                      value={draft.colorBreakdown}
-                      onChange={(e) => setDraft((p) => ({ ...p, colorBreakdown: e.target.value }))}
-                      className={INPUT_BASE}
-                    />
-                  </div>
-
-                  <div className="md:col-span-5 space-y-2">
-                    <label className="block text-xs font-medium text-slate-600">
-                      Size Breakdown{' '}
-                      <span className="text-slate-400">
-                        (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
-                      </span>
-                    </label>
-                    <div className="flex flex-wrap gap-1.5">
-                      {(draft.customSizes || []).map((sz) => (
-                        <div
-                          key={sz.id}
-                          className="inline-flex items-center bg-slate-50 border border-slate-200 rounded-lg px-2 py-1 gap-1.5"
-                        >
-                          <span className="text-[11px] font-semibold text-slate-700">
-                            {sz.label}
-                          </span>
-                          <input
-                            type="number"
-                            min={0}
-                            value={sz.qty}
-                            onChange={(e) =>
-                              setDraft((p) => ({
-                                ...p,
-                                customSizes: (p.customSizes || []).map((x) =>
-                                  x.id === sz.id ? { ...x, qty: Number(e.target.value) || 0 } : x
-                                ),
-                              }))
-                            }
-                            className="w-12 h-6 px-1 rounded-md bg-white border border-slate-200 text-right font-mono font-semibold text-xs text-slate-800"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setDraft((p) => ({
-                                ...p,
-                                customSizes: (p.customSizes || []).filter((x) => x.id !== sz.id),
-                              }))
-                            }
-                            className="text-slate-400 hover:text-rose-600 text-xs font-bold cursor-pointer"
-                          >
-                            &times;
-                          </button>
-                        </div>
-                      ))}
+                {/* Matrix Rincian Warna × Size + Foto */}
+                <div className="pt-3 border-t border-slate-100 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-slate-800">
+                        Rincian Order Warna &times; Size{' '}
+                        <span className="text-orange-700 font-bold">
+                          (Total: {sizeTotal.toLocaleString('id-ID')} Pcs)
+                        </span>
+                      </label>
+                      <p className="text-[11px] text-slate-500">
+                        Isi qty per warna dan ukuran agar jelas setiap warna dapat size apa saja.
+                      </p>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <input
                         type="text"
-                        placeholder="Tambah size (3XL, 4XL, All Size)..."
+                        placeholder="Tambah size (3XL, 4XL)..."
                         value={newSizeLabel}
                         onChange={(e) => setNewSizeLabel(e.target.value)}
                         onKeyDown={(e) => {
                           if (e.key === 'Enter' && newSizeLabel.trim()) {
                             e.preventDefault();
                             const lbl = newSizeLabel.trim().toUpperCase();
-                            setDraft((p) => ({
-                              ...p,
-                              customSizes: [
-                                ...(p.customSizes || []),
+                            const currentSizes = draft.customSizes || [];
+                            if (!currentSizes.some((s) => s.label.toUpperCase() === lbl)) {
+                              syncMatrixDraft(draft.colorMatrix || [], [
+                                ...currentSizes,
                                 { id: `sz-${Date.now()}`, label: lbl, qty: 0 },
-                              ],
-                            }));
+                              ]);
+                            }
                             setNewSizeLabel('');
                           }
                         }}
-                        className="flex-1 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-hidden"
+                        className="w-36 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-hidden"
                       />
                       <button
                         type="button"
                         onClick={() => {
                           if (!newSizeLabel.trim()) return;
                           const lbl = newSizeLabel.trim().toUpperCase();
-                          setDraft((p) => ({
-                            ...p,
-                            customSizes: [
-                              ...(p.customSizes || []),
+                          const currentSizes = draft.customSizes || [];
+                          if (!currentSizes.some((s) => s.label.toUpperCase() === lbl)) {
+                            syncMatrixDraft(draft.colorMatrix || [], [
+                              ...currentSizes,
                               { id: `sz-${Date.now()}`, label: lbl, qty: 0 },
-                            ],
-                          }));
+                            ]);
+                          }
                           setNewSizeLabel('');
                         }}
                         className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs flex items-center gap-1 cursor-pointer shrink-0"
                       >
                         <Plus className="h-3 w-3" /> Size
                       </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextMatrix = [
+                            ...(draft.colorMatrix || []),
+                            { id: `cm-${Date.now()}`, colorName: '', sizes: {} },
+                          ];
+                          syncMatrixDraft(nextMatrix, draft.customSizes || []);
+                        }}
+                        className="h-8 px-3 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white font-semibold text-xs flex items-center gap-1 cursor-pointer shrink-0"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Warna
+                      </button>
                     </div>
                   </div>
+
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 font-semibold">
+                          <th className="py-2 px-2.5 border-r border-slate-200 min-w-[140px]">Warna</th>
+                          {(draft.customSizes || []).map((sz) => (
+                            <th key={sz.id} className="py-2 px-1.5 border-r border-slate-200 text-center min-w-[66px]">
+                              <div className="inline-flex items-center gap-1">
+                                <span>{sz.label}</span>
+                                {(draft.customSizes || []).length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextSizes = (draft.customSizes || []).filter((x) => x.id !== sz.id);
+                                      syncMatrixDraft(draft.colorMatrix || [], nextSizes);
+                                    }}
+                                    title={`Hapus kolom ${sz.label}`}
+                                    className="text-slate-400 hover:text-rose-600 font-bold cursor-pointer"
+                                  >
+                                    &times;
+                                  </button>
+                                )}
+                              </div>
+                            </th>
+                          ))}
+                          <th className="py-2 px-2.5 border-r border-slate-200 text-right w-20">Total</th>
+                          <th className="py-2 px-1.5 text-center w-9"></th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200/80">
+                        {(draft.colorMatrix || []).map((row) => {
+                          const rowSum = (draft.customSizes || []).reduce(
+                            (sum, s) => sum + (Number(row.sizes?.[s.label]) || 0),
+                            0
+                          );
+                          return (
+                            <tr key={row.id} className="even:bg-slate-50/60 divide-x divide-slate-200/80">
+                              <td className="p-1.5">
+                                <input
+                                  type="text"
+                                  placeholder="Contoh: Hitam, Sage..."
+                                  value={row.colorName}
+                                  onChange={(e) => {
+                                    const nextMatrix = (draft.colorMatrix || []).map((r) =>
+                                      r.id === row.id ? { ...r, colorName: e.target.value } : r
+                                    );
+                                    syncMatrixDraft(nextMatrix, draft.customSizes || []);
+                                  }}
+                                  className="w-full h-7 px-2 rounded-md border border-slate-200 bg-white text-xs font-medium text-slate-800"
+                                />
+                              </td>
+                              {(draft.customSizes || []).map((sz) => (
+                                <td key={sz.id} className="p-1">
+                                  <input
+                                    type="number"
+                                    min={0}
+                                    value={row.sizes?.[sz.label] ?? 0}
+                                    onChange={(e) => {
+                                      const val = Number(e.target.value) || 0;
+                                      const nextMatrix = (draft.colorMatrix || []).map((r) =>
+                                        r.id === row.id
+                                          ? { ...r, sizes: { ...(r.sizes || {}), [sz.label]: val } }
+                                          : r
+                                      );
+                                      syncMatrixDraft(nextMatrix, draft.customSizes || []);
+                                    }}
+                                    className="w-full h-7 px-1 rounded-md border border-slate-200 bg-white text-right font-mono font-semibold text-xs text-slate-800"
+                                  />
+                                </td>
+                              ))}
+                              <td className="py-1.5 px-2.5 text-right font-mono font-bold text-slate-900 bg-slate-50/70">
+                                {rowSum.toLocaleString('id-ID')}
+                              </td>
+                              <td className="p-1 text-center">
+                                {(draft.colorMatrix || []).length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextMatrix = (draft.colorMatrix || []).filter((r) => r.id !== row.id);
+                                      syncMatrixDraft(nextMatrix, draft.customSizes || []);
+                                    }}
+                                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                    title="Hapus warna"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-slate-100/90 border-t border-slate-300 font-bold text-slate-800 divide-x divide-slate-200">
+                          <td className="py-2 px-2.5">Total per Size</td>
+                          {(draft.customSizes || []).map((sz) => (
+                            <td key={sz.id} className="py-2 px-1.5 text-right font-mono">
+                              {(Number(sz.qty) || 0).toLocaleString('id-ID')}
+                            </td>
+                          ))}
+                          <td className="py-2 px-2.5 text-right font-mono text-orange-700">
+                            {sizeTotal.toLocaleString('id-ID')}
+                          </td>
+                          <td></td>
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 pt-2">
 
                   <div className="md:col-span-3">
                     <label className="block text-xs font-medium text-slate-600 mb-1.5">
@@ -1545,6 +1661,45 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     ))}
                   </tbody>
                 </table>
+
+                {draft.colorMatrix && draft.colorMatrix.some((r) => r.colorName.trim()) && (
+                  <div className="mb-3">
+                    <div className="sec-bar bg-slate-200 font-bold px-2 py-1 text-[11px] mb-1">
+                      Rincian Warna &times; Size
+                    </div>
+                    <table className="w-full border-collapse border border-slate-700 text-[10px]">
+                      <thead>
+                        <tr className="bg-slate-100">
+                          <th className="border border-slate-700 p-1 text-left">Warna</th>
+                          {activeSizesList.map((s) => (
+                            <th key={s.id} className="border border-slate-700 p-1 text-center">{s.label}</th>
+                          ))}
+                          <th className="border border-slate-700 p-1 text-right">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {draft.colorMatrix
+                          .filter((r) => r.colorName.trim())
+                          .map((r) => {
+                            const rSum = activeSizesList.reduce((sum, s) => sum + (Number(r.sizes?.[s.label]) || 0), 0);
+                            return (
+                              <tr key={r.id}>
+                                <td className="border border-slate-700 p-1 font-semibold">{r.colorName}</td>
+                                {activeSizesList.map((s) => (
+                                  <td key={s.id} className="border border-slate-700 p-1 text-center font-mono">
+                                    {Number(r.sizes?.[s.label]) || 0}
+                                  </td>
+                                ))}
+                                <td className="border border-slate-700 p-1 text-right font-mono font-bold">
+                                  {rSum}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
                 <div className="meta-notes text-[11px] mb-3 px-1 space-y-0.5">
                   {draft.colorBreakdown && (

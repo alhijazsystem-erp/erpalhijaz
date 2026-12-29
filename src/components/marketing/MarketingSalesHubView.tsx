@@ -476,22 +476,40 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       quotationRefNo: q.quotationNo,
       activeSizeColumns: activeFromQuo.length > 0 ? activeFromQuo : ['S', 'M', 'L', 'XL', 'XXL'],
       customSizeLabels: extraCustomLabels,
-      colorSizeMatrix: [
-        {
-          id: `clr-${Date.now()}`,
-          colorName: q.colorBreakdown || 'Sesuai PO',
-          S: getQuoSizeQty('S', Number(sb?.S) || 0),
-          M: getQuoSizeQty('M', Number(sb?.M) || 0),
-          L: getQuoSizeQty('L', Number(sb?.L) || 0),
-          XL: getQuoSizeQty('XL', Number(sb?.XL) || 0),
-          XXL: getQuoSizeQty('XXL', Number(sb?.XXL) || 0),
-          customSizes: Object.fromEntries(
-            quoSizes
-              .filter((c) => c.label.trim() && !['S', 'M', 'L', 'XL', 'XXL'].includes(c.label.trim()))
-              .map((c) => [c.label.trim(), Number(c.qty) || 0])
-          ),
-        },
-      ],
+      colorSizeMatrix:
+        q.colorMatrix && q.colorMatrix.length > 0
+          ? q.colorMatrix
+              .filter((r) => r.colorName.trim() || Object.values(r.sizes || {}).some((v) => Number(v) > 0))
+              .map((r, idx) => ({
+                id: `clr-${Date.now()}-${idx}`,
+                colorName: r.colorName.trim() || q.colorBreakdown || 'Sesuai PO',
+                S: Number(r.sizes?.S) || 0,
+                M: Number(r.sizes?.M) || 0,
+                L: Number(r.sizes?.L) || 0,
+                XL: Number(r.sizes?.XL) || 0,
+                XXL: Number(r.sizes?.XXL) || 0,
+                customSizes: Object.fromEntries(
+                  Object.entries(r.sizes || {}).filter(
+                    ([lbl]) => !['S', 'M', 'L', 'XL', 'XXL'].includes(lbl)
+                  )
+                ),
+              }))
+          : [
+              {
+                id: `clr-${Date.now()}`,
+                colorName: q.colorBreakdown || 'Sesuai PO',
+                S: getQuoSizeQty('S', Number(sb?.S) || 0),
+                M: getQuoSizeQty('M', Number(sb?.M) || 0),
+                L: getQuoSizeQty('L', Number(sb?.L) || 0),
+                XL: getQuoSizeQty('XL', Number(sb?.XL) || 0),
+                XXL: getQuoSizeQty('XXL', Number(sb?.XXL) || 0),
+                customSizes: Object.fromEntries(
+                  quoSizes
+                    .filter((c) => c.label.trim() && !['S', 'M', 'L', 'XL', 'XXL'].includes(c.label.trim()))
+                    .map((c) => [c.label.trim(), Number(c.qty) || 0])
+                ),
+              },
+            ],
       ...(hasSizeBreakdown
         ? {
             targetQty: {

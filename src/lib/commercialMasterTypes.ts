@@ -299,6 +299,12 @@ export interface QuotationSizeEntry {
   qty: number;
 }
 
+export interface QuotationColorMatrixRow {
+  id: string;
+  colorName: string;
+  sizes: Record<string, number>;
+}
+
 export interface QuotationWaitingListItem {
   id: string;
   quotationNo: string;
@@ -324,6 +330,7 @@ export interface QuotationWaitingListItem {
   estimatedQty: number;
   sizeBreakdown?: { S: number; M: number; L: number; XL: number; XXL: number };
   customSizes?: QuotationSizeEntry[];
+  colorMatrix?: QuotationColorMatrixRow[];
   extraArticles?: QuotationArticleRow[];
   colorBreakdown: string;
   bookingLine: string;
