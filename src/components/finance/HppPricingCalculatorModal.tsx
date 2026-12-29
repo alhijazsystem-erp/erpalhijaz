@@ -649,65 +649,36 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 p-2 sm:p-4 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="relative w-full max-w-6xl rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[96vh]">
+      <div className="relative w-full max-w-[1220px] rounded-3xl bg-white shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[96vh]">
         
         {/* Header Modal */}
-        <div className="bg-white border-b border-slate-200 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-slate-900 text-white shadow-xs">
+        <div className="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#131629] text-white shadow-xs">
               <Calculator className="h-5 w-5" />
             </div>
-            <div>
+            <div className="min-w-0">
               <h2 className="text-base font-black tracking-tight text-slate-900 flex items-center gap-2 flex-wrap">
                 <span>Kalkulator HPP, Harga Jual &amp; Profit</span>
                 <span className="rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold px-2.5 py-0.5">
                   SOP Min. Margin 20%
                 </span>
               </h2>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-500 truncate">
                 Semua biaya di panel kiri dihitung per 1 pcs baju, lalu otomatis dikalikan Qty order di simulasi kanan.
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Tabs Selector */}
-            <div className="bg-slate-100 border border-slate-200 rounded-xl p-1 flex items-center gap-1 text-xs font-bold">
-              <button
-                type="button"
-                onClick={() => setActiveTab('CALCULATOR')}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'CALCULATOR' ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Calculator className="h-3.5 w-3.5" />
-                <span>Kalkulator HPP &amp; Jual</span>
-              </button>
-
-              {isOwnerOrAdmin && (
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('HPP_MASTER')}
-                  className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
-                    activeTab === 'HPP_MASTER' ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <DollarSign className="h-3.5 w-3.5" />
-                  <span>Master Data HPP</span>
-                </button>
-              )}
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('COMMISSIONS')}
-                className={`px-3 py-1.5 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 ${
-                  activeTab === 'COMMISSIONS' ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <Award className="h-3.5 w-3.5" />
-                <span>Rekap Komisi</span>
-              </button>
-            </div>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setActiveTab('CALCULATOR')}
+              className="px-3.5 py-2 rounded-xl bg-[#131629] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Calculator className="h-3.5 w-3.5" />
+              <span>Kalkulator HPP &amp; Jual</span>
+            </button>
 
             <button
               type="button"
@@ -886,11 +857,11 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
             )}
 
             {/* Grid Utama 2 Kolom: Kiri (3 Kategori Biaya HPP) | Kanan (Struktur Harga Jual & Hasil) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            <div className="grid grid-cols-1 lg:grid-cols-[1.14fr_1fr] gap-5 items-start">
               {/* ============================================================ */}
               {/* KOLOM KIRI: 3 KELOMPOK BIAYA HPP DETAIL                      */}
               {/* ============================================================ */}
-              <div className="lg:col-span-7 space-y-4">
+              <div className="space-y-4 min-w-0">
                 {/* 1. BIAYA BAHAN BAKU & KAIN (PER 1 PCS) */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3.5">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
@@ -1481,7 +1452,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
               {/* ============================================================ */}
               {/* KOLOM KANAN: STRUKTUR HARGA JUAL, SIMULASI & RINCIAN MODAL   */}
               {/* ============================================================ */}
-              <div className="lg:col-span-5 space-y-4">
+              <div className="space-y-4 min-w-0">
                 {/* 4. STRUKTUR HARGA JUAL */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
                   <div className="flex items-center justify-between border-b border-slate-100 pb-2">
@@ -1726,52 +1697,70 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       <span>A. BAHAN BAKU, KAIN &amp; AKSESORIS</span>
                       <span className="font-mono">{formatRupiah(calcResult.subtotalDirectMaterial * orderQuantity)}</span>
                     </div>
-                    <div className="px-1 space-y-1.5 text-[11px]">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <span className="font-semibold text-slate-800">Kain Utama: {fabricName}</span>
+                    <div className="px-1 space-y-2 text-[11px]">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <span className="font-semibold text-slate-800 block truncate">Kain Utama: {fabricName}</span>
                           <span className="text-slate-400 block text-[10px]">
                             Total {(fabricNeedPerPcs * orderQuantity).toFixed(1)} {fabricUnit} &bull; {orderQuantity} pcs &times; {formatRupiah(fabricCost)}
                           </span>
                         </div>
-                        <span className="font-mono font-bold text-slate-900">{formatRupiah(fabricCost * orderQuantity)}</span>
+                        <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(fabricCost * orderQuantity)}</span>
                       </div>
                       {showFuring && furingTotalCost > 0 && (
-                        <div className="flex items-start justify-between">
-                          <span className="font-semibold text-slate-800">Furing: {furingName}</span>
-                          <span className="font-mono font-bold text-slate-900">{formatRupiah(furingTotalCost * orderQuantity)}</span>
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="font-semibold text-slate-800 truncate">Furing: {furingName}</span>
+                          <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(furingTotalCost * orderQuantity)}</span>
                         </div>
                       )}
                       {interliningCost > 0 && (
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <span className="font-semibold text-slate-800">Kain Keras / Trikot (Kerah &amp; Manset)</span>
-                            <span className="text-slate-400 block text-[10px]">{orderQuantity} pcs &times; {formatRupiah(interliningCost)}</span>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-semibold text-slate-800 block truncate">Kain Keras / Trikot (Kerah &amp; Manset)</span>
+                            <span className="text-slate-400 block text-[10px]">
+                              Est. &plusmn;{(orderQuantity * 0.15).toFixed(1)} m &bull; {orderQuantity} pcs &times; {formatRupiah(interliningCost)}
+                            </span>
                           </div>
-                          <span className="font-mono font-bold text-slate-900">{formatRupiah(interliningCost * orderQuantity)}</span>
+                          <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(interliningCost * orderQuantity)}</span>
                         </div>
                       )}
                       {accessoryItems.map((item) => {
+                        const totalNeeded = Math.round((Number(item.qtyPerPcs) || 0) * orderQuantity);
                         const rowOrderTotal = Math.round((Number(item.qtyPerPcs) || 0) * (Number(item.unitPrice) || 0)) * orderQuantity;
+                        const packChip =
+                          item.packType === 'gross'
+                            ? `${(totalNeeded / 144).toFixed(1).replace('.', ',')} Gross (${Math.ceil(totalNeeded / 144) * 144} pcs)`
+                            : item.packType === 'cones_jahit' || item.packType === 'cones_obras'
+                              ? `${Math.max(1, Math.ceil(orderQuantity / 24))} Pack Cones`
+                              : `${Math.ceil(totalNeeded / 12)} Lusin (${Math.ceil(totalNeeded / 12) * 12} pcs)`;
+                        const subNote =
+                          item.packType === 'gross'
+                            ? `Butuh ${totalNeeded} pcs -> ${(totalNeeded / 144).toFixed(2).replace('.', ',')} Gross (1 Gross = 144 pcs)`
+                            : `${totalNeeded} ${item.unit} × ${formatRupiah(item.unitPrice)}`;
                         return (
-                          <div key={`recap-${item.id}`} className="flex items-start justify-between">
-                            <div>
-                              <span className="font-semibold text-slate-800">{item.name}</span>
+                          <div key={`recap-${item.id}`} className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-semibold text-slate-800">{item.name}</span>
+                                <span className="rounded-md bg-purple-100 text-purple-700 font-bold text-[9px] px-1.5 py-0.5 whitespace-nowrap">
+                                  {packChip}
+                                </span>
+                              </div>
                               <span className="text-slate-400 block text-[10px]">
-                                {(Number(item.qtyPerPcs) || 0) * orderQuantity} {item.unit} &times; {formatRupiah(item.unitPrice)}
+                                {subNote}
                               </span>
                             </div>
-                            <span className="font-mono font-bold text-slate-900">{formatRupiah(rowOrderTotal)}</span>
+                            <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(rowOrderTotal)}</span>
                           </div>
                         );
                       })}
                       {wasteRejectCost > 0 && (
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <span className="font-semibold text-slate-800">Toleransi Susut / Reject Kain</span>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <span className="font-semibold text-slate-800 block truncate">Toleransi Susut / Reject Kain</span>
                             <span className="text-slate-400 block text-[10px]">{orderQuantity} pcs &times; {formatRupiah(wasteRejectCost)}</span>
                           </div>
-                          <span className="font-mono font-bold text-slate-900">{formatRupiah(wasteRejectCost * orderQuantity)}</span>
+                          <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(wasteRejectCost * orderQuantity)}</span>
                         </div>
                       )}
                     </div>
@@ -1806,12 +1795,12 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   </div>
 
                   {/* B. ONGKOS PRODUKSI */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between font-bold text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-                      <span>B. ONGKOS PRODUKSI &amp; JASA WORKSHOP</span>
-                      <span className="font-mono">{formatRupiah(calcResult.subtotalVariableCost * orderQuantity)}</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 font-bold text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                      <span className="truncate">B. ONGKOS PRODUKSI &amp; JASA WORKSHOP</span>
+                      <span className="font-mono whitespace-nowrap shrink-0">{formatRupiah(calcResult.subtotalVariableCost * orderQuantity)}</span>
                     </div>
-                    <div className="px-1 space-y-1 text-[11px]">
+                    <div className="px-1 space-y-1.5 text-[11px]">
                       {[
                         { label: 'Upah Potong (Cutting)', unit: cuttingCost },
                         { label: 'Upah Jahit (Rakit Pola)', unit: sewingCost },
@@ -1823,10 +1812,10 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       ]
                         .filter((r) => r.unit > 0)
                         .map((r) => (
-                          <div key={r.label} className="flex items-center justify-between text-slate-700">
-                            <span>{r.label}</span>
-                            <span className="font-mono">
-                              <span className="text-slate-400 mr-1.5">{orderQuantity} &times; {formatRupiah(r.unit)} =</span>
+                          <div key={r.label} className="flex items-center justify-between gap-2 text-slate-700">
+                            <span className="truncate">{r.label}</span>
+                            <span className="font-mono whitespace-nowrap shrink-0">
+                              <span className="text-slate-400 mr-1">{orderQuantity} &times; {formatRupiah(r.unit)} =</span>
                               <b className="text-slate-900">{formatRupiah(r.unit * orderQuantity)}</b>
                             </span>
                           </div>
@@ -1835,12 +1824,12 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   </div>
 
                   {/* C. ALOKASI OVERHEAD */}
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between font-bold text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-lg">
-                      <span>C. ALOKASI OVERHEAD &amp; FIX COST</span>
-                      <span className="font-mono">{formatRupiah(calcResult.subtotalFixedOverhead * orderQuantity)}</span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 font-bold text-slate-900 bg-slate-100 px-2.5 py-1.5 rounded-lg">
+                      <span className="truncate">C. ALOKASI OVERHEAD &amp; FIX COST</span>
+                      <span className="font-mono whitespace-nowrap shrink-0">{formatRupiah(calcResult.subtotalFixedOverhead * orderQuantity)}</span>
                     </div>
-                    <div className="px-1 space-y-1 text-[11px]">
+                    <div className="px-1 space-y-1.5 text-[11px]">
                       {[
                         { label: 'Manajemen & Admin Kantor', unit: managementCost },
                         { label: 'Listrik, Air & Utilitas Workshop', unit: electricityCost },
@@ -1849,10 +1838,10 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       ]
                         .filter((r) => r.unit > 0)
                         .map((r) => (
-                          <div key={r.label} className="flex items-center justify-between text-slate-700">
-                            <span>{r.label}</span>
-                            <span className="font-mono">
-                              <span className="text-slate-400 mr-1.5">{orderQuantity} &times; {formatRupiah(r.unit)} =</span>
+                          <div key={r.label} className="flex items-center justify-between gap-2 text-slate-700">
+                            <span className="truncate">{r.label}</span>
+                            <span className="font-mono whitespace-nowrap shrink-0">
+                              <span className="text-slate-400 mr-1">{orderQuantity} &times; {formatRupiah(r.unit)} =</span>
                               <b className="text-slate-900">{formatRupiah(r.unit * orderQuantity)}</b>
                             </span>
                           </div>
