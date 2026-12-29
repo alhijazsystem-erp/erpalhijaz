@@ -109,6 +109,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
             { id: 'sz-L', label: 'L', qty: sb.L || 0 },
             { id: 'sz-XL', label: 'XL', qty: sb.XL || 0 },
             { id: 'sz-XXL', label: 'XXL', qty: sb.XXL || 0 },
+            { id: 'sz-ALL', label: 'All Size', qty: 0 },
           ];
     return {
       ...initialItem,

@@ -449,7 +449,20 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     const baseFix = createInitialCommercialFixOrder(newOrder);
     const cmtAgree = q.cmtAgreement;
     const sb = q.sizeBreakdown;
-    const hasSizeBreakdown = sb && sb.S + sb.M + sb.L + sb.XL + sb.XXL > 0;
+    const quoSizes = q.customSizes || [];
+    const getQuoSizeQty = (lbl: string, fallback = 0) => {
+      const found = quoSizes.find((c) => c.label.trim().toLowerCase() === lbl.toLowerCase());
+      return found ? Number(found.qty) || 0 : fallback;
+    };
+    const allSizeQty = getQuoSizeQty('All Size', 0);
+    const activeFromQuo = quoSizes
+      .filter((c) => (Number(c.qty) || 0) > 0 && c.label.trim())
+      .map((c) => c.label.trim());
+    const extraCustomLabels = quoSizes
+      .map((c) => c.label.trim())
+      .filter((lbl) => lbl && !['S', 'M', 'L', 'XL', 'XXL'].includes(lbl));
+    const hasSizeBreakdown =
+      (sb && sb.S + sb.M + sb.L + sb.XL + sb.XXL > 0) || allSizeQty > 0 || activeFromQuo.length > 0;
 
     const newFixRec: CommercialFixOrderRecord = {
       ...baseFix,
@@ -461,30 +474,33 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
       offerRevisionNo: q.revisionNo || 1,
       productDetailPhotos: q.detailPhotos && q.detailPhotos.length > 0 ? q.detailPhotos : q.photoUrl ? [q.photoUrl] : [],
       quotationRefNo: q.quotationNo,
-      customSizeLabels: (q.customSizes || []).map((c) => c.label),
+      activeSizeColumns: activeFromQuo.length > 0 ? activeFromQuo : ['S', 'M', 'L', 'XL', 'XXL'],
+      customSizeLabels: extraCustomLabels,
       colorSizeMatrix: [
         {
           id: `clr-${Date.now()}`,
           colorName: q.colorBreakdown || 'Sesuai PO',
-          S: Number(sb?.S) || 0,
-          M: Number(sb?.M) || 0,
-          L: Number(sb?.L) || 0,
-          XL: Number(sb?.XL) || 0,
-          XXL: Number(sb?.XXL) || 0,
+          S: getQuoSizeQty('S', Number(sb?.S) || 0),
+          M: getQuoSizeQty('M', Number(sb?.M) || 0),
+          L: getQuoSizeQty('L', Number(sb?.L) || 0),
+          XL: getQuoSizeQty('XL', Number(sb?.XL) || 0),
+          XXL: getQuoSizeQty('XXL', Number(sb?.XXL) || 0),
           customSizes: Object.fromEntries(
-            (q.customSizes || []).map((c) => [c.label, Number(c.qty) || 0])
+            quoSizes
+              .filter((c) => c.label.trim() && !['S', 'M', 'L', 'XL', 'XXL'].includes(c.label.trim()))
+              .map((c) => [c.label.trim(), Number(c.qty) || 0])
           ),
         },
       ],
       ...(hasSizeBreakdown
         ? {
             targetQty: {
-              S: sb.S,
-              M: sb.M,
-              L: sb.L,
-              XL: sb.XL,
-              XXL: sb.XXL,
-              allSize: 0,
+              S: getQuoSizeQty('S', Number(sb?.S) || 0),
+              M: getQuoSizeQty('M', Number(sb?.M) || 0),
+              L: getQuoSizeQty('L', Number(sb?.L) || 0),
+              XL: getQuoSizeQty('XL', Number(sb?.XL) || 0),
+              XXL: getQuoSizeQty('XXL', Number(sb?.XXL) || 0),
+              allSize: allSizeQty,
             },
           }
         : {}),
