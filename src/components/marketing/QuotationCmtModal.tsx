@@ -98,6 +98,17 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
   const [step, setStep] = useState<WizardStep>(initialView === 'preview' ? 4 : 1);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [newSizeLabel, setNewSizeLabel] = useState('');
+  const [customCategories, setCustomCategories] = useState<string[]>(() => {
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem('alhijaz_custom_categories_v1') : null;
+      const parsed = saved ? JSON.parse(saved) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
   const [draft, setDraft] = useState<QuotationWaitingListItem>(() => {
     const sb = initialItem.sizeBreakdown || { S: 0, M: 0, L: 0, XL: 0, XXL: 0 };
     const defaultSizes: QuotationSizeEntry[] =
@@ -202,6 +213,32 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
     () => (draft.customSizes || []).filter((s) => (Number(s.qty) || 0) > 0 && s.label.trim()),
     [draft.customSizes]
   );
+
+  const allCategoryOptions = useMemo(() => {
+    const base = [...BUYER_ORDER_CATEGORY_OPTIONS, ...customCategories];
+    if (draft.category && !base.includes(draft.category)) {
+      base.push(draft.category);
+    }
+    return Array.from(new Set(base));
+  }, [customCategories, draft.category]);
+
+  const handleSaveCustomCategory = () => {
+    const trimmed = newCategoryInput.trim();
+    if (!trimmed) {
+      setIsAddingCategory(false);
+      return;
+    }
+    if (!allCategoryOptions.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      const next = [...customCategories, trimmed];
+      setCustomCategories(next);
+      try {
+        localStorage.setItem('alhijaz_custom_categories_v1', JSON.stringify(next));
+      } catch {}
+    }
+    setDraft((p) => ({ ...p, category: trimmed as BuyerOrderCategory }));
+    setNewCategoryInput('');
+    setIsAddingCategory(false);
+  };
 
   const sizeTotal = useMemo(
     () => (draft.customSizes || []).reduce((sum, s) => sum + (Number(s.qty) || 0), 0),
@@ -900,22 +937,67 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                     <label className="block text-xs font-medium text-slate-600 mb-1.5">
                       Kategori
                     </label>
-                    <select
-                      value={draft.category}
-                      onChange={(e) =>
-                        setDraft((p) => ({
-                          ...p,
-                          category: e.target.value as BuyerOrderCategory,
-                        }))
-                      }
-                      className={INPUT_BASE}
-                    >
-                      {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
-                        <option key={c} value={c}>
-                          {c}
-                        </option>
-                      ))}
-                    </select>
+                    {isAddingCategory ? (
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          autoFocus
+                          placeholder="Nama kategori baru..."
+                          value={newCategoryInput}
+                          onChange={(e) => setNewCategoryInput(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') {
+                              e.preventDefault();
+                              handleSaveCustomCategory();
+                            } else if (e.key === 'Escape') {
+                              setIsAddingCategory(false);
+                              setNewCategoryInput('');
+                            }
+                          }}
+                          className={INPUT_BASE}
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSaveCustomCategory}
+                          className="h-9 px-2.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-xs font-semibold cursor-pointer shrink-0"
+                        >
+                          Simpan
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAddingCategory(false);
+                            setNewCategoryInput('');
+                          }}
+                          className="h-9 px-2 rounded-lg border border-slate-200 bg-white text-slate-600 text-xs cursor-pointer shrink-0"
+                        >
+                          &times;
+                        </button>
+                      </div>
+                    ) : (
+                      <select
+                        value={draft.category}
+                        onChange={(e) => {
+                          if (e.target.value === '__ADD_CUSTOM__') {
+                            setIsAddingCategory(true);
+                            setNewCategoryInput('');
+                            return;
+                          }
+                          setDraft((p) => ({
+                            ...p,
+                            category: e.target.value as BuyerOrderCategory,
+                          }));
+                        }}
+                        className={INPUT_BASE}
+                      >
+                        {allCategoryOptions.map((c) => (
+                          <option key={c} value={c}>
+                            {c}
+                          </option>
+                        ))}
+                        <option value="__ADD_CUSTOM__">+ Tambah Kategori Sendiri...</option>
+                      </select>
+                    )}
                   </div>
                   <div>
                     <label className="block text-xs font-medium text-slate-600 mb-1.5">
@@ -1019,7 +1101,7 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       }
                       className="h-8 px-2 rounded-md border border-slate-200 bg-white text-xs"
                     >
-                      {BUYER_ORDER_CATEGORY_OPTIONS.map((c) => (
+                      {allCategoryOptions.map((c) => (
                         <option key={c} value={c}>
                           {c}
                         </option>

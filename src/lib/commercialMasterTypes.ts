@@ -1,6 +1,6 @@
 export type BuyerPaymentSystem = 'COD' | 'SETIAP_SABTU' | 'TEMPO_14_HARI' | 'CUSTOM';
 
-export type BuyerOrderCategory = 'Gamis' | 'Jaket' | 'Kemeja' | 'One set' | 'Celana';
+export type BuyerOrderCategory = 'Gamis' | 'Jaket' | 'Kemeja' | 'One set' | 'Celana' | (string & {});
 
 export interface BuyerOrderHistoryItem {
   id: string;
