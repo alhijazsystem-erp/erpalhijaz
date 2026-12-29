@@ -91,32 +91,7 @@ interface OrderManagementSuiteViewProps {
 const BOOKING_STORAGE_KEY = 'alhijaz_om_booking_list_v1';
 const BUDGET_STORAGE_KEY = 'alhijaz_om_budget_list_v1';
 
-const INITIAL_BOOKINGS: BookingRecord[] = [
-  {
-    id: 'bk-1',
-    bookingCode: 'BKG-202612-01',
-    clientName: 'Butik Khadijah Official',
-    productName: 'Gamis Syari Silk Batch 2',
-    qtyPcs: 120,
-    targetLine: 'Line A (Gamis)',
-    bookingDate: '2026-12-10',
-    targetDelivery: '2026-12-28',
-    status: 'Confirmed',
-    notes: 'Kain Ceruty Babydoll sudah di-lock di gudang',
-  },
-  {
-    id: 'bk-2',
-    bookingCode: 'BKG-202612-02',
-    clientName: 'Yayasan Al-Falah',
-    productName: 'Seragam Koko & Tunik Event',
-    qtyPcs: 250,
-    targetLine: 'Line B (Koko)',
-    bookingDate: '2026-12-12',
-    targetDelivery: '2027-01-05',
-    status: 'Pending DP',
-    notes: 'Menunggu ACC sample warna navy & cream',
-  },
-];
+const INITIAL_BOOKINGS: BookingRecord[] = [];
 
 const formatRupiah = (amount: number) =>
   new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(
