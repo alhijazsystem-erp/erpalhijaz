@@ -354,26 +354,50 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
       };
     });
 
-    const mockMapped = orders
-      .filter((o) => !seenCodes.has((o.spkNumber || '').toUpperCase()))
-      .map((o) => ({
-        id: o.id,
-        spkNumber: o.spkNumber,
-        customerName: o.customerName,
-        customerPhone: o.customerPhone || '-',
-        productType: o.productType,
-        fabricType: o.fabricType,
-        totalQty: o.totalQty,
-        totalPrice: o.totalPrice,
-        productionStatus: o.productionStatus,
-        deadline: o.deadline,
-        isDone: /selesai|kirim|done/i.test(o.productionStatus || ''),
-        source: 'MOCK' as const,
-        mockOrder: o,
-        sopOrder: undefined as GarmentSopOrder | undefined,
-      }));
+    const convertedQuoRefs = new Set<string>(
+      (sopState.orders || [])
+        .map((o) => (sopState.commercialFixOrders?.[o.id]?.quotationRefNo || '').toUpperCase())
+        .filter(Boolean)
+    );
 
-    const combined = [...sopMapped, ...mockMapped];
+    const quotationMapped = (sopState.quotationItems || [])
+      .filter(
+        (q) =>
+          !q.convertedToPoCode &&
+          !convertedQuoRefs.has((q.quotationNo || '').toUpperCase()) &&
+          !seenCodes.has((q.quotationNo || '').toUpperCase())
+      )
+      .map((q) => {
+        const ownerSt =
+          q.ownerApprovalStatus ||
+          ((q.orderNature || 'NEW') === 'REPEAT' ? 'APPROVED_OWNER' : 'WAITING_OWNER');
+        const statusLabel =
+          ownerSt === 'APPROVED_OWNER'
+            ? 'QUOTATION • ACC OWNER'
+            : ownerSt === 'REVISE_PRICE_OWNER'
+              ? 'QUOTATION • REVISI'
+              : ownerSt === 'REJECTED_OWNER'
+                ? 'QUOTATION • DITOLAK'
+                : 'QUOTATION • MENUNGGU ACC';
+        return {
+          id: `quo-${q.id}`,
+          spkNumber: q.quotationNo,
+          customerName: q.buyerName,
+          customerPhone: q.buyerPhone || '-',
+          productType: q.articleName || '-',
+          fabricType: `${q.brandName ? `${q.brandName} • ` : ''}${q.businessModel || 'CMT'}`,
+          totalQty: q.estimatedQty || 0,
+          totalPrice: (Number(q.unitPrice) || 0) * (Number(q.estimatedQty) || 0),
+          productionStatus: statusLabel,
+          deadline: q.targetDeliveryDate || '-',
+          isDone: false,
+          source: 'QUOTATION' as const,
+          mockOrder: undefined as MockOrder | undefined,
+          sopOrder: undefined as GarmentSopOrder | undefined,
+        };
+      });
+
+    const combined = [...sopMapped, ...quotationMapped];
     const q = searchQuery.toLowerCase().trim();
     return combined.filter((row) => {
       if (orderStatusFilter === 'OPEN' && row.isDone) return false;
@@ -386,7 +410,7 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
         (row.fabricType || '').toLowerCase().includes(q)
       );
     });
-  }, [sopState.orders, sopState.commercialFixOrders, sopState.finishingPackings, orders, searchQuery, orderStatusFilter]);
+  }, [sopState.orders, sopState.commercialFixOrders, sopState.finishingPackings, sopState.quotationItems, searchQuery, orderStatusFilter]);
 
   const filteredBookings = useMemo(() => {
     const seenCodes = new Set<string>();
