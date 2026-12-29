@@ -35,7 +35,9 @@ import {
   ArrowRight,
   Share2,
   Search,
-  Send
+  Send,
+  Lock,
+  Unlock
 } from 'lucide-react';
 import { UserRole } from '@/lib/types';
 import { MockOrder } from '@/lib/mockData';
@@ -94,7 +96,15 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
   const [interliningCost, setInterliningCost] = useState<number>(2500);
   const [showAccessoriesPanel, setShowAccessoriesPanel] = useState<boolean>(true);
   const [accessoryItems, setAccessoryItems] = useState<
-    Array<{ id: string; name: string; qtyPerPcs: number; unit: string; unitPrice: number; packType?: 'gross' | 'cones_jahit' | 'cones_obras' | 'lusin' }>
+    Array<{
+      id: string;
+      name: string;
+      qtyPerPcs: number;
+      unit: string;
+      unitPrice: number;
+      packType?: 'gross' | 'cones_jahit' | 'cones_obras' | 'lusin';
+      lockedByBuyer?: boolean;
+    }>
   >([
     { id: 'acc-kancing', name: 'Kancing Lubang 4 (Besar & Manset)', qtyPerPcs: 9, unit: 'pcs', unitPrice: 250, packType: 'gross' },
     { id: 'acc-benang', name: 'Benang Jahit, Obras & Bartack', qtyPerPcs: 1, unit: 'set', unitPrice: 1250, packType: 'cones_jahit' },
@@ -102,10 +112,35 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
   ]);
   const [wasteRejectCost, setWasteRejectCost] = useState<number>(2000);
 
-  // SPK Order Lookup
+  // SPK & Quotation Lookup + Auto-Lock Tanggungan Buyer
   const [spkSearchQuery, setSpkSearchQuery] = useState<string>('');
   const [showSpkList, setShowSpkList] = useState<boolean>(false);
   const [sopOrdersList, setSopOrdersList] = useState<Array<{ code: string; buyerName: string; productName: string; qty: number; price: number }>>([]);
+  const [quotationLookupList, setQuotationLookupList] = useState<any[]>([]);
+  const [activeQuotationRef, setActiveQuotationRef] = useState<{
+    quotationNo: string;
+    buyerName: string;
+    articleName: string;
+    qty: number;
+    businessModel: 'FOB' | 'CMT';
+    garmentTasks: string[];
+    buyerTasks: string[];
+  } | null>(null);
+  const [lockedFields, setLockedFields] = useState<{
+    mainFabric: boolean;
+    interlining: boolean;
+    cutting: boolean;
+    finishing: boolean;
+    preProd: boolean;
+    distribution: boolean;
+  }>({
+    mainFabric: false,
+    interlining: false,
+    cutting: false,
+    finishing: false,
+    preProd: false,
+    distribution: false,
+  });
   const [purchasingNotice, setPurchasingNotice] = useState<string | null>(null);
 
   // 2. VARIABLE COST (Ongkos Produksi Langsung & Maklon)
@@ -199,6 +234,9 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
           const payload = json?.data ?? json;
+          if (payload && Array.isArray(payload.quotationItems)) {
+            setQuotationLookupList(payload.quotationItems);
+          }
           if (payload && Array.isArray(payload.orders)) {
             setSopOrdersList(
               payload.orders.map((o: any) => {
@@ -253,6 +291,115 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
     if (match) {
       applyConfigToState(match);
     }
+  };
+
+  const unlockQuotationLocks = () => {
+    setActiveQuotationRef(null);
+    setLockedFields({
+      mainFabric: false,
+      interlining: false,
+      cutting: false,
+      finishing: false,
+      preProd: false,
+      distribution: false,
+    });
+    setAccessoryItems((prev) => prev.map((item) => ({ ...item, lockedByBuyer: false })));
+  };
+
+  const applyQuotationToCalculator = (q: any) => {
+    const qty = Number(q.estimatedQty) || 24;
+    const price = Number(q.ownerRevisedPrice || q.unitPrice) || 0;
+    const model: 'CMT' | 'FOB' = q.businessModel === 'FOB' ? 'FOB' : 'CMT';
+
+    setOrderQuantity(qty);
+    if (price > 0) setTargetSellingPrice(price);
+    setOrderScheme(model);
+
+    const agr = q.cmtAgreement;
+    const findHandler = (group: 'persiapan' | 'bahanBaku' | 'proses' | 'delivery', id: string): 'Buyer' | 'Garment' => {
+      const found = agr?.[group]?.items?.find((it: any) => it.id === id);
+      return found?.handler === 'Garment' ? 'Garment' : found?.handler === 'Buyer' ? 'Buyer' : model === 'CMT' ? 'Buyer' : 'Garment';
+    };
+
+    const kainBuyer = findHandler('bahanBaku', 'mat-1') === 'Buyer';
+    const benangBuyer = findHandler('bahanBaku', 'mat-2') === 'Buyer';
+    const resletingBuyer = findHandler('bahanBaku', 'mat-3') === 'Buyer';
+    const kainKerasBuyer = findHandler('bahanBaku', 'mat-4') === 'Buyer';
+    const kancingBuyer = findHandler('bahanBaku', 'mat-5') === 'Buyer';
+    const labelBuyer =
+      findHandler('bahanBaku', 'mat-6') === 'Buyer' &&
+      findHandler('bahanBaku', 'mat-7') === 'Buyer' &&
+      findHandler('bahanBaku', 'mat-8') === 'Buyer';
+    const polybagBuyer = findHandler('bahanBaku', 'mat-10') === 'Buyer';
+
+    const cuttingBuyer = findHandler('proses', 'proc-1') === 'Buyer';
+    const finishingBuyer = findHandler('proses', 'proc-3') === 'Buyer';
+    const preProdBuyer = findHandler('persiapan', 'prep-1') === 'Buyer' && findHandler('persiapan', 'prep-2') === 'Buyer';
+    const deliveryBuyer = findHandler('delivery', 'del-2') === 'Buyer';
+
+    setLockedFields({
+      mainFabric: kainBuyer,
+      interlining: kainKerasBuyer,
+      cutting: cuttingBuyer,
+      finishing: finishingBuyer,
+      preProd: preProdBuyer,
+      distribution: deliveryBuyer,
+    });
+
+    if (kainKerasBuyer) setInterliningCost(0);
+    if (cuttingBuyer) setCuttingCost(0);
+    if (finishingBuyer) setQcFinishingCost(0);
+    if (preProdBuyer) setPreProdTotalCost(0);
+    if (deliveryBuyer) setDistributionCost(0);
+
+    setAccessoryItems((prev) => {
+      const updated = prev.map((item) => {
+        const lower = item.name.toLowerCase();
+        let isBuyer = false;
+        if (lower.includes('benang')) isBuyer = benangBuyer;
+        else if (lower.includes('resleting')) isBuyer = resletingBuyer;
+        else if (lower.includes('kancing')) isBuyer = kancingBuyer;
+        else if (lower.includes('label') || lower.includes('size') || lower.includes('hangtag') || lower.includes('handtag')) isBuyer = labelBuyer;
+        else if (lower.includes('polybag') || lower.includes('plastik')) isBuyer = polybagBuyer;
+        return {
+          ...item,
+          lockedByBuyer: isBuyer,
+          unitPrice: isBuyer ? 0 : item.unitPrice,
+        };
+      });
+      if (!polybagBuyer && !updated.some((x) => x.name.toLowerCase().includes('polybag'))) {
+        updated.push({
+          id: `acc-polybag-${Date.now()}`,
+          name: 'Polybag OPP + Sticker Size',
+          qtyPerPcs: 1,
+          unit: 'pcs',
+          unitPrice: 450,
+          packType: 'lusin',
+          lockedByBuyer: false,
+        });
+      }
+      return updated;
+    });
+
+    const garmentTasks: string[] = [];
+    const buyerTasks: string[] = [];
+    (['persiapan', 'bahanBaku', 'proses', 'delivery'] as const).forEach((grp) => {
+      (agr?.[grp]?.items || []).forEach((it: any) => {
+        const shortLabel = String(it.label || '').replace(/ disediakan oleh| dilakukan oleh/gi, '').trim();
+        if (it.handler === 'Garment') garmentTasks.push(shortLabel);
+        else if (it.handler === 'Buyer') buyerTasks.push(shortLabel);
+      });
+    });
+
+    setActiveQuotationRef({
+      quotationNo: q.quotationNo || q.id,
+      buyerName: q.buyerName || '-',
+      articleName: `${q.brandName ? q.brandName + ' — ' : ''}${q.articleName || q.category || '-'}`,
+      qty,
+      businessModel: model,
+      garmentTasks,
+      buyerTasks,
+    });
   };
 
   // Kalkulasi Lengkap Standar Garment (Bahan Baku + Variable + Overhead + Pricing Structure)
@@ -735,19 +882,30 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                         setSpkSearchQuery(e.target.value);
                         setShowSpkList(true);
                       }}
-                      placeholder="-- Hitung Manual (Cari No SPK / Konsumen / Produk...) --"
+                      placeholder="-- Tarik dari Quotation (QUO) / SPK Order --"
                       className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-purple-500"
                     />
                     {showSpkList && (
-                      <div className="absolute left-0 right-0 top-10 z-30 bg-white border border-slate-200 rounded-xl shadow-lg max-h-52 overflow-y-auto divide-y divide-slate-100">
+                      <div className="absolute left-0 right-0 top-10 z-30 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
                         {[
-                          ...sopOrdersList,
+                          ...quotationLookupList.map((q) => ({
+                            type: 'QUO' as const,
+                            code: q.quotationNo || q.id,
+                            buyerName: q.buyerName || '-',
+                            productName: `${q.articleName || q.category || '-'} (${q.businessModel || 'CMT'})`,
+                            qty: Number(q.estimatedQty) || 24,
+                            price: Number(q.ownerRevisedPrice || q.unitPrice) || 0,
+                            rawQuotation: q,
+                          })),
+                          ...sopOrdersList.map((o) => ({ ...o, type: 'SPK' as const, rawQuotation: null })),
                           ...orders.map((o) => ({
+                            type: 'SPK' as const,
                             code: o.spkNumber,
                             buyerName: o.customerName,
                             productName: o.productType,
                             qty: o.totalQty || 24,
                             price: o.totalQty > 0 ? Math.round((o.totalPrice || 0) / o.totalQty) : 0,
+                            rawQuotation: null,
                           })),
                         ]
                           .filter((x) => {
@@ -759,23 +917,37 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                               x.productName.toLowerCase().includes(q)
                             );
                           })
-                          .slice(0, 10)
+                          .slice(0, 12)
                           .map((item, idx) => (
                             <button
-                              key={`${item.code}-${idx}`}
+                              key={`${item.type}-${item.code}-${idx}`}
                               type="button"
                               onMouseDown={() => {
                                 setSpkSearchQuery(`${item.code} — ${item.buyerName} (${item.productName})`);
-                                setOrderQuantity(item.qty || 24);
-                                if (item.price > 0) setTargetSellingPrice(item.price);
+                                if (item.rawQuotation) {
+                                  applyQuotationToCalculator(item.rawQuotation);
+                                } else {
+                                  unlockQuotationLocks();
+                                  setOrderQuantity(item.qty || 24);
+                                  if (item.price > 0) setTargetSellingPrice(item.price);
+                                }
                                 setShowSpkList(false);
                               }}
                               className="w-full text-left px-3 py-2 hover:bg-purple-50 text-xs flex items-center justify-between gap-2 cursor-pointer"
                             >
-                              <div>
-                                <span className="font-mono font-bold text-purple-700">{item.code}</span>
-                                <span className="text-slate-700 font-semibold ml-1.5">{item.buyerName}</span>
-                                <span className="text-slate-500 block text-[11px]">{item.productName}</span>
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+                                      item.type === 'QUO' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'
+                                    }`}
+                                  >
+                                    {item.type}
+                                  </span>
+                                  <span className="font-mono font-bold text-purple-700">{item.code}</span>
+                                  <span className="text-slate-700 font-semibold truncate">{item.buyerName}</span>
+                                </div>
+                                <span className="text-slate-500 block text-[11px] truncate">{item.productName}</span>
                               </div>
                               <span className="font-mono font-bold text-slate-700 shrink-0">{item.qty} pcs</span>
                             </button>
@@ -861,6 +1033,40 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
               <div className="px-4 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>{purchasingNotice}</span>
+              </div>
+            )}
+
+            {activeQuotationRef && (
+              <div className="rounded-2xl bg-purple-50 border border-purple-200 px-4 py-3 text-xs flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 font-black text-purple-900">
+                      <Lock className="h-3.5 w-3.5 text-purple-700" />
+                      Rujukan Quotation Terkunci: {activeQuotationRef.quotationNo}
+                    </span>
+                    <span className="text-purple-700 font-semibold">
+                      &bull; {activeQuotationRef.buyerName} ({activeQuotationRef.articleName} &bull; {activeQuotationRef.qty} pcs)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="font-bold text-emerald-800 bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md">
+                      Tanggungan Garment ({activeQuotationRef.garmentTasks.length}): {activeQuotationRef.garmentTasks.slice(0, 6).join(', ') || '-'}
+                      {activeQuotationRef.garmentTasks.length > 6 ? '...' : ''}
+                    </span>
+                    <span className="font-bold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md">
+                      Tanggungan Buyer / Terkunci Rp 0 ({activeQuotationRef.buyerTasks.length}): {activeQuotationRef.buyerTasks.slice(0, 5).join(', ') || '-'}
+                      {activeQuotationRef.buyerTasks.length > 5 ? '...' : ''}
+                    </span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={unlockQuotationLocks}
+                  className="h-8 px-3 rounded-xl border border-purple-300 bg-white hover:bg-purple-100 text-purple-900 font-bold text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
+                >
+                  <Unlock className="h-3.5 w-3.5" />
+                  <span>Lepas Kunci</span>
+                </button>
               </div>
             )}
 
@@ -1061,15 +1267,25 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                         {showFuring ? '- Tutup Furing (Lining)' : '+ Tambah Furing (Lining)'}
                       </button>
                       <div className="flex items-center gap-2 text-xs">
-                        <span className="font-semibold text-slate-600">Kain Keras / Trikot:</span>
+                        <span className="font-semibold text-slate-600 flex items-center gap-1">
+                          Kain Keras / Trikot:
+                          {lockedFields.interlining && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-slate-200 text-slate-700 px-1.5 py-0.5 text-[9px] font-bold">
+                              <Lock className="h-2.5 w-2.5" /> Buyer
+                            </span>
+                          )}
+                        </span>
                         <div className="relative w-28">
                           <span className="absolute left-2 top-1.5 text-slate-400 text-xs">Rp</span>
                           <input
                             type="number"
                             min="0"
+                            disabled={lockedFields.interlining}
                             value={interliningCost}
                             onChange={(e) => setInterliningCost(Number(e.target.value) || 0)}
-                            className="w-full h-8 pl-7 pr-2 rounded-lg border border-slate-200 bg-white text-xs font-mono font-bold text-slate-900"
+                            className={`w-full h-8 pl-7 pr-2 rounded-lg border border-slate-200 text-xs font-mono font-bold ${
+                              lockedFields.interlining ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-900'
+                            }`}
                           />
                         </div>
                       </div>
@@ -1209,29 +1425,54 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                                   ? `Pack Toko (${orderQuantity} pcs): ${Math.max(1, Math.ceil(orderQuantity / 24))} Pack Cones`
                                   : `Pack Toko (${orderQuantity} pcs): ${Math.ceil(totalNeeded / 12)} Lusin (${Math.ceil(totalNeeded / 12) * 12} pcs)`;
                             return (
-                              <div key={item.id} className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-1">
+                              <div
+                                key={item.id}
+                                className={`p-2.5 rounded-xl border space-y-1 ${
+                                  item.lockedByBuyer
+                                    ? 'border-slate-200 bg-slate-100/80 opacity-80'
+                                    : activeQuotationRef
+                                      ? 'border-emerald-200 bg-emerald-50/30'
+                                      : 'border-slate-200 bg-slate-50/50'
+                                }`}
+                              >
                                 <div className="flex flex-wrap items-center gap-2 text-xs">
                                   <input
                                     type="text"
+                                    disabled={item.lockedByBuyer}
                                     value={item.name}
                                     onChange={(e) =>
                                       setAccessoryItems((prev) =>
                                         prev.map((x) => (x.id === item.id ? { ...x, name: e.target.value } : x))
                                       )
                                     }
-                                    className="flex-1 min-w-[160px] h-7 px-2 rounded-md border border-slate-200 bg-white font-semibold text-slate-800"
+                                    className={`flex-1 min-w-[140px] h-7 px-2 rounded-md border border-slate-200 font-semibold ${
+                                      item.lockedByBuyer ? 'bg-slate-100 text-slate-500' : 'bg-white text-slate-800'
+                                    }`}
                                   />
+                                  {item.lockedByBuyer && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-slate-200 text-slate-700 px-1.5 py-0.5 text-[9px] font-bold">
+                                      <Lock className="h-2.5 w-2.5" /> Buyer (Rp 0)
+                                    </span>
+                                  )}
+                                  {!item.lockedByBuyer && activeQuotationRef && (
+                                    <span className="rounded bg-emerald-100 text-emerald-800 px-1.5 py-0.5 text-[9px] font-bold">
+                                      Garment
+                                    </span>
+                                  )}
                                   <input
                                     type="number"
                                     min="0"
                                     step="0.5"
+                                    disabled={item.lockedByBuyer}
                                     value={item.qtyPerPcs}
                                     onChange={(e) =>
                                       setAccessoryItems((prev) =>
                                         prev.map((x) => (x.id === item.id ? { ...x, qtyPerPcs: Number(e.target.value) || 0 } : x))
                                       )
                                     }
-                                    className="w-14 h-7 px-1.5 rounded-md border border-slate-200 bg-white text-center font-mono font-bold"
+                                    className={`w-14 h-7 px-1.5 rounded-md border border-slate-200 text-center font-mono font-bold ${
+                                      item.lockedByBuyer ? 'bg-slate-100 text-slate-400' : 'bg-white'
+                                    }`}
                                   />
                                   <span className="text-[11px] text-slate-500 w-7">{item.unit}</span>
                                   <div className="relative w-20">
@@ -1239,13 +1480,16 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                                     <input
                                       type="number"
                                       min="0"
+                                      disabled={item.lockedByBuyer}
                                       value={item.unitPrice}
                                       onChange={(e) =>
                                         setAccessoryItems((prev) =>
                                           prev.map((x) => (x.id === item.id ? { ...x, unitPrice: Number(e.target.value) || 0 } : x))
                                         )
                                       }
-                                      className="w-full h-7 pl-6 pr-1 rounded-md border border-slate-200 bg-white text-right font-mono font-bold"
+                                      className={`w-full h-7 pl-6 pr-1 rounded-md border border-slate-200 text-right font-mono font-bold ${
+                                        item.lockedByBuyer ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white'
+                                      }`}
                                     />
                                   </div>
                                   <span className="font-mono font-bold text-slate-900 w-20 text-right">
@@ -1253,8 +1497,9 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                                   </span>
                                   <button
                                     type="button"
+                                    disabled={item.lockedByBuyer}
                                     onClick={() => setAccessoryItems((prev) => prev.filter((x) => x.id !== item.id))}
-                                    className="p-1 text-slate-400 hover:text-rose-600 cursor-pointer"
+                                    className={`p-1 ${item.lockedByBuyer ? 'text-slate-300 cursor-not-allowed' : 'text-slate-400 hover:text-rose-600 cursor-pointer'}`}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -1406,14 +1651,24 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     </div>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
-                      <span className="text-[10px] text-slate-600 font-bold block">Spreading &amp; Cutting</span>
+                      <span className="text-[10px] text-slate-600 font-bold flex items-center justify-between gap-1">
+                        <span>Spreading &amp; Cutting</span>
+                        {lockedFields.cutting && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-slate-200 text-slate-700 px-1 py-0.5 text-[8px] font-bold">
+                            <Lock className="h-2.5 w-2.5" /> Buyer
+                          </span>
+                        )}
+                      </span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
                         <input
                           type="number"
+                          disabled={lockedFields.cutting}
                           value={cuttingCost}
                           onChange={(e) => setCuttingCost(Number(e.target.value) || 0)}
-                          className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
+                          className={`w-full border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold ${
+                            lockedFields.cutting ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-900'
+                          }`}
                         />
                       </div>
                       <span className="text-[9px] text-slate-400 block">Gelar kain, potong &amp; bundling</span>
@@ -1491,24 +1746,39 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-slate-600 font-bold block">QC In-Line, Steam Uap &amp; Packing Karton</span>
+                        <span className="text-[10px] text-slate-600 font-bold flex items-center gap-1.5">
+                          <span>QC In-Line, Steam Uap &amp; Packing Karton</span>
+                          {lockedFields.finishing && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-slate-200 text-slate-700 px-1.5 py-0.5 text-[9px] font-bold">
+                              <Lock className="h-2.5 w-2.5" /> Buyer
+                            </span>
+                          )}
+                        </span>
                         <span className="text-[10px] text-slate-400">QC line, ironing, polybag &amp; master carton</span>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
                         <input
                           type="number"
+                          disabled={lockedFields.finishing}
                           value={qcFinishingCost}
                           onChange={(e) => setQcFinishingCost(Number(e.target.value) || 0)}
-                          className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
+                          className={`w-full border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold ${
+                            lockedFields.finishing ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-900'
+                          }`}
                         />
                       </div>
                     </div>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-slate-600 font-bold block">
-                          Biaya Pola, Grading Size &amp; Sample (Pre-Prod)
+                        <span className="text-[10px] text-slate-600 font-bold flex items-center gap-1.5">
+                          <span>Biaya Pola, Grading Size &amp; Sample (Pre-Prod)</span>
+                          {lockedFields.preProd && (
+                            <span className="inline-flex items-center gap-0.5 rounded bg-slate-200 text-slate-700 px-1.5 py-0.5 text-[9px] font-bold">
+                              <Lock className="h-2.5 w-2.5" /> Buyer
+                            </span>
+                          )}
                         </span>
                         <span className="text-[10px] font-mono font-bold text-purple-700">
                           &divide; {orderQuantity} pcs = {formatRupiah(preProdPerPcs)} / pcs
@@ -1519,10 +1789,13 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                         <input
                           type="number"
                           min="0"
+                          disabled={lockedFields.preProd}
                           value={preProdTotalCost}
                           onChange={(e) => setPreProdTotalCost(Number(e.target.value) || 0)}
                           placeholder="Total biaya pola, marker & sample (dibagi Qty)"
-                          className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
+                          className={`w-full border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold ${
+                            lockedFields.preProd ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-white text-slate-900'
+                          }`}
                         />
                       </div>
                     </div>
