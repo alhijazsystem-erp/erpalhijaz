@@ -1467,20 +1467,22 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                           </span>
                         </td>
 
-                        <td className="p-3 text-right">
-                          {isTop && (
+                        <td className="py-2.5 px-3.5 text-right">
+                          {sales.periodSales <= 0 && sales.achievement <= 0 ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-500 px-2.5 py-0.5 text-[10px] font-medium">
+                              Belum Ada Closing
+                            </span>
+                          ) : isTop ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 px-2.5 py-0.5 text-[10px] font-black uppercase">
                               <Sparkles className="h-3 w-3 text-amber-500" />
                               Top Performer
                             </span>
-                          )}
-                          {isLowest && (
+                          ) : isLowest ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 text-rose-700 px-2.5 py-0.5 text-[10px] font-black uppercase">
                               <AlertCircle className="h-3 w-3 text-rose-500" />
                               Perlu Booster
                             </span>
-                          )}
-                          {!isTop && !isLowest && (
+                          ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-600 px-2.5 py-0.5 text-[10px] font-medium">
                               <CheckCircle2 className="h-3 w-3 text-emerald-500" />
                               On Track

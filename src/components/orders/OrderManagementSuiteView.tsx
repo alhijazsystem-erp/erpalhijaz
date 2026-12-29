@@ -716,16 +716,18 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari SPK, klien, model..."
-                className="pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-600/20 focus:border-orange-600 w-56"
-              />
-            </div>
+            {!['om_order_list', 'om_booking_list', 'om_sample_list'].includes(activeSection) && (
+              <div className="relative">
+                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari SPK, klien, model..."
+                  className="pl-9 pr-3 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-600/20 focus:border-orange-600 w-56"
+                />
+              </div>
+            )}
 
             {activeSection === 'om_order_list' && (
               <button
@@ -735,28 +737,6 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
               >
                 <FileSignature className="h-4 w-4" />
                 Input Order Persiapan (CMT)
-              </button>
-            )}
-
-            {activeSection === 'om_order_list' && onCreateNewOrder && (
-              <button
-                type="button"
-                onClick={onCreateNewOrder}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                Order Baru
-              </button>
-            )}
-
-            {activeSection === 'om_booking_list' && (
-              <button
-                type="button"
-                onClick={() => setShowBookingForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-              >
-                <Plus className="h-4 w-4" />
-                Tambah Booking
               </button>
             )}
 
