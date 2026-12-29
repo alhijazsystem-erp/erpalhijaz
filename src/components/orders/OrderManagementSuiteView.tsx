@@ -729,17 +729,6 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
               </div>
             )}
 
-            {activeSection === 'om_order_list' && (
-              <button
-                type="button"
-                onClick={() => setShowPrepForm((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-              >
-                <FileSignature className="h-4 w-4" />
-                Input Order Persiapan (CMT)
-              </button>
-            )}
-
             {activeSection === 'om_budget_list' && (
               <button
                 type="button"
@@ -977,16 +966,6 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
           <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs text-[13px]">
             <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-2.5">
               <div className="flex flex-wrap items-center gap-2">
-                {onCreateNewOrder && (
-                  <button
-                    type="button"
-                    onClick={onCreateNewOrder}
-                    className="h-9 px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                  >
-                    <Plus className="h-4 w-4" />
-                    Order Baru
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => {
