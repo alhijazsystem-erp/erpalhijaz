@@ -1363,10 +1363,10 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
           </div>
 
           {/* Tabel Leaderboard Lengkap Berdasarkan Periode Waktu */}
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs space-y-4">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
+          <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs text-[13px]">
+            <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                   <Trophy className="h-4 w-4 text-amber-500" />
                   <span>Leaderboard Sales - Periode: {periodDetails.title}</span>
                 </h3>
@@ -1376,32 +1376,32 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                     : `Urutan peringkat dihitung otomatis dari jumlah SPK closing terbanyak selama periode ${periodDetails.title.toLowerCase()}`}
                 </p>
               </div>
-              <span className="text-xs font-semibold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+              <div className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 flex items-center">
                 Total {filteredSalesData.length} Staf Sales Aktif
-              </span>
+              </div>
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-slate-500 uppercase tracking-wider border-b border-slate-200">
-                  <tr>
-                    <th className="p-3">Rank</th>
-                    <th className="p-3">Nama Sales</th>
-                    <th className="p-3">Target ({timeFilter})</th>
-                    <th className="p-3">Realisasi Omset</th>
-                    <th className="p-3 text-center">Total Order</th>
-                    <th className="p-3 text-center">Total Pcs</th>
-                    <th className="p-3 text-center">Capaian (%)</th>
-                    <th className="p-3 text-right">Status & Evaluasi</th>
+              <table className="w-full text-left text-[13px] border-collapse">
+                <thead>
+                  <tr className="bg-slate-100 text-slate-700 border-b border-slate-300 text-xs font-semibold">
+                    <th className="py-3 px-3.5 border-r border-slate-200">Rank</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Nama Sales</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Target ({timeFilter})</th>
+                    <th className="py-3 px-3.5 border-r border-slate-200">Realisasi Omset</th>
+                    <th className="py-3 px-3.5 text-center border-r border-slate-200">Total Order</th>
+                    <th className="py-3 px-3.5 text-center border-r border-slate-200">Total Pcs</th>
+                    <th className="py-3 px-3.5 text-center border-r border-slate-200">Capaian (%)</th>
+                    <th className="py-3 px-3.5 text-right">Status &amp; Evaluasi</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-slate-200/80 text-[13px]">
                   {filteredSalesData.map((sales, index) => {
                     const isTop = index === 0;
                     const isLowest = index === filteredSalesData.length - 1 && filteredSalesData.length > 2;
 
                     return (
-                      <tr key={sales.id || sales.name} className="hover:bg-slate-50/60 transition-colors">
+                      <tr key={sales.id || sales.name} className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors">
                         <td className="p-3 font-bold">
                           {index === 0 && (
                             <span className="inline-flex items-center gap-1 font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
@@ -1449,7 +1449,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                         </td>
 
                         <td className="p-3 font-mono text-slate-600">{formatRupiah(sales.periodTarget)}</td>
-                        <td className="p-3 font-mono font-bold text-armey-900">{formatRupiah(sales.periodSales)}</td>
+                        <td className="py-2.5 px-3.5 font-mono font-bold text-slate-900">{formatRupiah(sales.periodSales)}</td>
                         <td className="p-3 text-center font-bold text-indigo-700">{sales.periodOrders} Order</td>
                         <td className="p-3 text-center font-mono font-bold text-slate-700">{sales.periodPcs || 0} Pcs</td>
 
