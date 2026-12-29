@@ -56,6 +56,16 @@ import {
   KonveksiHppCalculationResult
 } from '@/lib/hppService';
 import { getStoredProductTypes } from '@/lib/catalogService';
+import { GarmentSopOrder } from '@/lib/garmentSopTypes';
+import {
+  CommercialFixOrderRecord,
+  createInitialCommercialFixOrder,
+} from '@/lib/commercialFixOrderTypes';
+import {
+  CustomerArMonitoringItem,
+  QuotationApprovalStatus,
+  QuotationWaitingListItem,
+} from '@/lib/commercialMasterTypes';
 
 interface HppPricingCalculatorModalProps {
   isOpen: boolean;
@@ -118,14 +128,21 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
   const [sopOrdersList, setSopOrdersList] = useState<Array<{ code: string; buyerName: string; productName: string; qty: number; price: number }>>([]);
   const [quotationLookupList, setQuotationLookupList] = useState<any[]>([]);
   const [activeQuotationRef, setActiveQuotationRef] = useState<{
+    id: string;
     quotationNo: string;
     buyerName: string;
     articleName: string;
     qty: number;
     businessModel: 'FOB' | 'CMT';
+    convertedToPoCode?: string;
     garmentTasks: string[];
     buyerTasks: string[];
   } | null>(null);
+  const [showOwnerRevisionBox, setShowOwnerRevisionBox] = useState<boolean>(false);
+  const [ownerRevisionPrice, setOwnerRevisionPrice] = useState<number>(0);
+  const [ownerRevisionNote, setOwnerRevisionNote] = useState<string>('');
+  const [ownerActionBusy, setOwnerActionBusy] = useState<boolean>(false);
+  const [ownerActionFeedback, setOwnerActionFeedback] = useState<string | null>(null);
   const [lockedFields, setLockedFields] = useState<{
     mainFabric: boolean;
     interlining: boolean;
@@ -392,14 +409,245 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
     });
 
     setActiveQuotationRef({
+      id: q.id,
       quotationNo: q.quotationNo || q.id,
       buyerName: q.buyerName || '-',
       articleName: `${q.brandName ? q.brandName + ' — ' : ''}${q.articleName || q.category || '-'}`,
       qty,
       businessModel: model,
+      convertedToPoCode: q.convertedToPoCode,
       garmentTasks,
       buyerTasks,
     });
+    setShowOwnerRevisionBox(false);
+    setOwnerActionFeedback(null);
+    setOwnerRevisionPrice(price > 0 ? price : 0);
+    setOwnerRevisionNote('');
+  };
+
+  const handleOwnerDecisionFromHpp = async (action: 'APPROVE_TO_PO' | 'REVISE_PRICE') => {
+    if (!activeQuotationRef || ownerActionBusy) return;
+    setOwnerActionBusy(true);
+    setOwnerActionFeedback(null);
+    try {
+      const getRes = await fetch(`/api/garment-sop?t=${Date.now()}`, { cache: 'no-store' });
+      const getJson = await getRes.json();
+      const sopData = getJson?.data ?? getJson;
+      if (!sopData || !Array.isArray(sopData.quotationItems)) {
+        throw new Error('Gagal memuat data Quotation terbaru dari server.');
+      }
+      const qList: QuotationWaitingListItem[] = sopData.quotationItems;
+      const targetQ = qList.find((item) => item.id === activeQuotationRef.id || item.quotationNo === activeQuotationRef.quotationNo);
+      if (!targetQ) {
+        throw new Error(`Quotation ${activeQuotationRef.quotationNo} tidak ditemukan di database.`);
+      }
+
+      const nowIso = new Date().toISOString();
+      let updatedPayload: any = { ...sopData };
+      let feedbackMsg = '';
+
+      if (action === 'APPROVE_TO_PO') {
+        const existingOrders: GarmentSopOrder[] = Array.isArray(sopData.orders) ? sopData.orders : [];
+        const existingAr: CustomerArMonitoringItem[] = Array.isArray(sopData.arMonitoringItems) ? sopData.arMonitoringItems : [];
+        let finalPoCode = targetQ.convertedToPoCode || '';
+
+        if (!finalPoCode) {
+          const newId = `sop-ord-${Date.now()}`;
+          finalPoCode = `PO-AHG-${new Date().getFullYear()}-${String(existingOrders.length + 1).padStart(3, '0')}`;
+          const totalQty =
+            (Number(targetQ.estimatedQty) || 0) +
+            (targetQ.extraArticles || []).reduce((s, r) => s + (Number(r.qty) || 0), 0);
+          const approvedUnitPrice = targetSellingPrice > 0 ? targetSellingPrice : Number(targetQ.unitPrice) || 0;
+          const model = targetQ.businessModel === 'FOB' ? 'BRAND' : 'CMT';
+
+          const newOrder: GarmentSopOrder = {
+            id: newId,
+            code: finalPoCode,
+            buyerName: targetQ.buyerName,
+            productName:
+              (targetQ.extraArticles || []).length > 0
+                ? `${targetQ.articleName} (+${targetQ.extraArticles?.length} artikel)`
+                : targetQ.articleName,
+            orderCategory: 'NEW',
+            businessModel: model,
+            estimatedQty: totalQty || 500,
+            dueDate: targetQ.targetDeliveryDate || nowIso.slice(0, 10),
+            estManPower: sewingMode === 'LINE' ? lineOperators : 12,
+            estTargetPerDay: sewingMode === 'LINE' ? lineTargetOutput : 200,
+            hppPerPcs: calcResult.totalHpp,
+            minPricePerPcs: Math.ceil(calcResult.totalHpp / (1 - sopMinMarginPct / 100)),
+            normalPricePerPcs: approvedUnitPrice,
+            negotiatedPricePerPcs: approvedUnitPrice,
+            status: 'APPROVED_TO_PPIC',
+            cmtAgreementNo: `${targetQ.quotationNo} (Rev #${targetQ.revisionNo || 1})`,
+            cmtNotes: `ACC Owner dari Kalkulator HPP (${targetQ.quotationNo}). Warna: ${targetQ.colorBreakdown}. ${targetQ.notes || ''}`,
+            buyerFabricReceived: false,
+            buyerAccessoriesReceived: false,
+            ppicScheduledDate: targetQ.estTurunJob || nowIso.slice(0, 10),
+            createdAt: nowIso,
+          };
+
+          const baseFix = createInitialCommercialFixOrder(newOrder);
+          const cmtAgree = targetQ.cmtAgreement;
+          const sb = targetQ.sizeBreakdown;
+          const quoSizes = targetQ.customSizes || [];
+          const getQuoSizeQty = (lbl: string, fallback = 0) => {
+            const found = quoSizes.find((c) => c.label.trim().toLowerCase() === lbl.toLowerCase());
+            return found ? Number(found.qty) || 0 : fallback;
+          };
+          const allSizeQty = getQuoSizeQty('All Size', 0);
+          const activeFromQuo = quoSizes.filter((c) => (Number(c.qty) || 0) > 0 && c.label.trim()).map((c) => c.label.trim());
+          const extraCustomLabels = quoSizes.map((c) => c.label.trim()).filter((lbl) => lbl && !['S', 'M', 'L', 'XL', 'XXL'].includes(lbl));
+          const hasSizeBreakdown = (sb && sb.S + sb.M + sb.L + sb.XL + sb.XXL > 0) || allSizeQty > 0 || activeFromQuo.length > 0;
+
+          const newFixRec: CommercialFixOrderRecord = {
+            ...baseFix,
+            buyerPhone: targetQ.buyerPhone || '',
+            brandName: targetQ.brandName || targetQ.buyerName,
+            category: targetQ.category === 'One set' ? 'One set' : (targetQ.category as CommercialFixOrderRecord['category']),
+            incoterm: targetQ.businessModel === 'FOB' ? 'FOB' : 'CMT',
+            offerStatus: 'DRAFT_PENAWARAN',
+            offerRevisionNo: targetQ.revisionNo || 1,
+            productDetailPhotos: targetQ.detailPhotos && targetQ.detailPhotos.length > 0 ? targetQ.detailPhotos : targetQ.photoUrl ? [targetQ.photoUrl] : [],
+            quotationRefNo: targetQ.quotationNo,
+            activeSizeColumns: activeFromQuo.length > 0 ? activeFromQuo : ['S', 'M', 'L', 'XL', 'XXL'],
+            customSizeLabels: extraCustomLabels,
+            colorSizeMatrix:
+              targetQ.colorMatrix && targetQ.colorMatrix.length > 0
+                ? targetQ.colorMatrix
+                    .filter((r) => r.colorName.trim() || Object.values(r.sizes || {}).some((v) => Number(v) > 0))
+                    .map((r, idx) => ({
+                      id: `clr-${Date.now()}-${idx}`,
+                      colorName: r.colorName.trim() || targetQ.colorBreakdown || 'Sesuai PO',
+                      S: Number(r.sizes?.S) || 0,
+                      M: Number(r.sizes?.M) || 0,
+                      L: Number(r.sizes?.L) || 0,
+                      XL: Number(r.sizes?.XL) || 0,
+                      XXL: Number(r.sizes?.XXL) || 0,
+                      customSizes: Object.fromEntries(Object.entries(r.sizes || {}).filter(([lbl]) => !['S', 'M', 'L', 'XL', 'XXL'].includes(lbl))),
+                    }))
+                : [
+                    {
+                      id: `clr-${Date.now()}`,
+                      colorName: targetQ.colorBreakdown || 'Sesuai PO',
+                      S: getQuoSizeQty('S', Number(sb?.S) || 0),
+                      M: getQuoSizeQty('M', Number(sb?.M) || 0),
+                      L: getQuoSizeQty('L', Number(sb?.L) || 0),
+                      XL: getQuoSizeQty('XL', Number(sb?.XL) || 0),
+                      XXL: getQuoSizeQty('XXL', Number(sb?.XXL) || 0),
+                      customSizes: Object.fromEntries(quoSizes.filter((c) => c.label.trim() && !['S', 'M', 'L', 'XL', 'XXL'].includes(c.label.trim())).map((c) => [c.label.trim(), Number(c.qty) || 0])),
+                    },
+                  ],
+            ...(hasSizeBreakdown
+              ? {
+                  targetQty: {
+                    S: getQuoSizeQty('S', Number(sb?.S) || 0),
+                    M: getQuoSizeQty('M', Number(sb?.M) || 0),
+                    L: getQuoSizeQty('L', Number(sb?.L) || 0),
+                    XL: getQuoSizeQty('XL', Number(sb?.XL) || 0),
+                    XXL: getQuoSizeQty('XXL', Number(sb?.XXL) || 0),
+                    allSize: allSizeQty,
+                  },
+                }
+              : {}),
+            ...(cmtAgree
+              ? {
+                  rejectJadiRule: `${cmtAgree.rejectJadiPrice} — ${cmtAgree.rejectJadiInstruction}`,
+                  rejectTidakJadiRule: `${cmtAgree.rejectTidakJadiPrice} — ${cmtAgree.rejectTidakJadiInstruction}`,
+                  deliveryRawHandler: cmtAgree.delivery.items[0]?.handler === 'Garment' ? 'Garment' : 'Buyer',
+                  deliveryFinishedHandler: cmtAgree.delivery.items[1]?.handler === 'Buyer' ? 'Buyer' : 'Garment',
+                  conditionalHandlingPoints: cmtAgree.bahanBaku.items.slice(0, 6).map((item, idx) => ({
+                    id: `hp-quo-${idx}`,
+                    label: item.label.replace(/\s*disediakan oleh/i, ''),
+                    handler: item.handler === 'Buyer' ? 'Buyer' : 'Garment',
+                    note: 'Sinkron dari Form CMT Quotation',
+                  })),
+                  generalNote: `Termin: ${cmtAgree.paymentSystem}. ${cmtAgree.paymentSpecialInstruction || ''}`.trim(),
+                }
+              : {}),
+          };
+
+          const totalContract =
+            (Number(targetQ.estimatedQty) || 0) * approvedUnitPrice +
+            (targetQ.extraArticles || []).reduce((s, r) => s + (Number(r.qty) || 0) * (Number(r.unitPrice) || 0), 0);
+
+          const newAr: CustomerArMonitoringItem = {
+            id: `ar-${Date.now()}`,
+            codePo: finalPoCode,
+            buyerName: targetQ.buyerName,
+            brandName: targetQ.brandName || targetQ.buyerName,
+            invoiceNumber: `INV/AHG/${new Date().getFullYear()}/${String(existingAr.length + 1).padStart(3, '0')}`,
+            totalInvoice: totalContract,
+            paidDp: 0,
+            dueDate: targetQ.targetDeliveryDate || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10),
+            collectionTargetDate: targetQ.targetDeliveryDate || new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10),
+            notes: `ACC Owner dari Kalkulator HPP (${targetQ.quotationNo})`,
+            updatedAt: nowIso,
+          };
+
+          updatedPayload = {
+            ...updatedPayload,
+            orders: [newOrder, ...existingOrders],
+            commercialFixOrders: { ...(sopData.commercialFixOrders || {}), [newId]: newFixRec },
+            arMonitoringItems: [newAr, ...existingAr],
+          };
+        }
+
+        const updatedQuotations = qList.map((item) =>
+          item.id === targetQ.id
+            ? {
+                ...item,
+                ownerApprovalStatus: 'APPROVED_OWNER',
+                buyerApproval: 'APPROVED' as QuotationApprovalStatus,
+                estHppPerPcs: calcResult.totalHpp,
+                convertedToPoCode: finalPoCode,
+                ownerReviewedAt: nowIso,
+                updatedAt: nowIso,
+              }
+            : item
+        );
+        updatedPayload.quotationItems = updatedQuotations;
+        setQuotationLookupList(updatedQuotations);
+        setActiveQuotationRef((prev) => (prev ? { ...prev, convertedToPoCode: finalPoCode } : prev));
+        feedbackMsg = `ACC Owner berhasil! ${targetQ.quotationNo} otomatis masuk Fix Order (${finalPoCode}) dengan Est. HPP ${formatRupiah(calcResult.totalHpp)}/pcs.`;
+      } else {
+        const revPrice = Number(ownerRevisionPrice) || calcResult.standardSellingPrice;
+        const revNote = ownerRevisionNote.trim() || `Revisi dari Kalkulator HPP (HPP ${formatRupiah(calcResult.totalHpp)}/pcs, harga ajuan ${formatRupiah(revPrice)}/pcs)`;
+        const updatedQuotations = qList.map((item) =>
+          item.id === targetQ.id
+            ? {
+                ...item,
+                ownerApprovalStatus: 'REVISE_PRICE_OWNER',
+                ownerRevisedPrice: revPrice,
+                ownerApprovalNote: revNote,
+                estHppPerPcs: calcResult.totalHpp,
+                ownerReviewedAt: nowIso,
+                updatedAt: nowIso,
+              }
+            : item
+        );
+        updatedPayload.quotationItems = updatedQuotations;
+        setQuotationLookupList(updatedQuotations);
+        setShowOwnerRevisionBox(false);
+        feedbackMsg = `Revisi harga ${formatRupiah(revPrice)}/pcs untuk ${targetQ.quotationNo} terkirim ke notifikasi Quotation Marketing!`;
+      }
+
+      const postRes = await fetch('/api/garment-sop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedPayload),
+      });
+      if (!postRes.ok) {
+        throw new Error('Gagal menyimpan keputusan Owner ke server.');
+      }
+
+      setOwnerActionFeedback(feedbackMsg);
+      window.dispatchEvent(new CustomEvent('alhijaz-realtime-event', { detail: { type: 'GARMENT_SOP_UPDATE' } }));
+    } catch (err: any) {
+      alert(err?.message || 'Gagal memproses keputusan Owner.');
+    } finally {
+      setOwnerActionBusy(false);
+    }
   };
 
   // Kalkulasi Lengkap Standar Garment (Bahan Baku + Variable + Overhead + Pricing Structure)
@@ -2121,6 +2369,120 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     </div>
                   </div>
                 </div>
+
+                {/* KEPUTUSAN OWNER DARI KALKULATOR HPP (ACC KE FIX ORDER / REVISI HARGA) */}
+                {isOwnerOrAdmin && activeQuotationRef && (
+                  <div className="bg-white rounded-2xl border border-[#E3B89E] p-4 shadow-2xs space-y-3 text-xs">
+                    <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                      <div>
+                        <span className="text-xs font-black text-[#2A1810] uppercase tracking-wider block">
+                          KEPUTUSAN OWNER ({activeQuotationRef.quotationNo})
+                        </span>
+                        <span className="text-[10px] text-slate-500">
+                          Est. HPP: <b className="text-[#2A1810]">{formatRupiah(calcResult.totalHpp)}/pcs</b> &bull; Penawaran: <b className="text-[#2A1810]">{formatRupiah(targetSellingPrice)}/pcs</b>
+                        </span>
+                      </div>
+                      {activeQuotationRef.convertedToPoCode && (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 font-bold text-[10px]">
+                          PO: {activeQuotationRef.convertedToPoCode}
+                        </span>
+                      )}
+                    </div>
+
+                    {ownerActionFeedback && (
+                      <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold text-[11px] flex items-start gap-2">
+                        <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5" />
+                        <span>{ownerActionFeedback}</span>
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <button
+                        type="button"
+                        disabled={ownerActionBusy || Boolean(activeQuotationRef.convertedToPoCode)}
+                        onClick={() => handleOwnerDecisionFromHpp('APPROVE_TO_PO')}
+                        className={`h-9 px-3 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                          activeQuotationRef.convertedToPoCode
+                            ? 'bg-emerald-100 text-emerald-800 cursor-not-allowed'
+                            : 'bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs'
+                        }`}
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        <span>
+                          {activeQuotationRef.convertedToPoCode
+                            ? `Sudah Fix Order (${activeQuotationRef.convertedToPoCode})`
+                            : ownerActionBusy
+                              ? 'Memproses...'
+                              : 'ACC Harga & Masuk Fix Order'}
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        disabled={ownerActionBusy}
+                        onClick={() => {
+                          setOwnerRevisionPrice(
+                            calcResult.standardSellingPrice > targetSellingPrice
+                              ? calcResult.standardSellingPrice
+                              : targetSellingPrice
+                          );
+                          setShowOwnerRevisionBox((v) => !v);
+                        }}
+                        className="h-9 px-3 rounded-xl bg-[#C85A28] hover:bg-[#B44D1F] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-xs transition-colors cursor-pointer"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Ajukan Revisi Harga</span>
+                      </button>
+                    </div>
+
+                    {showOwnerRevisionBox && (
+                      <div className="p-3 rounded-xl bg-[#FDF6F0] border border-[#EED2C0] space-y-2.5">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                          <div>
+                            <span className="text-[10px] font-bold text-[#5C240C] block mb-1">Harga Ajuan Owner / Pcs</span>
+                            <div className="relative">
+                              <span className="absolute left-2.5 top-1.5 text-slate-400 text-xs font-bold">Rp</span>
+                              <input
+                                type="number"
+                                min="0"
+                                value={ownerRevisionPrice}
+                                onChange={(e) => setOwnerRevisionPrice(Number(e.target.value) || 0)}
+                                className="w-full h-8 pl-8 pr-2 rounded-lg border border-[#E3B89E] bg-white font-mono font-bold text-slate-900"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <span className="text-[10px] font-bold text-[#5C240C] block mb-1">Catatan ke Marketing</span>
+                            <input
+                              type="text"
+                              value={ownerRevisionNote}
+                              onChange={(e) => setOwnerRevisionNote(e.target.value)}
+                              placeholder={`Misal: HPP ${formatRupiah(calcResult.totalHpp)}, min masuk ${formatRupiah(ownerRevisionPrice)}`}
+                              className="w-full h-8 px-2.5 rounded-lg border border-[#E3B89E] bg-white text-xs text-slate-800"
+                            />
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={() => setShowOwnerRevisionBox(false)}
+                            className="h-8 px-3 rounded-lg border border-slate-200 bg-white text-slate-600 font-bold text-[11px] cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                          <button
+                            type="button"
+                            disabled={ownerActionBusy}
+                            onClick={() => handleOwnerDecisionFromHpp('REVISE_PRICE')}
+                            className="h-8 px-3.5 rounded-lg bg-[#2A1810] hover:bg-[#3B2316] text-white font-bold text-[11px] cursor-pointer"
+                          >
+                            {ownerActionBusy ? 'Mengirim...' : 'Kirim Revisi ke Quotation'}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {/* RINCIAN LENGKAP MODAL ORDER */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3 text-xs">
