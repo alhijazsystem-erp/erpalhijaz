@@ -822,7 +822,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
         {/* Header Modal */}
         <div className="bg-white border-b border-slate-200 px-5 py-3.5 flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#131629] text-white shadow-xs">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#2A1810] text-white shadow-xs">
               <Calculator className="h-5 w-5" />
             </div>
             <div className="min-w-0">
@@ -842,7 +842,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
             <button
               type="button"
               onClick={() => setActiveTab('CALCULATOR')}
-              className="px-3.5 py-2 rounded-xl bg-[#131629] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#2A1810] text-white text-xs font-bold shadow-xs flex items-center gap-1.5 cursor-pointer"
             >
               <Calculator className="h-3.5 w-3.5" />
               <span>Kalkulator HPP &amp; Jual</span>
@@ -862,13 +862,13 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
         {/* TAB 1: KALKULATOR HARGA JUAL OTOMATIS & FLEKSIBEL STANDAR KONVEKSI        */}
         {/* ========================================================================= */}
         {activeTab === 'CALCULATOR' && (
-          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-slate-50/70">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#FAF8F5]">
             {/* Top Bar: Tarik Rincian dari SPK Order + Model Acuan HPP + Action Buttons */}
             <div className="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-3 flex-1 min-w-[260px]">
                 <div className="relative flex-1 min-w-[240px] max-w-md">
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1 mb-1">
-                    <FileText className="h-3 w-3 text-purple-600" />
+                    <FileText className="h-3 w-3 text-[#C85A28]" />
                     TARIK RINCIAN DARI SPK ORDER
                   </span>
                   <div className="relative">
@@ -883,7 +883,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                         setShowSpkList(true);
                       }}
                       placeholder="-- Tarik dari Quotation (QUO) / SPK Order --"
-                      className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-purple-500"
+                      className="w-full h-9 pl-8 pr-3 rounded-xl border border-slate-200 bg-[#FAF8F5] text-xs text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:border-[#C85A28]"
                     />
                     {showSpkList && (
                       <div className="absolute left-0 right-0 top-10 z-30 bg-white border border-slate-200 rounded-xl shadow-lg max-h-60 overflow-y-auto divide-y divide-slate-100">
@@ -933,18 +933,18 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                                 }
                                 setShowSpkList(false);
                               }}
-                              className="w-full text-left px-3 py-2 hover:bg-purple-50 text-xs flex items-center justify-between gap-2 cursor-pointer"
+                              className="w-full text-left px-3 py-2 hover:bg-[#FDF6F0] text-xs flex items-center justify-between gap-2 cursor-pointer"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <span
                                     className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
-                                      item.type === 'QUO' ? 'bg-purple-100 text-purple-800' : 'bg-slate-100 text-slate-700'
+                                      item.type === 'QUO' ? 'bg-[#FAE8DB] text-[#8C3914]' : 'bg-slate-100 text-slate-700'
                                     }`}
                                   >
                                     {item.type}
                                   </span>
-                                  <span className="font-mono font-bold text-purple-700">{item.code}</span>
+                                  <span className="font-mono font-bold text-[#B44D1F]">{item.code}</span>
                                   <span className="text-slate-700 font-semibold truncate">{item.buyerName}</span>
                                 </div>
                                 <span className="text-slate-500 block text-[11px] truncate">{item.productName}</span>
@@ -984,7 +984,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   <select
                     value={selectedProduct}
                     onChange={(e) => handleSelectProduct(e.target.value)}
-                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs font-bold text-slate-900 focus:outline-none focus:border-purple-600 cursor-pointer"
+                    className="h-9 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs font-bold text-slate-900 focus:outline-none focus:border-[#C85A28] cursor-pointer"
                   >
                     {configs.map((c) => (
                       <option key={c.id} value={c.productType}>{c.productType}</option>
@@ -1019,7 +1019,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   <button
                     type="button"
                     onClick={handleSaveCurrentAsMaster}
-                    className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
+                    className="h-9 flex items-center gap-1.5 px-3.5 rounded-xl bg-[#C85A28] hover:bg-[#B44D1F] text-white text-xs font-bold transition-all shadow-xs cursor-pointer"
                     title="Simpan angka rincian ini sebagai default preset model ini"
                   >
                     <Save className="h-3.5 w-3.5" />
@@ -1037,13 +1037,13 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
             )}
 
             {activeQuotationRef && (
-              <div className="rounded-2xl bg-purple-50 border border-purple-200 px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-3">
+              <div className="rounded-2xl bg-[#FDF6F0] border border-[#EED2C0] px-4 py-2.5 text-xs flex flex-wrap items-center justify-between gap-3">
                 <div className="flex flex-wrap items-center gap-2 min-w-0">
-                  <span className="inline-flex items-center gap-1 font-black text-purple-900">
-                    <Lock className="h-3.5 w-3.5 text-purple-700" />
+                  <span className="inline-flex items-center gap-1 font-black text-[#5C240C]">
+                    <Lock className="h-3.5 w-3.5 text-[#B44D1F]" />
                     Rujukan Quotation: {activeQuotationRef.quotationNo}
                   </span>
-                  <span className="text-purple-700 font-semibold truncate">
+                  <span className="text-[#B44D1F] font-semibold truncate">
                     &bull; {activeQuotationRef.buyerName} ({activeQuotationRef.qty} pcs)
                   </span>
                   <span className="rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 text-[10px] font-bold">
@@ -1053,7 +1053,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                 <button
                   type="button"
                   onClick={unlockQuotationLocks}
-                  className="h-7 px-3 rounded-lg border border-purple-300 bg-white hover:bg-purple-100 text-purple-900 font-bold text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
+                  className="h-7 px-3 rounded-lg border border-[#E3B89E] bg-white hover:bg-[#FAE8DB] text-[#5C240C] font-bold text-[11px] flex items-center gap-1.5 shrink-0 cursor-pointer"
                 >
                   <Unlock className="h-3 w-3" />
                   <span>Lepas Kunci</span>
@@ -1385,7 +1385,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                                   },
                                 ])
                               }
-                              className="px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-purple-50 hover:border-purple-200 text-[11px] font-medium text-slate-700 cursor-pointer transition-colors"
+                              className="px-2 py-0.5 rounded-md border border-slate-200 bg-slate-50 hover:bg-[#FDF6F0] hover:border-[#EED2C0] text-[11px] font-medium text-slate-700 cursor-pointer transition-colors"
                             >
                               {preset.label}
                             </button>
@@ -1493,7 +1493,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                                 </div>
                                 <div className="flex flex-wrap items-center justify-between gap-2 text-[10px]">
                                   <span className="text-slate-500">{packLabel}</span>
-                                  <span className="font-semibold text-purple-700">{packBadge}</span>
+                                  <span className="font-semibold text-[#B44D1F]">{packBadge}</span>
                                 </div>
                               </div>
                             );
@@ -1575,44 +1575,44 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   </div>
 
                   {sewingMode === 'LINE' && (
-                    <div className="p-3 rounded-xl border border-purple-200 bg-purple-50/60 space-y-2 text-xs">
+                    <div className="p-3 rounded-xl border border-[#EED2C0] bg-[#FDF6F0] space-y-2 text-xs">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-purple-950">
+                        <span className="text-[11px] font-bold text-[#3B1808]">
                           Kalkulator Ongkos Jahit Line Garment (Operator &times; Upah Harian &divide; Target Output)
                         </span>
-                        <span className="font-mono font-black text-purple-800">
+                        <span className="font-mono font-black text-[#8C3914]">
                           = {formatRupiah(effectiveSewingCost)} / pcs
                         </span>
                       </div>
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Jml Operator Line</span>
+                          <span className="text-[10px] text-[#8C3914] font-semibold block mb-0.5">Jml Operator Line</span>
                           <input
                             type="number"
                             min="1"
                             value={lineOperators}
                             onChange={(e) => setLineOperators(Number(e.target.value) || 1)}
-                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                            className="w-full h-7 px-2 rounded-lg border border-[#EED2C0] bg-white font-mono font-bold text-slate-900"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Upah Harian / Org</span>
+                          <span className="text-[10px] text-[#8C3914] font-semibold block mb-0.5">Upah Harian / Org</span>
                           <input
                             type="number"
                             min="0"
                             value={lineDailyWage}
                             onChange={(e) => setLineDailyWage(Number(e.target.value) || 0)}
-                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                            className="w-full h-7 px-2 rounded-lg border border-[#EED2C0] bg-white font-mono font-bold text-slate-900"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Target Output / Hari</span>
+                          <span className="text-[10px] text-[#8C3914] font-semibold block mb-0.5">Target Output / Hari</span>
                           <input
                             type="number"
                             min="1"
                             value={lineTargetOutput}
                             onChange={(e) => setLineTargetOutput(Number(e.target.value) || 1)}
-                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                            className="w-full h-7 px-2 rounded-lg border border-[#EED2C0] bg-white font-mono font-bold text-slate-900"
                           />
                         </div>
                       </div>
@@ -1620,7 +1620,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
-                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Upah Jahit Line / pcs</span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
@@ -1640,7 +1640,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     </div>
 
                     {(!activeQuotationRef || !lockedFields.cutting) && (
-                      <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                      <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                         <span className="text-[10px] text-slate-600 font-bold block">Spreading &amp; Cutting</span>
                         <div className="relative">
                           <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
@@ -1655,7 +1655,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       </div>
                     )}
 
-                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Lubang Kancing &amp; Bartack</span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
@@ -1669,7 +1669,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       <span className="text-[9px] text-slate-400 block">Pasang kancing &amp; aksesoris</span>
                     </div>
 
-                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Bordir ({embroideryPoints} Titik)</span>
                       <div className="flex items-center gap-1">
                         <input
@@ -1690,7 +1690,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       </div>
                     </div>
 
-                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Sablon ({screenPrintA4Count} Lbr A4)</span>
                       <div className="flex items-center gap-1">
                         <input
@@ -1711,7 +1711,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       </div>
                     </div>
 
-                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Print Pres Sublim / DTF</span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
@@ -1726,7 +1726,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     </div>
 
                     {(!activeQuotationRef || !lockedFields.finishing) && (
-                      <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
+                      <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] text-slate-600 font-bold block">QC In-Line, Steam Uap &amp; Packing Karton</span>
                           <span className="text-[10px] text-slate-400">QC line, ironing, polybag &amp; master carton</span>
@@ -1744,12 +1744,12 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     )}
 
                     {(!activeQuotationRef || !lockedFields.preProd) && (
-                      <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
+                      <div className="p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
                         <div className="flex items-center justify-between">
                           <span className="text-[10px] text-slate-600 font-bold block">
                             Biaya Pola, Grading Size &amp; Sample (Pre-Prod)
                           </span>
-                          <span className="text-[10px] font-mono font-bold text-purple-700">
+                          <span className="text-[10px] font-mono font-bold text-[#B44D1F]">
                             &divide; {orderQuantity} pcs = {formatRupiah(preProdPerPcs)} / pcs
                           </span>
                         </div>
@@ -1785,7 +1785,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       <button
                         type="button"
                         onClick={() => setShowFohHelper((v) => !v)}
-                        className="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer"
+                        className="px-2.5 py-1 rounded-lg border border-[#EED2C0] bg-[#FDF6F0] hover:bg-[#FAE8DB] text-[10px] font-bold text-[#8C3914] cursor-pointer"
                       >
                         {showFohHelper ? 'Tutup Hitung FOH' : 'Hitung FOH Garment'}
                       </button>
@@ -1796,34 +1796,34 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                   </div>
 
                   {showFohHelper && (
-                    <div className="p-3 rounded-xl border border-purple-200 bg-purple-50/60 space-y-2 text-xs">
+                    <div className="p-3 rounded-xl border border-[#EED2C0] bg-[#FDF6F0] space-y-2 text-xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-[11px] font-bold text-purple-950">
+                        <span className="text-[11px] font-bold text-[#3B1808]">
                           Alokasi Factory Overhead (FOH Harian &times; Hari Kerja &divide; {orderQuantity} pcs)
                         </span>
-                        <span className="font-mono font-black text-purple-800">
+                        <span className="font-mono font-black text-[#8C3914]">
                           = {formatRupiah(Math.round((fohDailyCost * fohWorkDays) / Math.max(1, orderQuantity)))} / pcs
                         </span>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
                         <div>
-                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">FOH Pabrik / Hari</span>
+                          <span className="text-[10px] text-[#8C3914] font-semibold block mb-0.5">FOH Pabrik / Hari</span>
                           <input
                             type="number"
                             min="0"
                             value={fohDailyCost}
                             onChange={(e) => setFohDailyCost(Number(e.target.value) || 0)}
-                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                            className="w-full h-7 px-2 rounded-lg border border-[#EED2C0] bg-white font-mono font-bold text-slate-900"
                           />
                         </div>
                         <div>
-                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Lama Pengerjaan (Hari)</span>
+                          <span className="text-[10px] text-[#8C3914] font-semibold block mb-0.5">Lama Pengerjaan (Hari)</span>
                           <input
                             type="number"
                             min="1"
                             value={fohWorkDays}
                             onChange={(e) => setFohWorkDays(Number(e.target.value) || 1)}
-                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                            className="w-full h-7 px-2 rounded-lg border border-[#EED2C0] bg-white font-mono font-bold text-slate-900"
                           />
                         </div>
                         <button
@@ -1839,7 +1839,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                             setMarketingOverheadCost(0);
                             setOverheadMaklonCost(0);
                           }}
-                          className="h-7 px-3 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] cursor-pointer"
+                          className="h-7 px-3 rounded-lg bg-[#C85A28] hover:bg-[#B44D1F] text-white font-bold text-[11px] cursor-pointer"
                         >
                           Terapkan ke Overhead
                         </button>
@@ -1858,7 +1858,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       { label: 'Biaya Marketing / pcs', val: marketingOverheadCost, set: setMarketingOverheadCost, sub: `Iklan & promosi (${orderQuantity} pcs = ${(marketingOverheadCost * orderQuantity).toLocaleString('id-ID')})` },
                       { label: 'Overhead Lain / pcs', val: overheadMaklonCost, set: setOverheadMaklonCost, sub: `Cadangan operasional workshop`, span2: true },
                     ].map((ov) => (
-                      <div key={ov.label} className={`p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 ${ov.span2 ? 'sm:col-span-2' : ''}`}>
+                      <div key={ov.label} className={`p-2.5 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1 ${ov.span2 ? 'sm:col-span-2' : ''}`}>
                         <span className="text-[10px] text-slate-600 font-bold block">{ov.label}</span>
                         <div className="relative">
                           <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
@@ -1877,13 +1877,13 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                 </div>
 
                 {/* TOTAL MODAL HPP PER 1 PCS BAJU */}
-                <div className="bg-gradient-to-r from-[#2B124C] via-[#3B1764] to-[#2B124C] rounded-2xl p-4 text-white shadow-md flex items-center justify-between">
+                <div className="bg-gradient-to-r from-[#2A1810] via-[#3B2316] to-[#2A1810] rounded-2xl p-4 text-white shadow-md flex items-center justify-between">
                   <div className="space-y-0.5">
-                    <span className="text-xs font-black uppercase tracking-wider text-purple-100 flex items-center gap-1.5">
-                      <Calculator className="h-4 w-4 text-purple-300" />
+                    <span className="text-xs font-black uppercase tracking-wider text-amber-100 flex items-center gap-1.5">
+                      <Calculator className="h-4 w-4 text-amber-300" />
                       <span>TOTAL MODAL HPP PER 1 PCS BAJU</span>
                     </span>
-                    <p className="text-xs text-purple-200/80">
+                    <p className="text-xs text-amber-200/80">
                       Bahan ({formatRupiah(calcResult.subtotalDirectMaterial)}) + Ongkos ({formatRupiah(calcResult.subtotalVariableCost)}) + Overhead ({formatRupiah(calcResult.subtotalFixedOverhead)})
                     </p>
                   </div>
@@ -1891,7 +1891,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     <span className="text-2xl font-black font-mono text-white block">
                       {formatRupiah(calcResult.totalHpp)}
                     </span>
-                    <span className="text-[10px] text-purple-200">per 1 lembar pakaian</span>
+                    <span className="text-[10px] text-amber-200">per 1 lembar pakaian</span>
                   </div>
                 </div>
               </div>
@@ -1991,14 +1991,14 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
 
                   {/* Komisi Sales (Auto 3%), Distribusi, Cadangan */}
                   <div className="grid grid-cols-3 gap-2 text-xs">
-                    <div className="p-2 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <div className="flex items-center justify-between gap-1">
                         <span className="text-[10px] text-slate-600 font-bold leading-tight">Komisi Sales</span>
                         <button
                           type="button"
                           onClick={() => setAutoCommission3Pct((v) => !v)}
                           className={`px-1.5 py-0.5 rounded text-[9px] font-black cursor-pointer ${
-                            autoCommission3Pct ? 'bg-purple-700 text-white' : 'bg-slate-200 text-slate-600'
+                            autoCommission3Pct ? 'bg-[#C85A28] text-white' : 'bg-slate-200 text-slate-600'
                           }`}
                         >
                           Auto 3%
@@ -2016,7 +2016,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       </div>
                     </div>
 
-                    <div className="p-2 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Distribusi / Ongkir</span>
                       <div className="relative">
                         <span className="absolute left-2 top-1 text-slate-400 font-bold text-[10px]">Rp</span>
@@ -2029,7 +2029,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       </div>
                     </div>
 
-                    <div className="p-2 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
+                    <div className="p-2 bg-[#FAF8F5] rounded-xl border border-slate-200 space-y-1">
                       <span className="text-[10px] text-slate-600 font-bold block">Cadangan / Lain</span>
                       <div className="relative">
                         <span className="absolute left-2 top-1 text-slate-400 font-bold text-[10px]">Rp</span>
@@ -2059,7 +2059,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     <button
                       type="button"
                       onClick={handleApplyStandardPrice}
-                      className="px-3.5 py-2 rounded-xl bg-purple-700 hover:bg-purple-800 text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
+                      className="px-3.5 py-2 rounded-xl bg-[#C85A28] hover:bg-[#B44D1F] text-white text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0 shadow-xs"
                     >
                       <span>Pakai Harga Ini</span>
                       <ArrowRight className="h-3.5 w-3.5" />
@@ -2107,7 +2107,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       <p className={`text-base font-black font-mono ${calcResult.grossMarginPercent >= 20 ? 'text-emerald-700' : 'text-rose-600'}`}>
                         {calcResult.grossMarginPercent}%
                       </p>
-                      <span className="text-[9px] text-slate-400">SOP Min: 20%</span>
+                      <span className="text-[9px] text-slate-400">SOP Min: {sopMinMarginPct}%</span>
                     </div>
                     <div className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/60">
                       <span className="text-[10px] text-slate-500 block font-semibold">Profit Kotor / Pcs</span>
@@ -2195,7 +2195,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="font-semibold text-slate-800">{item.name}</span>
-                                <span className="rounded-md bg-purple-100 text-purple-700 font-bold text-[9px] px-1.5 py-0.5 whitespace-nowrap">
+                                <span className="rounded-md bg-[#FAE8DB] text-[#B44D1F] font-bold text-[9px] px-1.5 py-0.5 whitespace-nowrap">
                                   {packChip}
                                 </span>
                               </div>
@@ -2240,7 +2240,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                           setPurchasingNotice(`Daftar belanja bahan (${orderQuantity} pcs • ${formatRupiah(calcResult.subtotalDirectMaterial * orderQuantity)}) siap diteruskan ke Tim Purchasing.`);
                           setTimeout(() => setPurchasingNotice(null), 4000);
                         }}
-                        className="col-span-2 h-9 rounded-lg bg-[#2B124C] hover:bg-[#3B1764] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                        className="col-span-2 h-9 rounded-lg bg-[#2A1810] hover:bg-[#3B2316] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Send className="h-3.5 w-3.5" /> Kirim ke Tim Purchasing
                       </button>
@@ -2418,7 +2418,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                         <td className="p-2 text-center font-mono">{formatRupiah(c.sewingCostPerPcs)}</td>
                         <td className="p-2 text-center font-mono">{formatRupiah(c.cuttingCostPerPcs)}</td>
                         <td className="p-2 text-center font-mono">{formatRupiah(c.accessoriesCost)}</td>
-                        <td className="p-2 text-center font-mono text-purple-700">{formatRupiah(c.sublimPrintCost ?? 0)}</td>
+                        <td className="p-2 text-center font-mono text-[#B44D1F]">{formatRupiah(c.sublimPrintCost ?? 0)}</td>
                         <td className="p-2 text-center font-mono text-slate-600">{formatRupiah(c.managementCostPerPcs ?? 4000)}</td>
                         <td className="p-2 text-center font-mono text-slate-600">{formatRupiah(c.electricityCostPerPcs ?? 1000)}</td>
                         <td className="p-2 text-right font-mono font-bold text-indigo-950">
@@ -2810,8 +2810,8 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
               </div>
 
               {/* 4. Struktur Harga Jual & PPN */}
-              <div className="p-3 bg-purple-50/40 rounded-xl border border-purple-100 space-y-2">
-                <span className="block text-[11px] font-black uppercase tracking-wider text-purple-900">
+              <div className="p-3 bg-[#FDF6F0] rounded-xl border border-[#F3DFD2] space-y-2">
+                <span className="block text-[11px] font-black uppercase tracking-wider text-[#5C240C]">
                   4. Struktur Harga Jual & Pajak:
                 </span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
