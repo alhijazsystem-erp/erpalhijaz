@@ -143,12 +143,32 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
   const [orderQuantity, setOrderQuantity] = useState<number>(24);
   const [copyFeedback, setCopyFeedback] = useState<boolean>(false);
 
+  // 6. STANDAR COSTING GARMENT (FOB vs CMT, JAHIT LINE / PECAH POLA, PRE-PROD & FOH)
+  const [orderScheme, setOrderScheme] = useState<'FOB' | 'CMT'>('FOB');
+  const [sewingMode, setSewingMode] = useState<'MANUAL' | 'LINE'>('MANUAL');
+  const [lineOperators, setLineOperators] = useState<number>(15);
+  const [lineDailyWage, setLineDailyWage] = useState<number>(120000);
+  const [lineTargetOutput, setLineTargetOutput] = useState<number>(300);
+  const [preProdTotalCost, setPreProdTotalCost] = useState<number>(0);
+  const [showFohHelper, setShowFohHelper] = useState<boolean>(false);
+  const [fohDailyCost, setFohDailyCost] = useState<number>(1500000);
+  const [fohWorkDays, setFohWorkDays] = useState<number>(1);
+
+  const isCmtMode = orderScheme === 'CMT';
+  const sopMinMarginPct = isCmtMode ? 25 : 20;
   const furingTotalCost = showFuring ? Math.round((Number(furingNeedPerPcs) || 0) * (Number(furingPricePerUnit) || 0)) : 0;
   const accessoriesCost = useMemo(
     () => accessoryItems.reduce((sum, item) => sum + Math.round((Number(item.qtyPerPcs) || 0) * (Number(item.unitPrice) || 0)), 0),
     [accessoryItems]
   );
-  const effectiveFabricCost = (Number(fabricCost) || 0) + furingTotalCost + (Number(interliningCost) || 0);
+  const effectiveMainFabricOnly = isCmtMode ? 0 : Number(fabricCost) || 0;
+  const effectiveFabricCost = effectiveMainFabricOnly + furingTotalCost + (Number(interliningCost) || 0);
+  const effectiveWasteRejectCost = isCmtMode ? 0 : Number(wasteRejectCost) || 0;
+  const preProdPerPcs = Math.round((Number(preProdTotalCost) || 0) / Math.max(1, Number(orderQuantity) || 1));
+  const effectiveSewingCost =
+    sewingMode === 'LINE'
+      ? Math.round(((Number(lineOperators) || 0) * (Number(lineDailyWage) || 0)) / Math.max(1, Number(lineTargetOutput) || 1))
+      : Number(sewingCost) || 0;
   const effectiveOverheadOther =
     (Number(buildingRentCost) || 0) +
     (Number(installmentCost) || 0) +
@@ -235,22 +255,22 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
     }
   };
 
-  // Kalkulasi Lengkap Standar Konveksi (Bahan Baku + Variable + Overhead + Pricing Structure)
+  // Kalkulasi Lengkap Standar Garment (Bahan Baku + Variable + Overhead + Pricing Structure)
   const calcResult: KonveksiHppCalculationResult = useMemo(() => {
     return calculateKonveksiFullHppAndPricing({
       fabricCost: effectiveFabricCost,
       accessoriesCost,
-      wasteRejectCost,
+      wasteRejectCost: effectiveWasteRejectCost,
 
       cuttingCost,
-      sewingCost,
+      sewingCost: effectiveSewingCost,
       accessoriesLaborCost,
       embroideryPoints,
       embroideryCostPerPoint,
       screenPrintA4Count,
       screenPrintCostPerA4,
       sublimPrintCost,
-      qcFinishingCost,
+      qcFinishingCost: (Number(qcFinishingCost) || 0) + preProdPerPcs,
 
       managementCost,
       electricityCost,
@@ -270,9 +290,10 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
   }, [
     effectiveFabricCost,
     accessoriesCost,
-    wasteRejectCost,
+    effectiveWasteRejectCost,
     cuttingCost,
-    sewingCost,
+    effectiveSewingCost,
+    preProdPerPcs,
     accessoriesLaborCost,
     embroideryPoints,
     embroideryCostPerPoint,
@@ -661,7 +682,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
               <h2 className="text-base font-black tracking-tight text-slate-900 flex items-center gap-2 flex-wrap">
                 <span>Kalkulator HPP, Harga Jual &amp; Profit</span>
                 <span className="rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-bold px-2.5 py-0.5">
-                  SOP Min. Margin 20%
+                  SOP Min. Margin {sopMinMarginPct}% ({orderScheme})
                 </span>
               </h2>
               <p className="text-[11px] text-slate-500 truncate">
@@ -766,6 +787,26 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
 
                 <div>
                   <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
+                    SKEMA ORDER
+                  </span>
+                  <div className="inline-flex h-9 rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+                    {(['FOB', 'CMT'] as const).map((scheme) => (
+                      <button
+                        key={scheme}
+                        type="button"
+                        onClick={() => setOrderScheme(scheme)}
+                        className={`px-2.5 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                          orderScheme === scheme ? 'bg-slate-900 text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+                        }`}
+                      >
+                        {scheme === 'FOB' ? 'FOB (Full)' : 'CMT (Maklon)'}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block mb-1">
                     MODEL ACUAN HPP
                   </span>
                   <select
@@ -824,16 +865,16 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
             )}
 
             {/* Alert Status SOP Margin */}
-            {!calcResult.isMarginHealthy ? (
+            {calcResult.grossMarginPercent < sopMinMarginPct ? (
               <div className="rounded-2xl bg-rose-50 border border-rose-300 px-4 py-3 text-xs text-rose-950 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-start gap-2.5">
                   <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
                     <span className="font-bold text-rose-900">
-                      Margin Di Bawah Batas SOP ({calcResult.grossMarginPercent}%)
+                      Margin Di Bawah Batas SOP {orderScheme} ({calcResult.grossMarginPercent}%)
                     </span>
                     <span className="text-rose-700 ml-1.5">
-                      — Naikkan harga jual ke minimal <b>{formatRupiah(calcResult.recommendedMinPriceSop)}/pcs</b> agar memenuhi SOP 20%.
+                      — Naikkan harga jual ke minimal <b>{formatRupiah(Math.ceil(calcResult.totalHpp / (1 - sopMinMarginPct / 100)))}/pcs</b> agar memenuhi SOP {sopMinMarginPct}%.
                     </span>
                   </div>
                 </div>
@@ -846,7 +887,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
                   <span>
-                    <b className="text-emerald-900">Margin Sehat &amp; Memenuhi SOP ({calcResult.grossMarginPercent}%)</b>
+                    <b className="text-emerald-900">Margin Sehat &amp; Memenuhi SOP {orderScheme} ({calcResult.grossMarginPercent}%)</b>
                     <span className="text-emerald-700"> — Struktur biaya aman dan tim marketing berhak atas komisi pesanan.</span>
                   </span>
                 </div>
@@ -873,6 +914,14 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       Subtotal/pcs: {formatRupiah(calcResult.subtotalDirectMaterial)}
                     </span>
                   </div>
+
+                  {isCmtMode && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-[11px] text-amber-900 flex items-center justify-between gap-2">
+                      <span>
+                        <b>Mode CMT (Maklon):</b> Kain utama disediakan Buyer (<b>Rp 0</b>). Fokus hitung benang, aksesoris penunjang &amp; packaging.
+                      </span>
+                    </div>
+                  )}
 
                   {/* Spesifikasi Kain Utama */}
                   <div className="p-3.5 rounded-xl border border-slate-200 bg-slate-50/40 space-y-3">
@@ -1115,6 +1164,9 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                             { name: 'Velcro / Perekat', qty: 1, unit: 'set', price: 800, packType: 'lusin' as const, label: '+ Velcro / Perekat' },
                             { name: 'List Scotchlite', qty: 1, unit: 'm', price: 2500, packType: 'lusin' as const, label: '+ List Scotchlite' },
                             { name: 'Label Brand + Hangtag', qty: 1, unit: 'set', price: 1000, packType: 'lusin' as const, label: '+ Label Brand + Hangtag' },
+                            { name: 'Polybag OPP + Sticker Size', qty: 1, unit: 'pcs', price: 450, packType: 'lusin' as const, label: '+ Polybag OPP' },
+                            { name: 'Master Carton Box (Packing)', qty: 1, unit: 'set', price: 1000, packType: 'lusin' as const, label: '+ Master Carton' },
+                            { name: 'Care Label + Size Label', qty: 1, unit: 'set', price: 350, packType: 'lusin' as const, label: '+ Care & Size Label' },
                           ].map((preset) => (
                             <button
                               key={preset.label}
@@ -1256,33 +1308,105 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
 
                 {/* 2. ONGKOS PRODUKSI (PER 1 PCS) */}
                 <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-3">
-                  <div className="flex items-center justify-between border-b border-slate-100 pb-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
                     <span className="text-xs font-black text-slate-900 uppercase tracking-wider flex items-center gap-1.5">
                       <Scissors className="h-4 w-4 text-slate-600" />
                       <span>2. ONGKOS PRODUKSI (PER 1 PCS)</span>
                     </span>
-                    <span className="text-xs font-bold font-mono text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
-                      Subtotal/pcs: {formatRupiah(calcResult.subtotalVariableCost)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex rounded-lg bg-slate-100 p-0.5 border border-slate-200 text-[10px] font-bold">
+                        <button
+                          type="button"
+                          onClick={() => setSewingMode('MANUAL')}
+                          className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                            sewingMode === 'MANUAL' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                          }`}
+                        >
+                          Pecah Pola / Manual
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setSewingMode('LINE')}
+                          className={`px-2 py-0.5 rounded-md cursor-pointer ${
+                            sewingMode === 'LINE' ? 'bg-slate-900 text-white' : 'text-slate-600'
+                          }`}
+                        >
+                          Hitung Line (SMV)
+                        </button>
+                      </div>
+                      <span className="text-xs font-bold font-mono text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
+                        Subtotal/pcs: {formatRupiah(calcResult.subtotalVariableCost)}
+                      </span>
+                    </div>
                   </div>
+
+                  {sewingMode === 'LINE' && (
+                    <div className="p-3 rounded-xl border border-purple-200 bg-purple-50/60 space-y-2 text-xs">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-purple-950">
+                          Kalkulator Ongkos Jahit Line Garment (Operator &times; Upah Harian &divide; Target Output)
+                        </span>
+                        <span className="font-mono font-black text-purple-800">
+                          = {formatRupiah(effectiveSewingCost)} / pcs
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Jml Operator Line</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={lineOperators}
+                            onChange={(e) => setLineOperators(Number(e.target.value) || 1)}
+                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Upah Harian / Org</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={lineDailyWage}
+                            onChange={(e) => setLineDailyWage(Number(e.target.value) || 0)}
+                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Target Output / Hari</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={lineTargetOutput}
+                            onChange={(e) => setLineTargetOutput(Number(e.target.value) || 1)}
+                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
-                      <span className="text-[10px] text-slate-600 font-bold block">Upah Jahit / pcs</span>
+                      <span className="text-[10px] text-slate-600 font-bold block">Upah Jahit Line / pcs</span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
                         <input
                           type="number"
-                          value={sewingCost}
+                          disabled={sewingMode === 'LINE'}
+                          value={effectiveSewingCost}
                           onChange={(e) => setSewingCost(Number(e.target.value) || 0)}
-                          className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
+                          className={`w-full border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900 ${
+                            sewingMode === 'LINE' ? 'bg-slate-100 text-slate-700' : 'bg-white'
+                          }`}
                         />
                       </div>
-                      <span className="text-[9px] text-slate-400 block">Jahit rakit pola</span>
+                      <span className="text-[9px] text-slate-400 block">
+                        {sewingMode === 'LINE' ? 'Otomatis dari Hitung Line' : 'Jahit pecah pola / line'}
+                      </span>
                     </div>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
-                      <span className="text-[10px] text-slate-600 font-bold block">Upah Potong (Cut)</span>
+                      <span className="text-[10px] text-slate-600 font-bold block">Spreading &amp; Cutting</span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
                         <input
@@ -1292,11 +1416,11 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                           className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
                         />
                       </div>
-                      <span className="text-[9px] text-slate-400 block">Meja potong kain</span>
+                      <span className="text-[9px] text-slate-400 block">Gelar kain, potong &amp; bundling</span>
                     </div>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
-                      <span className="text-[10px] text-slate-600 font-bold block">Upah Lobang &amp; Kancing</span>
+                      <span className="text-[10px] text-slate-600 font-bold block">Lubang Kancing &amp; Bartack</span>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
                         <input
@@ -1306,7 +1430,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                           className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
                         />
                       </div>
-                      <span className="text-[9px] text-slate-400 block">Lobang kancing &amp; pasang aksesoris</span>
+                      <span className="text-[9px] text-slate-400 block">Pasang kancing &amp; aksesoris</span>
                     </div>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1">
@@ -1367,8 +1491,8 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
 
                     <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] text-slate-600 font-bold block">Upah Finishing, QC, Steam Uap &amp; Packing</span>
-                        <span className="text-[10px] text-slate-400">Buang benang, steam, plastik &amp; hangtag</span>
+                        <span className="text-[10px] text-slate-600 font-bold block">QC In-Line, Steam Uap &amp; Packing Karton</span>
+                        <span className="text-[10px] text-slate-400">QC line, ironing, polybag &amp; master carton</span>
                       </div>
                       <div className="relative">
                         <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
@@ -1376,6 +1500,28 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                           type="number"
                           value={qcFinishingCost}
                           onChange={(e) => setQcFinishingCost(Number(e.target.value) || 0)}
+                          className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="p-2.5 bg-slate-50/70 rounded-xl border border-slate-200 space-y-1 sm:col-span-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] text-slate-600 font-bold block">
+                          Biaya Pola, Grading Size &amp; Sample (Pre-Prod)
+                        </span>
+                        <span className="text-[10px] font-mono font-bold text-purple-700">
+                          &divide; {orderQuantity} pcs = {formatRupiah(preProdPerPcs)} / pcs
+                        </span>
+                      </div>
+                      <div className="relative">
+                        <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold text-xs">Rp</span>
+                        <input
+                          type="number"
+                          min="0"
+                          value={preProdTotalCost}
+                          onChange={(e) => setPreProdTotalCost(Number(e.target.value) || 0)}
+                          placeholder="Total biaya pola, marker & sample (dibagi Qty)"
                           className="w-full bg-white border border-slate-200 rounded-lg pl-8 pr-2 py-1 text-xs font-mono font-bold text-slate-900"
                         />
                       </div>
@@ -1395,10 +1541,71 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                         Alokasi beban tetap per 1 baju — saat Qty order {orderQuantity} pcs, total alokasi menjadi {formatRupiah(calcResult.subtotalFixedOverhead * orderQuantity)}
                       </p>
                     </div>
-                    <span className="text-xs font-bold font-mono text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
-                      Subtotal/pcs: {formatRupiah(calcResult.subtotalFixedOverhead)}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowFohHelper((v) => !v)}
+                        className="px-2.5 py-1 rounded-lg border border-purple-200 bg-purple-50 hover:bg-purple-100 text-[10px] font-bold text-purple-800 cursor-pointer"
+                      >
+                        {showFohHelper ? 'Tutup Hitung FOH' : 'Hitung FOH Garment'}
+                      </button>
+                      <span className="text-xs font-bold font-mono text-slate-800 bg-slate-100 px-2.5 py-0.5 rounded-lg border border-slate-200">
+                        Subtotal/pcs: {formatRupiah(calcResult.subtotalFixedOverhead)}
+                      </span>
+                    </div>
                   </div>
+
+                  {showFohHelper && (
+                    <div className="p-3 rounded-xl border border-purple-200 bg-purple-50/60 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-[11px] font-bold text-purple-950">
+                          Alokasi Factory Overhead (FOH Harian &times; Hari Kerja &divide; {orderQuantity} pcs)
+                        </span>
+                        <span className="font-mono font-black text-purple-800">
+                          = {formatRupiah(Math.round((fohDailyCost * fohWorkDays) / Math.max(1, orderQuantity)))} / pcs
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+                        <div>
+                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">FOH Pabrik / Hari</span>
+                          <input
+                            type="number"
+                            min="0"
+                            value={fohDailyCost}
+                            onChange={(e) => setFohDailyCost(Number(e.target.value) || 0)}
+                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[10px] text-purple-800 font-semibold block mb-0.5">Lama Pengerjaan (Hari)</span>
+                          <input
+                            type="number"
+                            min="1"
+                            value={fohWorkDays}
+                            onChange={(e) => setFohWorkDays(Number(e.target.value) || 1)}
+                            className="w-full h-7 px-2 rounded-lg border border-purple-200 bg-white font-mono font-bold text-slate-900"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const fohPerPcs = Math.round((fohDailyCost * fohWorkDays) / Math.max(1, orderQuantity));
+                            setManagementCost(Math.round(fohPerPcs * 0.5));
+                            setElectricityCost(Math.round(fohPerPcs * 0.25));
+                            setRentMaintenanceCost(fohPerPcs - Math.round(fohPerPcs * 0.5) - Math.round(fohPerPcs * 0.25));
+                            setBuildingRentCost(0);
+                            setInstallmentCost(0);
+                            setConsumptionCost(0);
+                            setMarketingOverheadCost(0);
+                            setOverheadMaklonCost(0);
+                          }}
+                          className="h-7 px-3 rounded-lg bg-purple-700 hover:bg-purple-800 text-white font-bold text-[11px] cursor-pointer"
+                        >
+                          Terapkan ke Overhead
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                     {[
@@ -1460,7 +1667,7 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       <TrendingUp className="h-4 w-4 text-slate-600" />
                       <span>4. STRUKTUR HARGA JUAL</span>
                     </span>
-                    <span className="text-[10px] font-semibold text-slate-500">Standar Konveksi</span>
+                    <span className="text-[10px] font-semibold text-slate-500">Standar Garment ({orderScheme})</span>
                   </div>
 
                   {/* % Target Profit */}
@@ -1700,12 +1907,18 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     <div className="px-1 space-y-2 text-[11px]">
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <span className="font-semibold text-slate-800 block truncate">Kain Utama: {fabricName}</span>
+                          <span className="font-semibold text-slate-800 block truncate">
+                            {isCmtMode ? `Kain Utama: ${fabricName} (Disediakan Buyer - CMT)` : `Kain Utama: ${fabricName}`}
+                          </span>
                           <span className="text-slate-400 block text-[10px]">
-                            Total {(fabricNeedPerPcs * orderQuantity).toFixed(1)} {fabricUnit} &bull; {orderQuantity} pcs &times; {formatRupiah(fabricCost)}
+                            {isCmtMode
+                              ? `Total ${(fabricNeedPerPcs * orderQuantity).toFixed(1)} ${fabricUnit} (Material Buyer)`
+                              : `Total ${(fabricNeedPerPcs * orderQuantity).toFixed(1)} ${fabricUnit} • ${orderQuantity} pcs × ${formatRupiah(effectiveMainFabricOnly)}`}
                           </span>
                         </div>
-                        <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(fabricCost * orderQuantity)}</span>
+                        <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">
+                          {formatRupiah(effectiveMainFabricOnly * orderQuantity)}
+                        </span>
                       </div>
                       {showFuring && furingTotalCost > 0 && (
                         <div className="flex items-start justify-between gap-2">
@@ -1754,13 +1967,13 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                           </div>
                         );
                       })}
-                      {wasteRejectCost > 0 && (
+                      {effectiveWasteRejectCost > 0 && (
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
                             <span className="font-semibold text-slate-800 block truncate">Toleransi Susut / Reject Kain</span>
-                            <span className="text-slate-400 block text-[10px]">{orderQuantity} pcs &times; {formatRupiah(wasteRejectCost)}</span>
+                            <span className="text-slate-400 block text-[10px]">{orderQuantity} pcs &times; {formatRupiah(effectiveWasteRejectCost)}</span>
                           </div>
-                          <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(wasteRejectCost * orderQuantity)}</span>
+                          <span className="font-mono font-bold text-slate-900 whitespace-nowrap shrink-0">{formatRupiah(effectiveWasteRejectCost * orderQuantity)}</span>
                         </div>
                       )}
                     </div>
@@ -1802,13 +2015,14 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                     </div>
                     <div className="px-1 space-y-1.5 text-[11px]">
                       {[
-                        { label: 'Upah Potong (Cutting)', unit: cuttingCost },
-                        { label: 'Upah Jahit (Rakit Pola)', unit: sewingCost },
-                        { label: 'Upah Lobang & Pasang Kancing', unit: accessoriesLaborCost },
+                        { label: 'Spreading, Cutting & Numbering', unit: cuttingCost },
+                        { label: sewingMode === 'LINE' ? 'Upah Jahit Line (Hitung SMV)' : 'Upah Jahit Line (Pecah Pola)', unit: effectiveSewingCost },
+                        { label: 'Lubang Kancing & Bartack', unit: accessoriesLaborCost },
                         { label: `Jasa Bordir Komputer (${embroideryPoints} Titik/pcs)`, unit: embroideryPoints * embroideryCostPerPoint },
                         { label: `Sablon Manual / DTF (${screenPrintA4Count} Lbr/pcs)`, unit: screenPrintA4Count * screenPrintCostPerA4 },
                         { label: 'Print Pres Sublim / DTF', unit: sublimPrintCost },
-                        { label: 'Upah Finishing, QC, Steam Uap & Packing', unit: qcFinishingCost },
+                        { label: 'QC In-Line, Steam Uap & Packing Karton', unit: qcFinishingCost },
+                        { label: 'Pola, Grading & Sample (Pre-Prod)', unit: preProdPerPcs },
                       ]
                         .filter((r) => r.unit > 0)
                         .map((r) => (
