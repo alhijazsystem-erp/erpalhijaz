@@ -59,6 +59,7 @@ export const SampleEngineeringBalancingPanel: React.FC<SampleEngineeringBalancin
   const [selectedOrderId, setSelectedOrderId] = useState<string>(
     initialOrderId || sopState.orders[0]?.id || ''
   );
+  const [panelTab, setPanelTab] = useState<'SAMPLE' | 'PPIC_LAYOUT'>('SAMPLE');
 
   const effectiveOrderId = useMemo(() => {
     if (selectedOrderId && sopState.orders.some((o) => o.id === selectedOrderId)) {
@@ -203,19 +204,41 @@ export const SampleEngineeringBalancingPanel: React.FC<SampleEngineeringBalancin
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900">
-              Sample Engineering, Activity List &amp; Kalkulator Balancing
+              {panelTab === 'SAMPLE' ? 'Kelola Sample & Approval Pola' : 'PPIC: Activity List, Line Balancing & Layout'}
             </h2>
             <p className="text-xs text-slate-500">
-              Sinkron otomatis antar Bagian Sample, Admin PPIC, PPIC, SPV Produksi, SPV Line, Karu, dan Helper.
+              {panelTab === 'SAMPLE'
+                ? 'Catat progres sample, revisi pola, dan status ACC Sales / Buyer.'
+                : 'Observasi waktu SMV, kebutuhan man power, dan denah layout line produksi.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200 text-xs font-semibold">
+            <button
+              type="button"
+              onClick={() => setPanelTab('SAMPLE')}
+              className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                panelTab === 'SAMPLE' ? 'bg-[#2A1810] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              1. Kelola Sample
+            </button>
+            <button
+              type="button"
+              onClick={() => setPanelTab('PPIC_LAYOUT')}
+              className={`px-3 py-1.5 rounded-lg cursor-pointer transition-colors ${
+                panelTab === 'PPIC_LAYOUT' ? 'bg-[#2A1810] text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              2. PPIC: SMV &amp; Layout Line
+            </button>
+          </div>
           <select
             value={effectiveOrderId}
             onChange={(e) => setSelectedOrderId(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-orange-600/20 focus:border-orange-600"
+            className="h-9 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#C85A28]"
           >
             {sopState.orders.map((ord) => (
               <option key={ord.id} value={ord.id}>
@@ -224,18 +247,21 @@ export const SampleEngineeringBalancingPanel: React.FC<SampleEngineeringBalancin
             ))}
           </select>
 
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-semibold cursor-pointer"
-          >
-            <Printer className="h-4 w-4" />
-            Cetak Form Layout &amp; Activity List
-          </button>
+          {panelTab === 'PPIC_LAYOUT' && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-semibold cursor-pointer"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              Cetak Layout
+            </button>
+          )}
         </div>
       </div>
 
       {/* 1. ALUR PEMBUATAN & REVISI SAMPLE (SALES & BUYER ACC) */}
+      {panelTab === 'SAMPLE' && (
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
@@ -365,8 +391,11 @@ export const SampleEngineeringBalancingPanel: React.FC<SampleEngineeringBalancin
           </div>
         </div>
       </div>
+      )}
 
       {/* 2. FORM ACTIVITY LIST & OBSERVASI WAKTU PENGERJAAN (ADMIN PPIC) */}
+      {panelTab === 'PPIC_LAYOUT' && (
+      <>
       <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
           <div>
@@ -742,6 +771,8 @@ export const SampleEngineeringBalancingPanel: React.FC<SampleEngineeringBalancin
           </span>
         </div>
       </div>
+      </>
+      )}
     </div>
   );
 };
