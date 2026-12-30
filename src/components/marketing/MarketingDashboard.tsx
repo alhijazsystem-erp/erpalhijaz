@@ -44,7 +44,7 @@ import {
 import { MockOrder } from '@/lib/mockData';
 import { UserRole } from '@/lib/types';
 import { formatRupiah } from '@/lib/utils';
-import { getOfficialEmployees } from '@/lib/officialEmployeesData';
+import { getOfficialEmployees, saveOfficialEmployees, ArmeyOfficialEmployee } from '@/lib/officialEmployeesData';
 import { getRevenueTargetConfig, RevenueTargetConfig } from '@/lib/revenueTargetService';
 import { 
   calculateMarginAndCommission, 
@@ -112,79 +112,46 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
     return '0821-2563-3154';
   };
 
-  // Tim Sales Resmi dari Database Karyawan AL HIJAZ (Mencakup Marketing, Owner, dan Personel yang Closing Order)
-  const [salesTeam, setSalesTeam] = useState(() => {
+  // Tim Sales Resmi dari Database Karyawan AL HIJAZ (HANYA Divisi Marketing / Sales Resmi)
+  const buildOfficialSalesTeam = () => {
     const official = getOfficialEmployees();
-    const salesPersonsInOrders = (orders || []).map((o) => (o.salesPerson || o.createdBy || '').toLowerCase().trim()).filter(Boolean);
-
-    const relevant = official.filter((e) => {
-      const isSalesDiv = e.division === 'marketing' || e.division === 'digital_marketing' || e.division === 'owner';
-      const hasClosed = salesPersonsInOrders.some((sp) => isSalesPersonMatch(sp, e.fullName));
-      return isSalesDiv || hasClosed;
-    });
-
-    const targetList = relevant.length > 0 ? relevant : official.filter(e => e.division === 'marketing' || e.division === 'owner');
-    return targetList.map((e, idx) => ({
+    const onlySales = official.filter(
+      (e) =>
+        (e.division === 'marketing' || e.division === 'digital_marketing') &&
+        e.status !== 'NONAKTIF'
+    );
+    return onlySales.map((e, idx) => ({
       id: e.id,
       name: e.fullName,
-      monthlyTarget: e.division === 'owner' ? 100000000 : 35000000,
+      monthlyTarget: 35000000,
       currentSales: 0,
       totalOrders: 0,
       rank: idx + 1,
       phone: getSalesPhone(e.fullName, e.phone),
       division: e.division,
     }));
-  });
+  };
 
-  // Sinkronisasi otomatis tim sales saat orders berubah (termasuk personel non-marketing yang closing order)
+  const [salesTeam, setSalesTeam] = useState(() => buildOfficialSalesTeam());
+  const [selectedSalesDetail, setSelectedSalesDetail] = useState<(typeof salesTeam[number] & {
+    periodSales?: number;
+    periodOrders?: number;
+    periodPcs?: number;
+    target?: number;
+    achievement?: number;
+    rank?: number;
+  }) | null>(null);
+
+  // Sinkronisasi otomatis tim sales resmi saat orders atau daftar karyawan berubah
   useEffect(() => {
-    const official = getOfficialEmployees();
-    const salesPersonsInOrders = (orders || []).map((o) => (o.salesPerson || o.createdBy || '').trim()).filter(Boolean);
-
-    const relevant = official.filter((e) => {
-      const isSalesDiv = e.division === 'marketing' || e.division === 'digital_marketing' || e.division === 'owner';
-      const hasClosed = salesPersonsInOrders.some((sp) => isSalesPersonMatch(sp, e.fullName));
-      return isSalesDiv || hasClosed;
-    });
-
-    const targetList = relevant.length > 0 ? relevant : official.filter(e => e.division === 'marketing' || e.division === 'owner');
-
-    const extraPersonnel: Array<{ id: string; name: string; monthlyTarget: number; phone: string; division: UserRole }> = [];
-    salesPersonsInOrders.forEach((sp) => {
-      const isAlreadyIncluded = targetList.some(e => isSalesPersonMatch(sp, e.fullName)) || extraPersonnel.some(x => isSalesPersonMatch(sp, x.name));
-      if (!isAlreadyIncluded) {
-        extraPersonnel.push({
-          id: `sp-${sp.toLowerCase().replace(/[^a-z0-9]/g, '-')}`,
-          name: sp,
-          monthlyTarget: 35000000,
-          phone: getSalesPhone(sp),
-          division: 'marketing' as UserRole,
-        });
-      }
-    });
-
-    setSalesTeam([
-      ...targetList.map((e, idx) => ({
-        id: e.id,
-        name: e.fullName,
-        monthlyTarget: e.division === 'owner' ? 100000000 : 35000000,
-        currentSales: 0,
-        totalOrders: 0,
-        rank: idx + 1,
-        phone: getSalesPhone(e.fullName, e.phone),
-        division: e.division,
-      })),
-      ...extraPersonnel.map((x, idx) => ({
-        id: x.id,
-        name: x.name,
-        monthlyTarget: x.monthlyTarget,
-        currentSales: 0,
-        totalOrders: 0,
-        rank: targetList.length + idx + 1,
-        phone: x.phone,
-        division: x.division,
-      }))
-    ]);
+    const syncSales = () => setSalesTeam(buildOfficialSalesTeam());
+    syncSales();
+    window.addEventListener('armey-employees-updated', syncSales);
+    window.addEventListener('storage', syncSales);
+    return () => {
+      window.removeEventListener('armey-employees-updated', syncSales);
+      window.removeEventListener('storage', syncSales);
+    };
   }, [orders]);
 
   const [timeFilter, setTimeFilter] = useState<TimeFilterPeriod>('MONTHLY');
@@ -457,23 +424,51 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
     }));
   }, [filteredSalesData]);
 
-  // Handler: Tambah Sales Baru
-  const handleAddSales = (e: React.FormEvent) => {
+  // Handler: Tambah Sales Baru (Tersimpan ke Database Karyawan & Terhubung ke Dropdown Quotation)
+  const handleAddSales = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newSalesName) return;
+    const cleanName = newSalesName.trim();
+    if (!cleanName) return;
+
+    const newEmpId = `AHG-SLS-${Date.now().toString().slice(-5)}`;
+    const cleanPhone = newSalesPhone.trim() || '08123456789';
+    const currentEmployees = getOfficialEmployees();
+    const newEmployee: ArmeyOfficialEmployee = {
+      id: newEmpId,
+      fullName: cleanName,
+      address: 'Workshop Al Hijaz',
+      nik: `32000000000${Date.now().toString().slice(-5)}`,
+      joinDate: new Date().toISOString().slice(0, 10),
+      contractDuration: 'Sales / Marketing Resmi',
+      bankName: '-',
+      bankAccount: '-',
+      bankHolder: cleanName,
+      position: 'Sales / Marketing',
+      division: 'marketing',
+      username: cleanName.toLowerCase().replace(/[^a-z0-9]/g, ''),
+      password: '123',
+      status: 'AKTIF',
+      phone: cleanPhone,
+      email: '',
+      avatar: '',
+      baseSalary: 0,
+      mealAllowancePerDay: 0,
+    };
+
+    await saveOfficialEmployees([...currentEmployees, newEmployee]);
 
     const newMember = {
-      id: `mkt-${Date.now()}`,
-      name: newSalesName,
+      id: newEmpId,
+      name: cleanName,
       monthlyTarget: newSalesTarget,
       currentSales: 0,
       totalOrders: 0,
       rank: salesTeam.length + 1,
-      phone: newSalesPhone || '08123456789',
+      phone: cleanPhone,
       division: 'marketing' as UserRole,
     };
 
-    setSalesTeam([...salesTeam, newMember]);
+    setSalesTeam((prev) => (prev.some((p) => p.id === newEmpId) ? prev : [...prev, newMember]));
     setIsAddModalOpen(false);
     setNewSalesName('');
     setNewSalesPhone('');
@@ -1212,157 +1207,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
       {activeTab === 'LEADERBOARD' && (
         <div className="space-y-6">
           {/* Rekap Juara Closing Terbanyak */}
-          <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/90 via-white to-amber-50/30 p-5 shadow-xs space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-indigo-100 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="h-9 w-9 rounded-xl bg-amber-400 text-slate-950 flex items-center justify-center font-bold shadow-xs">
-                  <Trophy className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 flex items-center gap-2">
-                    <span>Podium Juara Sales (Lead & Closing)</span>
-                    <span className="text-[10px] bg-indigo-600 text-white font-bold px-2 py-0.5 rounded-full">
-                      Periode: {periodDetails.title}
-                    </span>
-                  </h3>
-                  <p className="text-[11px] text-slate-500">
-                    {rankingSortBy === 'REVENUE' 
-                      ? 'Peringkat dan podium diurutkan berdasarkan akumulasi omzet penjualan tertinggi' 
-                      : 'Peringkat dan podium diurutkan berdasarkan jumlah transaksi SPK closing terbanyak'}
-                  </p>
-                </div>
-              </div>
-
-              {/* Kontrol Pengurutan & Filter Sinkron */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
-                  <button
-                    type="button"
-                    onClick={() => setRankingSortBy('REVENUE')}
-                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                      rankingSortBy === 'REVENUE'
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <DollarSign className="h-3.5 w-3.5" />
-                    <span>Urutkan Omzet (Rp)</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setRankingSortBy('ORDERS')}
-                    className={`px-3 py-1 text-xs font-bold rounded-lg transition-all flex items-center gap-1.5 ${
-                      rankingSortBy === 'ORDERS'
-                        ? 'bg-indigo-600 text-white shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <ShoppingBag className="h-3.5 w-3.5" />
-                    <span>Urutkan Order (SPK)</span>
-                  </button>
-                </div>
-
-                <span className="text-xs font-black text-indigo-900 bg-white border border-indigo-200 px-3 py-1 rounded-xl">
-                  Total {periodFilteredOrders.length} Pesanan Masuk ({periodDetails.title})
-                </span>
-              </div>
-            </div>
-
-            {/* Podium Cards: Sinkron 100% dengan filterSalesData */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 pt-1">
-              {filteredSalesData.map((item, idx) => {
-                const isChampion = idx === 0;
-                const isRunnerUp = idx === 1;
-                const isThird = idx === 2;
-
-                return (
-                  <div
-                    key={item.id || item.name}
-                    className={`p-3.5 rounded-2xl border transition-all ${
-                      isChampion
-                        ? 'bg-amber-50/90 border-amber-300 shadow-xs ring-1 ring-amber-300'
-                        : isRunnerUp
-                        ? 'bg-slate-50 border-slate-300 shadow-xs'
-                        : isThird
-                        ? 'bg-amber-50/40 border-amber-200 shadow-xs'
-                        : 'bg-white border-slate-200'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`inline-flex items-center gap-1 text-[10px] font-black px-2.5 py-0.5 rounded-full ${
-                          isChampion
-                            ? 'bg-amber-400 text-slate-950'
-                            : isRunnerUp
-                            ? 'bg-slate-200 text-slate-800'
-                            : isThird
-                            ? 'bg-amber-200 text-amber-900'
-                            : 'bg-slate-100 text-slate-700'
-                        }`}
-                      >
-                        {isChampion ? (
-                          <>
-                            <Trophy className="h-3 w-3" />
-                            <span>JUARA 1</span>
-                          </>
-                        ) : isRunnerUp ? (
-                          <>
-                            <Award className="h-3 w-3" />
-                            <span>JUARA 2</span>
-                          </>
-                        ) : isThird ? (
-                          <>
-                            <Award className="h-3 w-3" />
-                            <span>JUARA 3</span>
-                          </>
-                        ) : (
-                          <span>RANK #{idx + 1}</span>
-                        )}
-                      </span>
-                      <span className="font-mono font-black text-xs text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-100">
-                        {item.periodOrders} Pesanan
-                      </span>
-                    </div>
-
-                    <h4 className="font-black text-sm text-slate-900 mt-2 truncate" title={item.name}>
-                      {item.name}
-                    </h4>
-
-                    <div className="mt-2 space-y-1 text-xs">
-                      <div className="flex items-center justify-between text-slate-500">
-                        <span>Total Omzet:</span>
-                        <span className="font-mono font-bold text-slate-900">
-                          {formatRupiah(item.periodSales)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500">
-                        <span>Total Apparel:</span>
-                        <span className="font-bold text-slate-700 font-mono">
-                          {item.periodPcs || 0} Pcs
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-[11px] text-slate-500 pt-1 border-t border-slate-100">
-                        <span>Capaian Target:</span>
-                        <span
-                          className={`font-black ${
-                            item.achievement >= 100
-                              ? 'text-emerald-600'
-                              : item.achievement >= 70
-                              ? 'text-indigo-600'
-                              : 'text-amber-600'
-                          }`}
-                        >
-                          {item.achievement}%
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Tabel Leaderboard Lengkap Berdasarkan Periode Waktu */}
+          {/* Tabel Leaderboard Lengkap Berdasarkan Periode Waktu (Klik baris untuk lihat detail) */}
           <div className="rounded-2xl border border-slate-200 bg-white overflow-hidden shadow-2xs text-[13px]">
             <div className="px-4 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
               <div>
@@ -1401,7 +1246,12 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                     const isLowest = index === filteredSalesData.length - 1 && filteredSalesData.length > 2;
 
                     return (
-                      <tr key={sales.id || sales.name} className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors">
+                      <tr
+                        key={sales.id || sales.name}
+                        onClick={() => setSelectedSalesDetail({ ...sales, rank: index + 1 })}
+                        className="even:bg-slate-50/80 hover:bg-amber-50/40 divide-x divide-slate-200/80 transition-colors cursor-pointer"
+                        title="Klik untuk melihat detail performa & order sales ini"
+                      >
                         <td className="p-3 font-bold">
                           {index === 0 && (
                             <span className="inline-flex items-center gap-1 font-black text-amber-600 bg-amber-50 border border-amber-200 px-2 py-0.5 rounded-lg">
@@ -1952,6 +1802,95 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
           </div>
         </div>
       )}
+
+      {/* Modal Detail Performa Sales (Muncul saat klik baris Sales di tabel) */}
+      {selectedSalesDetail && (() => {
+        const salesOrders = (periodFilteredOrders || []).filter((o) =>
+          isSalesPersonMatch(o.salesPerson || o.createdBy, selectedSalesDetail.name)
+        );
+        return (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
+            <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl border border-slate-200 space-y-4">
+              <div className="flex items-start justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-black">
+                      RANK #{selectedSalesDetail.rank || 1}
+                    </span>
+                    <span className="text-xs text-slate-500">{periodDetails.title}</span>
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900 mt-1">{selectedSalesDetail.name}</h3>
+                  <p className="text-xs text-slate-500">WhatsApp: {selectedSalesDetail.phone || '-'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedSalesDetail(null)}
+                  className="text-slate-400 hover:text-slate-700 font-bold text-base cursor-pointer"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] text-slate-500 block">Total Omzet</span>
+                  <span className="font-mono font-bold text-slate-900 text-sm">
+                    {formatRupiah(selectedSalesDetail.periodSales || 0)}
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                  <span className="text-[10px] text-slate-500 block">Total Qty</span>
+                  <span className="font-mono font-bold text-slate-900 text-sm">
+                    {(selectedSalesDetail.periodPcs || 0).toLocaleString('id-ID')} pcs
+                  </span>
+                </div>
+                <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <span className="text-[10px] text-emerald-700 block">Capaian Target</span>
+                  <span className="font-mono font-black text-emerald-800 text-sm">
+                    {selectedSalesDetail.achievement || 0}%
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-xs font-bold text-slate-800 block">
+                  Daftar Pesanan / SPK ({salesOrders.length})
+                </span>
+                {salesOrders.length === 0 ? (
+                  <div className="p-4 rounded-xl border border-dashed border-slate-200 text-center text-xs text-slate-400">
+                    Belum ada pesanan closing pada periode {periodDetails.title}.
+                  </div>
+                ) : (
+                  <div className="max-h-48 overflow-y-auto divide-y divide-slate-100 border border-slate-200 rounded-xl">
+                    {salesOrders.map((ord) => (
+                      <div key={ord.id} className="px-3 py-2 flex items-center justify-between text-xs">
+                        <div>
+                          <span className="font-mono font-bold text-[#2A1810]">{ord.spkNumber}</span>
+                          <span className="text-slate-600 ml-1.5">&bull; {ord.customerName}</span>
+                          <div className="text-[11px] text-slate-400">{ord.productType} ({ord.totalQty} pcs)</div>
+                        </div>
+                        <span className="font-mono font-bold text-emerald-700">
+                          {formatRupiah(ord.totalPrice || 0)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSalesDetail(null)}
+                  className="h-9 px-4 rounded-xl bg-[#2A1810] text-white text-xs font-bold cursor-pointer"
+                >
+                  Tutup
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Modal Tambah Sales Baru */}
       {isAddModalOpen && (

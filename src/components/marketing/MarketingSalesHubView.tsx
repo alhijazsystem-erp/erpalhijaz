@@ -501,6 +501,7 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
 
     const newFixRec: CommercialFixOrderRecord = {
       ...baseFix,
+      salesName: q.salesName || baseFix.salesName,
       buyerPhone: q.buyerPhone || '',
       brandName: q.brandName || q.buyerName,
       category: q.category === 'One set' ? 'One set' : (q.category as CommercialFixOrderRecord['category']),

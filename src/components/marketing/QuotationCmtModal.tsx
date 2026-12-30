@@ -30,6 +30,7 @@ import {
   QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
 import { formatRupiah } from '@/lib/utils';
+import { getOfficialEmployees } from '@/lib/officialEmployeesData';
 
 interface QuotationCmtModalProps {
   initialItem: QuotationWaitingListItem;
@@ -1195,8 +1196,25 @@ export const QuotationCmtModal: React.FC<QuotationCmtModalProps> = ({
                       type="text"
                       value={draft.bookingLine}
                       onChange={(e) => setDraft((p) => ({ ...p, bookingLine: e.target.value }))}
-                      className="w-28 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs font-semibold text-slate-800"
+                      className="w-24 h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs font-semibold text-slate-800"
                     />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs text-slate-500">Sales / PIC:</span>
+                    <select
+                      value={draft.salesName || ''}
+                      onChange={(e) => setDraft((p) => ({ ...p, salesName: e.target.value }))}
+                      className="h-8 px-2.5 rounded-lg border border-slate-200 bg-slate-50/60 text-xs font-semibold text-slate-800 focus:bg-white focus:outline-hidden cursor-pointer"
+                    >
+                      <option value="">-- Pilih Sales --</option>
+                      {getOfficialEmployees()
+                        .filter((e) => (e.division === 'marketing' || e.division === 'digital_marketing') && e.status !== 'NONAKTIF')
+                        .map((emp) => (
+                          <option key={emp.id} value={emp.fullName}>
+                            {emp.fullName}
+                          </option>
+                        ))}
+                    </select>
                   </div>
                 </div>
 

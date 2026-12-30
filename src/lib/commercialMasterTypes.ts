@@ -322,6 +322,7 @@ export interface QuotationWaitingListItem {
   estHppPerPcs?: number;
   minPricePerPcs?: number;
   buyerName: string;
+  salesName?: string;
   buyerPhone?: string;
   buyerAddress?: string;
   brandName: string;
