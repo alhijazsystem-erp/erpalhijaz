@@ -4,11 +4,18 @@ import {
   addPasswordRequest, 
   resolvePasswordRequest 
 } from '@/lib/dbClient';
+import { ROLE_GROUPS, requireApiSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(
+      request,
+      ROLE_GROUPS.ADMIN_OWNER,
+      'Akses ditolak: Hanya Admin & Owner yang berhak melihat daftar permintaan reset password.'
+    );
+    if (auth.errorResponse) return auth.errorResponse;
     const list = getPasswordRequests();
     return NextResponse.json({
       success: true,
@@ -35,6 +42,13 @@ export async function POST(request: Request) {
     const body = await request.json();
 
     if (body.action === 'resolve' && body.id) {
+      const auth = await requireApiSession(
+        request,
+        ROLE_GROUPS.ADMIN_OWNER,
+        'Akses ditolak: Hanya Admin & Owner yang berhak menyelesaikan permintaan reset password.'
+      );
+      if (auth.errorResponse) return auth.errorResponse;
+
       const resolved = resolvePasswordRequest(body.id);
       return NextResponse.json({
         success: true,

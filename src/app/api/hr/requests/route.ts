@@ -7,12 +7,34 @@ import {
   addTransaction,
   getDb
 } from '@/lib/dbClient';
+import { ROLE_GROUPS, hasAllowedRole, requireApiSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(request);
+    if (auth.errorResponse) return auth.errorResponse;
+
     const data = getEmployeeRequestsDb();
+    const isAdminOrOwner = hasAllowedRole(auth.session, ROLE_GROUPS.ADMIN_OWNER);
+
+    // Anti-IDOR: Staf non-Admin/Owner hanya melihat pengajuan HR miliknya sendiri
+    if (!isAdminOrOwner) {
+      const uid = auth.session.uid;
+      const ownOnly = (list: any[]) =>
+        Array.isArray(list) ? list.filter((r: any) => r?.employeeId === uid || r?.userId === uid) : [];
+      return NextResponse.json(
+        {
+          success: true,
+          overtimeRequests: ownOnly(data.overtimeRequests),
+          reimburseRequests: ownOnly(data.reimburseRequests),
+          kasbonRequests: ownOnly(data.kasbonRequests),
+        },
+        { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+      );
+    }
+
     return NextResponse.json(
       { success: true, ...data },
       { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
@@ -27,10 +49,20 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
+    const auth = await requireApiSession(request);
+    if (auth.errorResponse) return auth.errorResponse;
 
-    // 1. Sinkronisasi batch jika dikirim sebagai sync payload
+    const body = await request.json();
+    const isAdminOrOwner = hasAllowedRole(auth.session, ROLE_GROUPS.ADMIN_OWNER);
+
+    // 1. Sinkronisasi batch hanya untuk Admin/Owner
     if (body.sync === true || body.batch === true) {
+      if (!isAdminOrOwner) {
+        return NextResponse.json(
+          { success: false, message: 'Akses ditolak: Sinkronisasi batch HR hanya untuk Admin & Owner.' },
+          { status: 403 }
+        );
+      }
       syncMultipleEmployeeRequestsDb({
         overtimeRequests: body.overtimeRequests,
         reimburseRequests: body.reimburseRequests,
@@ -52,7 +84,17 @@ export async function POST(request: Request) {
       );
     }
 
-    const saved = saveEmployeeRequestDb(type, data);
+    // Anti-IDOR: Staf reguler hanya bisa mengajukan atas nama dirinya sendiri dengan status awal PENDING
+    const safeData = isAdminOrOwner
+      ? data
+      : {
+          ...data,
+          employeeId: auth.session.uid,
+          userId: auth.session.uid,
+          status: 'PENDING',
+        };
+
+    const saved = saveEmployeeRequestDb(type, safeData);
     return NextResponse.json({
       success: true,
       message: `Pengajuan ${type} berhasil disimpan ke server database`,
@@ -68,6 +110,13 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
+    const auth = await requireApiSession(
+      request,
+      ROLE_GROUPS.ADMIN_OWNER,
+      'Akses ditolak: Hanya Admin & Owner yang berhak menyetujui/mengubah status pengajuan HR.'
+    );
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const { type, id, updates, syncToFinance } = body;
 

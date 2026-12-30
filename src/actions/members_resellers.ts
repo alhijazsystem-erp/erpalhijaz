@@ -14,6 +14,8 @@ import {
 } from '@/lib/dbClient';
 import { MockOrder } from '@/lib/mockData';
 import { hashPassword, isPasswordHashed, verifyPassword } from '@/lib/passwordHash';
+import { ROLE_GROUPS } from '@/lib/serverAuth';
+import { requireServerActionSession } from '@/lib/serverActionAuth';
 import {
   ResellerApplicationData,
   MemberApplicationData,
@@ -46,6 +48,8 @@ function sanitizeMemberForClient(app: MemberApplicationData): MemberApplicationD
 
 export async function getAllResellerApplications(): Promise<ResellerApplicationData[]> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return [];
     return getResellerApplications().map(sanitizeResellerForClient);
   } catch (error) {
     console.error('[Action getAllResellerApplications] Error:', error);
@@ -61,6 +65,8 @@ export async function approveResellerAction(params: {
   tier?: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM';
 }): Promise<{ success: boolean; data?: ResellerApplicationData; waNotifUrl?: string; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return { success: false, error: auth.error };
     const { applicationId, username, password, interviewNotes, tier } = params;
 
     const apps = getResellerApplications();
@@ -146,6 +152,8 @@ export async function approveResellerAction(params: {
 
 export async function rejectResellerAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return { success: false, error: auth.error };
     const updated = updateResellerApplication(id, {
       status: 'REJECTED'
     });
@@ -315,6 +323,8 @@ export async function getResellerOrdersAction(params: {
 
 export async function getAllMemberApplications(): Promise<MemberApplicationData[]> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return [];
     return getMemberApplications().map(sanitizeMemberForClient);
   } catch (error) {
     console.error('[Action getAllMemberApplications] Error:', error);
@@ -329,6 +339,8 @@ export async function approveMemberAction(params: {
   memberCardNumber?: string;
 }): Promise<{ success: boolean; data?: MemberApplicationData; waNotifUrl?: string; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { applicationId, username, password, memberCardNumber } = params;
     const apps = getMemberApplications();
     const existing = apps.find(a => a.id === applicationId);
@@ -400,6 +412,8 @@ export async function approveMemberAction(params: {
 
 export async function rejectMemberAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const updated = updateMemberApplication(id, {
       status: 'REJECTED'
     });
@@ -474,6 +488,8 @@ export async function authenticateMember(credentials: {
 
 export async function deleteResellerApplicationAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { deleteResellerApplication } = await import('@/lib/dbClient');
     deleteResellerApplication(id);
     return { success: true };
@@ -485,6 +501,8 @@ export async function deleteResellerApplicationAction(id: string): Promise<{ suc
 
 export async function deleteMemberApplicationAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { deleteMemberApplication } = await import('@/lib/dbClient');
     deleteMemberApplication(id);
     return { success: true };
@@ -563,6 +581,8 @@ export async function reviewResellerPriceProposalAction(params: {
   adminNotes?: string;
 }): Promise<{ success: boolean; data?: ResellerPriceProposal; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return { success: false, error: auth.error };
     const updated = updateResellerPriceProposal(params.id, {
       status: params.status,
       adminOfferPricePerPcs: params.adminOfferPricePerPcs,
@@ -580,6 +600,8 @@ export async function reviewResellerPriceProposalAction(params: {
 
 export async function deleteResellerPriceProposalAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { deleteResellerPriceProposal } = await import('@/lib/dbClient');
     deleteResellerPriceProposal(id);
     return { success: true };
