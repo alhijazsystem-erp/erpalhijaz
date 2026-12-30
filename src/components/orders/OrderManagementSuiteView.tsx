@@ -1654,29 +1654,57 @@ export const OrderManagementSuiteView: React.FC<OrderManagementSuiteViewProps> =
                       <td className="py-2.5 px-3.5 text-right font-mono font-semibold text-slate-600">
                         {s.revisionCount}x
                       </td>
-                      <td className="py-2.5 px-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-semibold border ${
+                      <td className="py-2.5 px-3.5" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          value={s.buyerStatus}
+                          onChange={(e) => {
+                            const nextVal = e.target.value as 'PENDING' | 'ACC' | 'REVISI';
+                            const nextSamples = sopState.samples.map((item) =>
+                              item.id === s.id
+                                ? {
+                                    ...item,
+                                    buyerStatus: nextVal,
+                                    revisionCount: nextVal === 'REVISI' ? (item.revisionCount || 0) + 1 : item.revisionCount,
+                                  }
+                                : item
+                            );
+                            persistSopState({ ...sopState, samples: nextSamples }, `Approval Buyer ${s.sampleCode} -> ${nextVal}`);
+                          }}
+                          className={`h-7 px-2 rounded-md text-xs font-semibold border cursor-pointer focus:outline-none ${
                             s.buyerStatus === 'ACC'
                               ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
                               : s.buyerStatus === 'REVISI'
-                              ? 'bg-amber-50 text-amber-800 border-amber-200'
-                              : 'bg-slate-100 text-slate-700 border-slate-200'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
                           }`}
                         >
-                          {s.buyerStatus === 'ACC' ? (
-                            <>
-                              <CheckCircle2 className="h-3 w-3" /> ACC Buyer
-                            </>
-                          ) : (
-                            <>
-                              <Clock className="h-3 w-3" /> {s.buyerStatus}
-                            </>
-                          )}
-                        </span>
+                          <option value="PENDING">PENDING</option>
+                          <option value="REVISI">REVISI</option>
+                          <option value="ACC">ACC Buyer</option>
+                        </select>
                       </td>
-                      <td className="py-2.5 px-3.5 text-center text-slate-700 font-medium">
-                        {s.salesStatus}
+                      <td className="py-2.5 px-3.5 text-center" onClick={(e) => e.stopPropagation()}>
+                        <select
+                          value={s.salesStatus}
+                          onChange={(e) => {
+                            const nextVal = e.target.value as 'PENDING' | 'ACC' | 'REVISI';
+                            const nextSamples = sopState.samples.map((item) =>
+                              item.id === s.id ? { ...item, salesStatus: nextVal } : item
+                            );
+                            persistSopState({ ...sopState, samples: nextSamples }, `Approval Sales ${s.sampleCode} -> ${nextVal}`);
+                          }}
+                          className={`h-7 px-2 rounded-md text-xs font-semibold border cursor-pointer focus:outline-none ${
+                            s.salesStatus === 'ACC'
+                              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                              : s.salesStatus === 'REVISI'
+                                ? 'bg-amber-50 text-amber-800 border-amber-200'
+                                : 'bg-slate-100 text-slate-700 border-slate-200'
+                          }`}
+                        >
+                          <option value="PENDING">PENDING</option>
+                          <option value="REVISI">REVISI</option>
+                          <option value="ACC">ACC Sales</option>
+                        </select>
                       </td>
                     </tr>
                   ))}
