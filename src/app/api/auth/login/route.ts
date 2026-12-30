@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getOfficialEmployeesDb, saveOfficialEmployeesDb } from '@/lib/dbClient';
 import { INITIAL_OFFICIAL_EMPLOYEES } from '@/lib/officialEmployeesData';
 import { checkRateLimit } from '@/lib/security';
+import { hashPassword, verifyPassword } from '@/lib/passwordHash';
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
@@ -77,36 +78,27 @@ export async function POST(request: Request) {
 
     if (method === 'password') {
       const password = String(body.password || '').trim();
-      if (!password || matchedEmp.password !== password) {
+      const { valid, needsRehash } = verifyPassword(password, matchedEmp.password);
+      if (!password || !valid) {
         return NextResponse.json(
           { success: false, message: 'Username atau password tidak sesuai. Pastikan akun divisi Anda benar.' },
           { status: 401, headers: NO_STORE_HEADERS }
         );
       }
-    } else if (method === 'fingerprint') {
-      const credId = String(body.credentialId || '').trim();
-      const storedCredId = String(matchedEmp.webauthnCredentialId || '').trim();
-      if (!credId || !storedCredId || credId !== storedCredId) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: 'Sidik jari perangkat belum terdaftar/cocok untuk akun ini. Silakan login memakai Password dulu.',
-          },
-          { status: 401, headers: NO_STORE_HEADERS }
-        );
+      if (needsRehash) {
+        matchedEmp.password = hashPassword(password);
+        saveOfficialEmployeesDb(employees);
       }
-    } else if (method === 'face') {
-      const confidence = Number(body.confidence || 0);
-      const hasEnrolled = Boolean(
-        (matchedEmp.enrolledFaceUrl && matchedEmp.enrolledFaceUrl.trim()) ||
-          (matchedEmp.avatar && matchedEmp.avatar.trim())
+    } else if (method === 'fingerprint' || method === 'face') {
+      // Keamanan: Tolak login biometrik yang hanya mengirim klaim/confidence dari client tanpa verifikasi kriptografi server
+      return NextResponse.json(
+        {
+          success: false,
+          message:
+            'Demi keamanan akun, login biometrik langsung dinonaktifkan sampai verifikasi kriptografi WebAuthn server aktif. Silakan masuk menggunakan Username & Password.',
+        },
+        { status: 403, headers: NO_STORE_HEADERS }
       );
-      if (!hasEnrolled || !Number.isFinite(confidence) || confidence < 55) {
-        return NextResponse.json(
-          { success: false, message: 'Verifikasi wajah tidak memenuhi ambang kecocokan minimum (55%).' },
-          { status: 401, headers: NO_STORE_HEADERS }
-        );
-      }
     } else if (method === 'role_switch') {
       // Hanya Owner yang sedang aktif login yang boleh beralih cepat via Navbar jika dibutuhkan
       const existingSession = await getVerifiedSession(request);

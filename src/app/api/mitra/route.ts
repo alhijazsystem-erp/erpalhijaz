@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { getOrders, updateOrder } from '@/lib/dbClient';
 import { INITIAL_PRODUCTION_PARTNERS, MakloonTaskItem, ProductionPartner } from '@/lib/partnerData';
-import { getVerifiedSession } from '@/lib/serverAuth';
+import { ROLE_GROUPS, getVerifiedSession, requireApiSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -48,7 +48,8 @@ export async function GET(req: NextRequest) {
     const cleanToken = tokenParam.trim();
     const cleanSpk = spkParam.trim().toLowerCase();
 
-    if (!cleanPhone && !cleanToken && !cleanSpk) {
+    // Anti-IDOR: Pencarian berbasis nomor SPK saja atau tanpa parameter wajib sesi staf internal
+    if (!cleanPhone && !cleanToken) {
       const session = await getVerifiedSession(req);
       if (!session) {
         return NextResponse.json(
@@ -172,8 +173,14 @@ export async function POST(req: NextRequest) {
 
     const currentTasks: MakloonTaskItem[] = Array.isArray(targetOrder.makloonTasks) ? [...targetOrder.makloonTasks] : [];
 
-    // ACTION: ASSIGN TASK DARI INTERNAL AL HIJAZ
+    // ACTION: ASSIGN TASK DARI INTERNAL AL HIJAZ (WAJIB SESI STAF TEROTORISASI)
     if (action === 'assign_task') {
+      const auth = await requireApiSession(
+        req,
+        ROLE_GROUPS.MITRA_INTERNAL,
+        'Akses ditolak: Hanya staf produksi/PPIC/Admin/Owner yang berhak menugaskan maklon.'
+      );
+      if (auth.errorResponse) return auth.errorResponse;
       const generatedToken = crypto.randomBytes(4).toString('hex');
       const qtyNum = Number(totalQty) || targetOrder.totalQty || 1;
       const rateNum = Number(ratePerUnit) || 0;
@@ -235,6 +242,49 @@ export async function POST(req: NextRequest) {
 
     const targetTask = currentTasks[taskIndex];
 
+    // ACTION: QC ACCEPTANCE (INTERNAL AL HIJAZ — WAJIB SESI STAF TEROTORISASI)
+    if (action === 'qc_accept') {
+      const auth = await requireApiSession(
+        req,
+        ROLE_GROUPS.MITRA_INTERNAL,
+        'Akses ditolak: Hanya tim QC/Produksi/Admin/Owner yang berhak meloloskan QC maklon.'
+      );
+      if (auth.errorResponse) return auth.errorResponse;
+
+      targetTask.status = 'QC_ACCEPTED';
+      targetTask.qcAcceptedAt = new Date().toISOString();
+
+      updateOrder(targetOrder.id, {
+        makloonTasks: currentTasks,
+        currentDepartmentNotice: `⭐ Hasil pekerjaan maklon dari Mitra ${targetTask.partnerName} telah LOLOS QC Workshop AL HIJAZ.`,
+      });
+
+      return NextResponse.json({ success: true, message: 'Hasil maklon berhasil disetujui (Lolos QC)' });
+    }
+
+    // ANTI-IDOR UNTUK AKSI MITRA: Wajib memiliki sesi staf internal ATAU menyertakan magicToken / nomor HP mitra yang cocok
+    const staffSession = await getVerifiedSession(req);
+    if (!staffSession) {
+      const providedToken = String(body.magicToken || body.token || '').trim();
+      const providedPhone = normalizePhone(String(body.partnerPhone || body.phone || ''));
+      const tokenMatches = Boolean(
+        targetTask.magicToken &&
+        (providedToken === targetTask.magicToken || String(taskId || '').trim() === targetTask.magicToken)
+      );
+      const phoneMatches = Boolean(
+        providedPhone &&
+        targetTask.partnerPhone &&
+        normalizePhone(targetTask.partnerPhone) === providedPhone
+      );
+
+      if (!tokenMatches && !phoneMatches) {
+        return NextResponse.json(
+          { success: false, error: 'Akses ditolak: Token otorisasi mitra tidak valid.' },
+          { status: 403 }
+        );
+      }
+    }
+
     // ACTION: KONFIRMASI TERIMA BAHAN
     if (action === 'confirm_receive') {
       targetTask.status = 'RECEIVED_BY_PARTNER';
@@ -273,19 +323,6 @@ export async function POST(req: NextRequest) {
       });
 
       return NextResponse.json({ success: true, message: 'Pengerjaan berhasil ditandai selesai' });
-    }
-
-    // ACTION: QC ACCEPTANCE (INTERNAL AL HIJAZ)
-    if (action === 'qc_accept') {
-      targetTask.status = 'QC_ACCEPTED';
-      targetTask.qcAcceptedAt = new Date().toISOString();
-
-      updateOrder(targetOrder.id, {
-        makloonTasks: currentTasks,
-        currentDepartmentNotice: `⭐ Hasil pekerjaan maklon dari Mitra ${targetTask.partnerName} telah LOLOS QC Workshop AL HIJAZ.`,
-      });
-
-      return NextResponse.json({ success: true, message: 'Hasil maklon berhasil disetujui (Lolos QC)' });
     }
 
     return NextResponse.json({ success: false, error: 'Aksi tidak dikenali' }, { status: 400 });

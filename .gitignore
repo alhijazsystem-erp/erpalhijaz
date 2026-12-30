@@ -33,3 +33,7 @@ next-env.d.ts
 /*.js
 /scripts/check_ord_unione.js
 /scripts/find_order.js
+
+# Local sensitive notes / login credentials (NEVER commit to GitHub)
+/LOGIN_CREDENTIALS.local.md
+*.local.md

@@ -8,11 +8,14 @@ import {
   deleteTransaction, 
   getDeletedTransactionIdsDb 
 } from '@/lib/dbClient';
+import { ROLE_GROUPS, requireApiSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak melihat buku kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const db = getDb();
     const { searchParams } = new URL(request.url);
     const sinceParam = searchParams.get('since');
@@ -38,6 +41,8 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak mencatat transaksi kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
 
     // Dukungan sinkronisasi batch (Array transaksi atau objek { transactions: [...] })
@@ -76,6 +81,8 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak mengubah transaksi kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
     if (!body || !body.id) {
       return NextResponse.json({ success: false, message: 'ID transaksi diperlukan untuk update' }, { status: 400 });
@@ -92,6 +99,8 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak menghapus transaksi kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(request.url);
     let id = searchParams.get('id');
 

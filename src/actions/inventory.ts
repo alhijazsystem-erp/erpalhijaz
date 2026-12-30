@@ -3,9 +3,13 @@
 import { getDb, saveDb, offloadBase64ToDisk } from '@/lib/dbClient';
 import { InventoryMaterialItem, ProductionPhotoProof } from '@/lib/types';
 import { broadcastRealtimeUpdate } from '@/lib/realtimeHub';
+import { ROLE_GROUPS } from '@/lib/serverAuth';
+import { requireServerActionSession } from '@/lib/serverActionAuth';
 
 export async function fetchInventory(): Promise<InventoryMaterialItem[]> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return [];
     const db = getDb();
     if (!Array.isArray(db.inventory)) db.inventory = [];
 
@@ -80,6 +84,8 @@ export async function savePurchasedMaterialsBatch(params: {
   }[];
 }): Promise<{ success: boolean; error?: string; createdItems?: InventoryMaterialItem[] }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.INVENTORY_WRITE);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     if (!Array.isArray(db.inventory)) db.inventory = [];
     if (!Array.isArray(db.transactions)) db.transactions = [];
@@ -202,6 +208,8 @@ export async function recordCuttingMaterialUsage(params: {
   cuttingOperator?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.INVENTORY_WRITE);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     if (!Array.isArray(db.inventory)) db.inventory = [];
     const now = new Date().toISOString();
@@ -329,6 +337,8 @@ export async function recordCuttingMaterialUsage(params: {
  */
 export async function addInventoryItem(item: Partial<InventoryMaterialItem>): Promise<{ success: boolean; data?: InventoryMaterialItem; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.INVENTORY_WRITE);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     if (!Array.isArray(db.inventory)) db.inventory = [];
 
@@ -409,6 +419,8 @@ export async function addInventoryItem(item: Partial<InventoryMaterialItem>): Pr
  */
 export async function updateInventoryItem(id: string, updates: Partial<InventoryMaterialItem>): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.INVENTORY_WRITE);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     if (!Array.isArray(db.inventory)) return { success: false, error: 'Database kosong' };
 
@@ -444,6 +456,8 @@ export async function updateInventoryItem(id: string, updates: Partial<Inventory
  */
 export async function deleteInventoryItem(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.INVENTORY_WRITE);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     if (!Array.isArray(db.inventory)) return { success: true };
 
@@ -467,6 +481,8 @@ export async function recordStockMutation(mutation: {
   notes?: string;
 }): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.INVENTORY_WRITE);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     if (!Array.isArray(db.inventory)) return { success: false, error: 'Inventory kosong' };
 
@@ -495,6 +511,8 @@ export async function recordStockMutation(mutation: {
  */
 export async function clearAllInventory(): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.OWNER_ONLY);
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     db.inventory = [];
     saveDb(db);
@@ -517,6 +535,8 @@ export async function reconcileEstafetInventoryWithOrders(): Promise<{
   inventory: InventoryMaterialItem[];
 }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, reconciledCount: 0, inventory: [] };
     const db = getDb();
     if (!Array.isArray(db.inventory)) db.inventory = [];
     if (!Array.isArray(db.orders)) db.orders = [];
