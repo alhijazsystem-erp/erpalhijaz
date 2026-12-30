@@ -157,6 +157,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
   const [timeFilter, setTimeFilter] = useState<TimeFilterPeriod>('MONTHLY');
   const [rankingSortBy, setRankingSortBy] = useState<'REVENUE' | 'ORDERS'>('REVENUE');
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [selectedEmployeeId, setSelectedEmployeeId] = useState<string>('');
   const [newSalesName, setNewSalesName] = useState('');
   const [newSalesPhone, setNewSalesPhone] = useState('');
   const [newSalesTarget, setNewSalesTarget] = useState<number>(35000000);
@@ -424,41 +425,58 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
     }));
   }, [filteredSalesData]);
 
-  // Handler: Tambah Sales Baru (Tersimpan ke Database Karyawan & Terhubung ke Dropdown Quotation)
+  // Handler: Tambah Sales Baru (Ambil dari Data Karyawan atau Input Baru, Terhubung ke Dropdown Quotation)
   const handleAddSales = async (e: React.FormEvent) => {
     e.preventDefault();
     const cleanName = newSalesName.trim();
     if (!cleanName) return;
 
-    const newEmpId = `AHG-SLS-${Date.now().toString().slice(-5)}`;
     const cleanPhone = newSalesPhone.trim() || '08123456789';
     const currentEmployees = getOfficialEmployees();
-    const newEmployee: ArmeyOfficialEmployee = {
-      id: newEmpId,
-      fullName: cleanName,
-      address: 'Workshop Al Hijaz',
-      nik: `32000000000${Date.now().toString().slice(-5)}`,
-      joinDate: new Date().toISOString().slice(0, 10),
-      contractDuration: 'Sales / Marketing Resmi',
-      bankName: '-',
-      bankAccount: '-',
-      bankHolder: cleanName,
-      position: 'Sales / Marketing',
-      division: 'marketing',
-      username: cleanName.toLowerCase().replace(/[^a-z0-9]/g, ''),
-      password: '123',
-      status: 'AKTIF',
-      phone: cleanPhone,
-      email: '',
-      avatar: '',
-      baseSalary: 0,
-      mealAllowancePerDay: 0,
-    };
+    let targetEmpId = selectedEmployeeId;
 
-    await saveOfficialEmployees([...currentEmployees, newEmployee]);
+    if (selectedEmployeeId && currentEmployees.some((emp) => emp.id === selectedEmployeeId)) {
+      const updatedEmployees = currentEmployees.map((emp) =>
+        emp.id === selectedEmployeeId
+          ? {
+              ...emp,
+              fullName: cleanName,
+              phone: cleanPhone,
+              division: 'marketing' as UserRole,
+              position: emp.position || 'Sales / Marketing',
+              status: 'AKTIF' as const,
+            }
+          : emp
+      );
+      await saveOfficialEmployees(updatedEmployees);
+    } else {
+      targetEmpId = `AHG-SLS-${Date.now().toString().slice(-5)}`;
+      const newEmployee: ArmeyOfficialEmployee = {
+        id: targetEmpId,
+        fullName: cleanName,
+        address: 'Workshop Al Hijaz',
+        nik: `32000000000${Date.now().toString().slice(-5)}`,
+        joinDate: new Date().toISOString().slice(0, 10),
+        contractDuration: 'Sales / Marketing Resmi',
+        bankName: '-',
+        bankAccount: '-',
+        bankHolder: cleanName,
+        position: 'Sales / Marketing',
+        division: 'marketing',
+        username: cleanName.toLowerCase().replace(/[^a-z0-9]/g, ''),
+        password: '123',
+        status: 'AKTIF',
+        phone: cleanPhone,
+        email: '',
+        avatar: '',
+        baseSalary: 0,
+        mealAllowancePerDay: 0,
+      };
+      await saveOfficialEmployees([...currentEmployees, newEmployee]);
+    }
 
     const newMember = {
-      id: newEmpId,
+      id: targetEmpId,
       name: cleanName,
       monthlyTarget: newSalesTarget,
       currentSales: 0,
@@ -468,8 +486,9 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
       division: 'marketing' as UserRole,
     };
 
-    setSalesTeam((prev) => (prev.some((p) => p.id === newEmpId) ? prev : [...prev, newMember]));
+    setSalesTeam((prev) => (prev.some((p) => p.id === targetEmpId) ? prev : [...prev, newMember]));
     setIsAddModalOpen(false);
+    setSelectedEmployeeId('');
     setNewSalesName('');
     setNewSalesPhone('');
   };
@@ -602,32 +621,16 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
           </div>
 
           <div className="flex items-center gap-2.5">
-            {onOpenPriceSimulator && (
-              <button
-                type="button"
-                onClick={onOpenPriceSimulator}
-                className="flex items-center gap-2 rounded-xl border border-amber-400 bg-gradient-to-r from-amber-500 via-amber-400 to-orange-400 px-3.5 py-2 text-xs font-black text-slate-950 hover:opacity-95 transition-all shadow-xs active:scale-95 cursor-pointer"
-                title="Kalkulator Penentuan Harga Jual Marketing (HPP Tersembunyi/Sensor)"
-              >
-                <Zap className="h-4 w-4 text-slate-950 fill-slate-950" />
-                <span>Hitung Harga Jual</span>
-              </button>
-            )}
-            {onNavigateToTab && (
-              <button
-                onClick={() => onNavigateToTab('marketing_canvassing')}
-                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-800 hover:bg-slate-50 hover:border-slate-300 transition-all shadow-xs"
-                title="Buka Peta Radar Canvassing Sekolah & Kampus Jawa Barat"
-              >
-                <Compass className="h-4 w-4 text-indigo-600" />
-                <span>Radar Canvassing</span>
-              </button>
-            )}
             <button
-              onClick={() => setIsAddModalOpen(true)}
-              className="flex items-center gap-2 rounded-xl bg-slate-900 hover:bg-slate-800 px-4 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95"
+              onClick={() => {
+                setSelectedEmployeeId('');
+                setNewSalesName('');
+                setNewSalesPhone('');
+                setIsAddModalOpen(true);
+              }}
+              className="flex items-center gap-2 rounded-xl bg-[#2A1810] hover:bg-[#3d2419] px-4 py-2 text-xs font-bold text-white shadow-sm transition-all active:scale-95 cursor-pointer"
             >
-              <UserPlus className="h-4 w-4 text-indigo-300" />
+              <UserPlus className="h-4 w-4 text-amber-300" />
               <span>Tambah Sales</span>
             </button>
           </div>
@@ -1908,6 +1911,39 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
 
             <form onSubmit={handleAddSales} className="space-y-3">
               <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">
+                  Ambil dari Data Karyawan (Opsional)
+                </label>
+                <select
+                  value={selectedEmployeeId}
+                  onChange={(e) => {
+                    const empId = e.target.value;
+                    setSelectedEmployeeId(empId);
+                    if (empId) {
+                      const found = getOfficialEmployees().find((emp) => emp.id === empId);
+                      if (found) {
+                        setNewSalesName(found.fullName || '');
+                        setNewSalesPhone(found.phone || '');
+                      }
+                    } else {
+                      setNewSalesName('');
+                      setNewSalesPhone('');
+                    }
+                  }}
+                  className="w-full rounded-lg border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 focus:bg-white focus:border-[#C85A28] focus:outline-none cursor-pointer"
+                >
+                  <option value="">-- Input Manual Sales Baru --</option>
+                  {getOfficialEmployees()
+                    .filter((emp) => emp.status !== 'NONAKTIF')
+                    .map((emp) => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.fullName} ({emp.position || emp.division})
+                      </option>
+                    ))}
+                </select>
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">Nama Sales</label>
                 <input
                   type="text"
@@ -1915,7 +1951,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                   value={newSalesName}
                   onChange={(e) => setNewSalesName(e.target.value)}
                   placeholder="Contoh: Riko Hermawan"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-armey-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-[#C85A28] focus:outline-none"
                 />
               </div>
 
@@ -1926,7 +1962,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                   value={newSalesPhone}
                   onChange={(e) => setNewSalesPhone(e.target.value)}
                   placeholder="081234567890"
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-armey-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs focus:border-[#C85A28] focus:outline-none"
                 />
               </div>
 
@@ -1937,7 +1973,7 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                   required
                   value={newSalesTarget}
                   onChange={(e) => setNewSalesTarget(Number(e.target.value))}
-                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 focus:border-armey-600 focus:outline-none"
+                  className="w-full rounded-lg border border-slate-300 px-3 py-2 text-xs font-bold text-slate-800 focus:border-[#C85A28] focus:outline-none"
                 />
               </div>
 
@@ -1945,13 +1981,13 @@ export const MarketingDashboard: React.FC<MarketingDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsAddModalOpen(false)}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600"
+                  className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="rounded-lg bg-armey-800 px-4 py-1.5 text-xs font-bold text-white shadow-xs"
+                  className="rounded-lg bg-[#C85A28] hover:bg-[#B44D1F] px-4 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer"
                 >
                   Simpan Sales
                 </button>
