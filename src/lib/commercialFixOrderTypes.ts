@@ -71,6 +71,34 @@ export type PoPaymentTerms = 'COD' | 'NET_30' | 'NET_60' | 'DP_50' | 'CUSTOM';
 export type PoPriority = 'NORMAL' | 'HIGH' | 'URGENT';
 export type StyleGender = 'Women' | 'Men' | 'Kids' | 'Unisex';
 
+export interface ColorSampleMaterialCell {
+  colorName: string;
+  fabricCode: string;
+  swatchUrl?: string;
+}
+
+export interface ColorSampleComboRow {
+  id: string;
+  comboNo: number;
+  materials: ColorSampleMaterialCell[];
+}
+
+export interface FabricTestReport {
+  testDate: string;
+  inspectorName: string;
+  supplierName: string;
+  fabricNames: [string, string, string, string];
+  widthTest: [string, string, string, string];
+  widthNote: string;
+  shrinkageTest: [string, string, string, string];
+  shrinkageNote: string;
+  bowingTest: [string, string, string, string];
+  bowingNote: string;
+  shadingTest: [string, string, string, string];
+  shadingNote: string;
+  conclusion: string;
+}
+
 export interface CommercialFixOrderRecord {
   orderId: string;
   updatedAt: string;
@@ -165,6 +193,9 @@ export interface CommercialFixOrderRecord {
   allowPartialShipment?: boolean;
   buyerPoAttachmentUrl?: string;
   buyerPoAttachmentName?: string;
+  colorSampleColumns?: number;
+  colorSamples?: ColorSampleComboRow[];
+  fabricTestReport?: FabricTestReport;
   generalNote: string;
 }
 

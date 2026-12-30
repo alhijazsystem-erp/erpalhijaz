@@ -33,9 +33,11 @@ import {
 import { GarmentSopOrder, SampleEngineeringRecord } from '@/lib/garmentSopTypes';
 import { QuotationWaitingListItem } from '@/lib/commercialMasterTypes';
 import {
+  ColorSampleComboRow,
   ColorSizeMatrixRow,
   CommercialFixOrderRecord,
   createInitialCommercialFixOrder,
+  FabricTestReport,
   SketchAnnotationPin,
 } from '@/lib/commercialFixOrderTypes';
 import { formatRupiah } from '@/lib/utils';
@@ -513,6 +515,64 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
     };
     setDraft(nextRec);
     onSave(nextRec, `Fix Order ${draft.codePo} dibuka untuk revisi #${nextRec.offerRevisionNo}`);
+  };
+
+  const colorSampleCols = Math.min(7, Math.max(1, draft.colorSampleColumns || 4));
+  const colorSampleRows: ColorSampleComboRow[] = draft.colorSamples || [];
+  const defaultFabricTest: FabricTestReport = {
+    testDate: new Date().toISOString().slice(0, 10),
+    inspectorName: '',
+    supplierName: '',
+    fabricNames: ['', '', '', ''],
+    widthTest: ['', '', '', ''],
+    widthNote: '',
+    shrinkageTest: ['', '', '', ''],
+    shrinkageNote: '',
+    bowingTest: ['', '', '', ''],
+    bowingNote: '',
+    shadingTest: ['', '', '', ''],
+    shadingNote: '',
+    conclusion: '',
+  };
+  const fabricTest: FabricTestReport = draft.fabricTestReport || defaultFabricTest;
+
+  const updateFabricTest = (patch: Partial<FabricTestReport>) => {
+    setDraft((p) => ({
+      ...p,
+      fabricTestReport: { ...(p.fabricTestReport || defaultFabricTest), ...patch },
+    }));
+  };
+
+  const handleAddColorSampleCombo = () => {
+    const nextNo = colorSampleRows.length + 1;
+    const newCombo: ColorSampleComboRow = {
+      id: `cs-${Date.now()}`,
+      comboNo: nextNo,
+      materials: Array.from({ length: 7 }, () => ({ colorName: '', fabricCode: '', swatchUrl: '' })),
+    };
+    setDraft((p) => ({
+      ...p,
+      colorSamples: [...(p.colorSamples || []), newCombo],
+    }));
+  };
+
+  const handleColorSampleSwatchUpload = async (comboId: string, matIdx: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const url = await readImageAsDataUrl(file);
+      setDraft((p) => ({
+        ...p,
+        colorSamples: (p.colorSamples || []).map((c) =>
+          c.id === comboId
+            ? {
+                ...c,
+                materials: c.materials.map((m, i) => (i === matIdx ? { ...m, swatchUrl: url } : m)),
+              }
+            : c
+        ),
+      }));
+    } catch {}
   };
 
   const handlePrintPo = () => {
@@ -1035,6 +1095,183 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                     </tr>
                   </tfoot>
                 </table>
+              </div>
+
+              {/* COLOR SAMPLE (Combo Warna x Bahan 1..7) */}
+              <div className="pt-4 border-t border-slate-200 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-slate-900 text-sm">Color Sample (Combo Warna &amp; Kode Bahan)</h4>
+                    <p className="text-xs text-slate-500">
+                      Tempel swatch/foto kain, isi Nama Warna &amp; Code Bahan per Combo untuk acuan Cutting, Gudang, dan Line Jahit.
+                    </p>
+                  </div>
+                  {!isLocked && (
+                    <div className="flex items-center gap-2">
+                      <div className="inline-flex items-center gap-1 text-xs bg-slate-100 px-2 py-1 rounded-lg border border-slate-200">
+                        <span className="font-semibold text-slate-600">Jml Bahan:</span>
+                        <button
+                          type="button"
+                          onClick={() => setDraft((p) => ({ ...p, colorSampleColumns: Math.max(1, colorSampleCols - 1) }))}
+                          className="w-5 h-5 rounded bg-white border border-slate-300 font-bold text-slate-700 cursor-pointer"
+                        >
+                          -
+                        </button>
+                        <span className="font-mono font-bold px-1">{colorSampleCols}</span>
+                        <button
+                          type="button"
+                          onClick={() => setDraft((p) => ({ ...p, colorSampleColumns: Math.min(7, colorSampleCols + 1) }))}
+                          className="w-5 h-5 rounded bg-white border border-slate-300 font-bold text-slate-700 cursor-pointer"
+                        >
+                          +
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddColorSampleCombo}
+                        className="h-8 px-3 rounded-lg bg-[#2A1810] hover:bg-[#3d2419] text-white text-xs font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Tambah Combo
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {colorSampleRows.length === 0 ? (
+                  <div className="py-5 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    Belum ada Color Sample. Klik <b>+ Tambah Combo</b> untuk menambahkan acuan swatch warna &amp; kode bahan.
+                  </div>
+                ) : (
+                  <div className="overflow-x-auto border border-slate-200 rounded-xl">
+                    <table className="w-full text-xs border-collapse">
+                      <thead>
+                        <tr className="bg-slate-100 text-slate-700 border-b border-slate-300">
+                          <th className="py-2 px-2.5 text-left w-24 border-r border-slate-200">Combo</th>
+                          {Array.from({ length: colorSampleCols }).map((_, idx) => (
+                            <th key={idx} className="py-2 px-2.5 text-center border-r border-slate-200 min-w-[140px]">
+                              Bahan {idx + 1}
+                            </th>
+                          ))}
+                          {!isLocked && <th className="py-2 px-2 w-10"></th>}
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-200">
+                        {colorSampleRows.map((combo, cIdx) => (
+                          <tr key={combo.id} className="align-top">
+                            <td className="p-2.5 font-bold text-slate-800 bg-slate-50 border-r border-slate-200">
+                              Combo {cIdx + 1}
+                            </td>
+                            {Array.from({ length: colorSampleCols }).map((_, mIdx) => {
+                              const cell = combo.materials[mIdx] || { colorName: '', fabricCode: '', swatchUrl: '' };
+                              return (
+                                <td key={mIdx} className="p-2 border-r border-slate-200 space-y-1.5">
+                                  <div className="h-14 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center overflow-hidden relative group">
+                                    {cell.swatchUrl ? (
+                                      <>
+                                        <img src={cell.swatchUrl} alt={`Combo ${cIdx + 1} Bahan ${mIdx + 1}`} className="w-full h-full object-cover" />
+                                        {!isLocked && (
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              setDraft((p) => ({
+                                                ...p,
+                                                colorSamples: (p.colorSamples || []).map((c) =>
+                                                  c.id === combo.id
+                                                    ? {
+                                                        ...c,
+                                                        materials: c.materials.map((m, i) => (i === mIdx ? { ...m, swatchUrl: '' } : m)),
+                                                      }
+                                                    : c
+                                                ),
+                                              }))
+                                            }
+                                            className="absolute top-1 right-1 bg-white/90 text-rose-600 rounded p-0.5 opacity-0 group-hover:opacity-100 cursor-pointer"
+                                          >
+                                            <Trash2 className="h-3 w-3" />
+                                          </button>
+                                        )}
+                                      </>
+                                    ) : !isLocked ? (
+                                      <label className="text-[10px] text-slate-500 hover:text-[#C85A28] font-semibold cursor-pointer flex items-center gap-1">
+                                        <ImagePlus className="h-3.5 w-3.5" /> Swatch
+                                        <input
+                                          type="file"
+                                          accept="image/*"
+                                          className="hidden"
+                                          onChange={(e) => handleColorSampleSwatchUpload(combo.id, mIdx, e)}
+                                        />
+                                      </label>
+                                    ) : (
+                                      <span className="text-[10px] text-slate-400">-</span>
+                                    )}
+                                  </div>
+                                  <input
+                                    type="text"
+                                    disabled={isLocked}
+                                    value={cell.colorName}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setDraft((p) => ({
+                                        ...p,
+                                        colorSamples: (p.colorSamples || []).map((c) =>
+                                          c.id === combo.id
+                                            ? {
+                                                ...c,
+                                                materials: c.materials.map((m, i) => (i === mIdx ? { ...m, colorName: val } : m)),
+                                              }
+                                            : c
+                                        ),
+                                      }));
+                                    }}
+                                    placeholder="Nama warna..."
+                                    className="w-full h-7 px-2 rounded border border-slate-300 bg-white text-[11px] disabled:bg-slate-100"
+                                  />
+                                  <input
+                                    type="text"
+                                    disabled={isLocked}
+                                    value={cell.fabricCode}
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setDraft((p) => ({
+                                        ...p,
+                                        colorSamples: (p.colorSamples || []).map((c) =>
+                                          c.id === combo.id
+                                            ? {
+                                                ...c,
+                                                materials: c.materials.map((m, i) => (i === mIdx ? { ...m, fabricCode: val } : m)),
+                                              }
+                                            : c
+                                        ),
+                                      }));
+                                    }}
+                                    placeholder="Code bahan..."
+                                    className="w-full h-7 px-2 rounded border border-slate-300 bg-white text-[11px] font-mono disabled:bg-slate-100"
+                                  />
+                                </td>
+                              );
+                            })}
+                            {!isLocked && (
+                              <td className="p-2 text-center">
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setDraft((p) => ({
+                                      ...p,
+                                      colorSamples: (p.colorSamples || []).filter((c) => c.id !== combo.id),
+                                    }))
+                                  }
+                                  className="text-rose-500 hover:bg-rose-50 p-1 rounded cursor-pointer"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            )}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -2104,6 +2341,132 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                 </div>
               </div>
 
+              {/* LAPORAN PENGUJIAN KAIN (QC GUDANG / CUTTING) */}
+              <div className="bg-white rounded-xl border border-slate-200 p-5 space-y-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                  <div>
+                    <h4 className="font-bold text-slate-900">Laporan Pengujian Kain (QC Gudang / Cutting)</h4>
+                    <p className="text-[11px] text-slate-500">
+                      Diisi setelah kain fisik tiba di gudang: cek Lebar (A), Susut (B), Boing/Serat Miring (C), dan Shading/Beda Lot (D).
+                    </p>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Tanggal Uji</label>
+                    <input
+                      type="date"
+                      value={fabricTest.testDate}
+                      onChange={(e) => updateFabricTest({ testDate: e.target.value })}
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Nama Pemeriksa</label>
+                    <input
+                      type="text"
+                      value={fabricTest.inspectorName}
+                      onChange={(e) => updateFabricTest({ inspectorName: e.target.value })}
+                      placeholder="Nama QC / Gudang..."
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Supplier / Sumber Kain</label>
+                    <input
+                      type="text"
+                      value={fabricTest.supplierName}
+                      onChange={(e) => updateFabricTest({ supplierName: e.target.value })}
+                      placeholder="Nama toko / supplier..."
+                      className="w-full h-8 px-2.5 rounded-lg border border-slate-300 bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {[0, 1, 2, 3].map((i) => (
+                    <div key={i}>
+                      <label className="block text-[10px] font-semibold text-slate-600 mb-0.5">Nama Kain Bahan {i + 1}</label>
+                      <input
+                        type="text"
+                        value={fabricTest.fabricNames[i]}
+                        onChange={(e) => {
+                          const next = [...fabricTest.fabricNames] as [string, string, string, string];
+                          next[i] = e.target.value;
+                          updateFabricTest({ fabricNames: next });
+                        }}
+                        placeholder={`Bahan ${i + 1}...`}
+                        className="w-full h-8 px-2 rounded-lg border border-slate-300 bg-white"
+                      />
+                    </div>
+                  ))}
+                </div>
+
+                <div className="overflow-x-auto border border-slate-200 rounded-xl bg-white">
+                  <table className="w-full border-collapse text-[11px]">
+                    <thead>
+                      <tr className="bg-slate-100 text-slate-700 border-b border-slate-200">
+                        <th className="py-2 px-2.5 text-left border-r border-slate-200">Jenis Uji Tes</th>
+                        <th className="py-2 px-2 text-center border-r border-slate-200 w-14">Metode</th>
+                        {[1, 2, 3, 4].map((n) => (
+                          <th key={n} className="py-2 px-2 text-center border-r border-slate-200">Bahan {n}</th>
+                        ))}
+                        <th className="py-2 px-2.5 text-left">Ket</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {[
+                        { no: 1, label: 'Lebar kain', method: 'A', key: 'widthTest' as const, noteKey: 'widthNote' as const, ph: '148 cm' },
+                        { no: 2, label: 'Susut kain', method: 'B', key: 'shrinkageTest' as const, noteKey: 'shrinkageNote' as const, ph: '1.5%' },
+                        { no: 3, label: 'Boing / serat miring', method: 'C', key: 'bowingTest' as const, noteKey: 'bowingNote' as const, ph: 'Aman / Boing' },
+                        { no: 4, label: 'Keseragaman / shading / beda lot', method: 'D', key: 'shadingTest' as const, noteKey: 'shadingNote' as const, ph: 'Seragam / Lot' },
+                      ].map((row) => (
+                        <tr key={row.no}>
+                          <td className="p-2 font-semibold text-slate-800 border-r border-slate-200">{row.no}. {row.label}</td>
+                          <td className="p-2 text-center font-bold text-slate-700 border-r border-slate-200">{row.method}</td>
+                          {[0, 1, 2, 3].map((i) => (
+                            <td key={i} className="p-1.5 border-r border-slate-200">
+                              <input
+                                type="text"
+                                value={fabricTest[row.key][i]}
+                                onChange={(e) => {
+                                  const next = [...fabricTest[row.key]] as [string, string, string, string];
+                                  next[i] = e.target.value;
+                                  updateFabricTest({ [row.key]: next } as Partial<FabricTestReport>);
+                                }}
+                                placeholder={row.ph}
+                                className="w-full h-7 px-1.5 rounded border border-slate-200 text-center"
+                              />
+                            </td>
+                          ))}
+                          <td className="p-1.5">
+                            <input
+                              type="text"
+                              value={fabricTest[row.noteKey]}
+                              onChange={(e) => updateFabricTest({ [row.noteKey]: e.target.value } as Partial<FabricTestReport>)}
+                              placeholder="Catatan..."
+                              className="w-full h-7 px-2 rounded border border-slate-200"
+                            />
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-semibold text-slate-600 mb-1">Kesimpulan Pengujian Kain</label>
+                  <textarea
+                    rows={2}
+                    value={fabricTest.conclusion}
+                    onChange={(e) => updateFabricTest({ conclusion: e.target.value })}
+                    placeholder="Contoh: Kain aman untuk marker lebar 148 cm, susut 1.5% sudah masuk toleransi pola, pisahkan roll Lot A dan Lot B..."
+                    className="w-full p-2 rounded-lg border border-slate-300 bg-white"
+                  />
+                </div>
+              </div>
+
               <div className="bg-white rounded-xl border border-slate-200 p-5 flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <h4 className="font-bold text-slate-900 flex items-center gap-2">
@@ -2458,6 +2821,98 @@ export const FixOrderModal: React.FC<FixOrderModalProps> = ({
                       ))}
                     </div>
                   </>
+                )}
+
+                {/* COLOR SAMPLE (Cetak A4) */}
+                {colorSampleRows.length > 0 && (
+                  <div className="mt-4">
+                    <div className="section-title bg-[#2A1810] text-white font-bold px-2.5 py-1 text-[11px]">
+                      COLOR SAMPLE — {order.productName} ({draft.brandName})
+                    </div>
+                    <table className="w-full border-collapse text-[10px]">
+                      <thead>
+                        <tr className="bg-slate-100">
+                          <th className="border border-slate-400 p-1 w-16">Combo</th>
+                          {Array.from({ length: colorSampleCols }).map((_, idx) => (
+                            <th key={idx} className="border border-slate-400 p-1 text-center">Bahan {idx + 1}</th>
+                          ))}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {colorSampleRows.map((combo, cIdx) => (
+                          <tr key={`pdf-cs-${combo.id}`}>
+                            <td className="border border-slate-400 p-1.5 font-bold text-center bg-slate-50">Combo {cIdx + 1}</td>
+                            {Array.from({ length: colorSampleCols }).map((_, mIdx) => {
+                              const cell = combo.materials[mIdx] || { colorName: '', fabricCode: '', swatchUrl: '' };
+                              return (
+                                <td key={mIdx} className="border border-slate-400 p-1 text-center align-top">
+                                  {cell.swatchUrl ? (
+                                    <img src={cell.swatchUrl} alt="" className="h-10 w-full object-cover mb-1 border border-slate-200" />
+                                  ) : (
+                                    <div className="h-10 border border-dashed border-slate-300 mb-1" />
+                                  )}
+                                  <div className="font-semibold">{cell.colorName || '-'}</div>
+                                  <div className="text-[9px] text-slate-600 font-mono">{cell.fabricCode || '-'}</div>
+                                </td>
+                              );
+                            })}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {/* LAPORAN PENGUJIAN KAIN (Cetak A4) */}
+                {(fabricTest.inspectorName ||
+                  fabricTest.supplierName ||
+                  fabricTest.conclusion ||
+                  fabricTest.fabricNames.some(Boolean) ||
+                  fabricTest.widthTest.some(Boolean)) && (
+                  <div className="mt-4">
+                    <div className="section-title bg-[#2A1810] text-white font-bold px-2.5 py-1 text-[11px]">
+                      LAPORAN PENGUJIAN KAIN
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[10px] border border-t-0 border-slate-400 p-2 bg-slate-50">
+                      <div><b>Tanggal:</b> {fabricTest.testDate || '-'}</div>
+                      <div><b>Pemeriksa:</b> {fabricTest.inspectorName || '-'}</div>
+                      <div><b>Supplier:</b> {fabricTest.supplierName || '-'}</div>
+                    </div>
+                    <table className="w-full border-collapse text-[10px]">
+                      <thead>
+                        <tr className="bg-slate-100">
+                          <th className="border border-slate-400 p-1 text-left">Jenis Uji Tes</th>
+                          <th className="border border-slate-400 p-1 text-center w-12">Metode</th>
+                          {[0, 1, 2, 3].map((i) => (
+                            <th key={i} className="border border-slate-400 p-1 text-center">
+                              {fabricTest.fabricNames[i] ? `B${i + 1}: ${fabricTest.fabricNames[i]}` : `Bahan ${i + 1}`}
+                            </th>
+                          ))}
+                          <th className="border border-slate-400 p-1 text-left">Ket</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {[
+                          { no: 1, label: 'Lebar kain', method: 'A', key: 'widthTest' as const, noteKey: 'widthNote' as const },
+                          { no: 2, label: 'Susut kain', method: 'B', key: 'shrinkageTest' as const, noteKey: 'shrinkageNote' as const },
+                          { no: 3, label: 'Boing / serat miring', method: 'C', key: 'bowingTest' as const, noteKey: 'bowingNote' as const },
+                          { no: 4, label: 'Keseragaman / shading / beda lot', method: 'D', key: 'shadingTest' as const, noteKey: 'shadingNote' as const },
+                        ].map((r) => (
+                          <tr key={r.no}>
+                            <td className="border border-slate-400 p-1">{r.no}. {r.label}</td>
+                            <td className="border border-slate-400 p-1 text-center font-bold">{r.method}</td>
+                            {[0, 1, 2, 3].map((i) => (
+                              <td key={i} className="border border-slate-400 p-1 text-center">{fabricTest[r.key][i] || '-'}</td>
+                            ))}
+                            <td className="border border-slate-400 p-1">{fabricTest[r.noteKey] || '-'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                    <div className="border border-t-0 border-slate-400 p-2 text-[10px]">
+                      <b>Kesimpulan:</b> {fabricTest.conclusion || '-'}
+                    </div>
+                  </div>
                 )}
 
                 <div className="sign flex justify-between mt-8 pt-4 text-[11px]">
