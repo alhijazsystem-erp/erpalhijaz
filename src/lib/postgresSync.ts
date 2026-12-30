@@ -1,6 +1,7 @@
 import { getPgPool, initPostgresTables } from './postgres';
 import { DatabaseState } from './dbClient';
 import { MockOrder } from './mockData';
+import { hashPassword, isPasswordHashed } from './passwordHash';
 
 let isInitialized = false;
 
@@ -49,9 +50,16 @@ export async function loadStateFromPostgres(): Promise<DatabaseState | null> {
     const invRes = await pool.query('SELECT data FROM erp_inventory');
     const inventory = invRes.rows.map((r) => r.data).filter(Boolean);
 
-    // 5. Ambil Karyawan
+    // 5. Ambil Karyawan (pastikan password ter-hash)
     const empRes = await pool.query('SELECT data FROM erp_employees');
-    const officialEmployees = empRes.rows.map((r) => r.data).filter(Boolean);
+    const officialEmployees = empRes.rows
+      .map((r) => r.data)
+      .filter(Boolean)
+      .map((emp: any) =>
+        emp.password && !isPasswordHashed(emp.password)
+          ? { ...emp, password: hashPassword(emp.password) }
+          : emp
+      );
 
     // 6. Ambil Presensi
     const attRes = await pool.query('SELECT data FROM erp_attendances ORDER BY date DESC LIMIT 500');
@@ -103,8 +111,16 @@ export async function loadStateFromPostgres(): Promise<DatabaseState | null> {
       garmentSopData: kvMap.garmentSopData || undefined,
       operationsData: kvMap.operationsData || undefined,
       passwordRequests: [],
-      resellerApplications: [],
-      memberApplications: [],
+      resellerApplications: Array.isArray(kvMap.resellerApplications)
+        ? kvMap.resellerApplications.map((a: any) =>
+            a?.password && !isPasswordHashed(a.password) ? { ...a, password: hashPassword(a.password) } : a
+          )
+        : [],
+      memberApplications: Array.isArray(kvMap.memberApplications)
+        ? kvMap.memberApplications.map((a: any) =>
+            a?.password && !isPasswordHashed(a.password) ? { ...a, password: hashPassword(a.password) } : a
+          )
+        : [],
       chatMessages: [],
       htTransmissions: [],
       presence: {},
@@ -264,6 +280,38 @@ export async function syncStateToPostgres(state: DatabaseState): Promise<void> {
       }
     }
 
+    // 4b. Simpan Karyawan (Employees) dengan password ter-hash scrypt
+    const empList = Array.isArray(state.officialEmployees) && state.officialEmployees.length > 0
+      ? state.officialEmployees
+      : (Array.isArray(state.employees) ? state.employees : []);
+    for (const emp of empList) {
+      if (!emp || !emp.id) continue;
+      const safeEmp = {
+        ...emp,
+        password: emp.password ? hashPassword(emp.password) : hashPassword('alhijaz2026'),
+      };
+      await client.query(
+        `INSERT INTO erp_employees (id, name, username, division, role, is_active, data)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         ON CONFLICT (id) DO UPDATE SET
+           name = EXCLUDED.name,
+           username = EXCLUDED.username,
+           division = EXCLUDED.division,
+           role = EXCLUDED.role,
+           is_active = EXCLUDED.is_active,
+           data = EXCLUDED.data`,
+        [
+          String(safeEmp.id),
+          safeEmp.fullName || safeEmp.name || '',
+          safeEmp.username || null,
+          safeEmp.division || '',
+          safeEmp.position || safeEmp.role || '',
+          safeEmp.status !== 'NONAKTIF',
+          JSON.stringify(safeEmp)
+        ]
+      );
+    }
+
     // 5. Simpan System KV
     const kvKeys = [
       'hppConfigs', 
@@ -284,14 +332,24 @@ export async function syncStateToPostgres(state: DatabaseState): Promise<void> {
       'boronganWorkRecords',
       'deletedBoronganIds',
       'garmentSopData',
-      'operationsData'
+      'operationsData',
+      'resellerApplications',
+      'memberApplications'
     ];
     for (const k of kvKeys) {
       if ((state as any)[k] !== undefined) {
+        let val = (state as any)[k];
+        if ((k === 'resellerApplications' || k === 'memberApplications') && Array.isArray(val)) {
+          val = val.map((item: any) =>
+            item?.password && !isPasswordHashed(item.password)
+              ? { ...item, password: hashPassword(item.password) }
+              : item
+          );
+        }
         await client.query(
           `INSERT INTO erp_system_kv (key, value) VALUES ($1, $2)
            ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
-          [k, JSON.stringify((state as any)[k])]
+          [k, JSON.stringify(val)]
         );
       }
     }

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getOfficialEmployeesDb, saveOfficialEmployeesDb } from '@/lib/dbClient';
 import { INITIAL_OFFICIAL_EMPLOYEES } from '@/lib/officialEmployeesData';
 import { checkRateLimit } from '@/lib/security';
+import { hashPassword, verifyPassword } from '@/lib/passwordHash';
 import {
   SESSION_COOKIE_NAME,
   SESSION_TTL_MS,
@@ -77,11 +78,16 @@ export async function POST(request: Request) {
 
     if (method === 'password') {
       const password = String(body.password || '').trim();
-      if (!password || matchedEmp.password !== password) {
+      const { valid, needsRehash } = verifyPassword(password, matchedEmp.password);
+      if (!password || !valid) {
         return NextResponse.json(
           { success: false, message: 'Username atau password tidak sesuai. Pastikan akun divisi Anda benar.' },
           { status: 401, headers: NO_STORE_HEADERS }
         );
+      }
+      if (needsRehash) {
+        matchedEmp.password = hashPassword(password);
+        saveOfficialEmployeesDb(employees);
       }
     } else if (method === 'fingerprint') {
       const credId = String(body.credentialId || '').trim();

@@ -1,6 +1,17 @@
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const { Pool } = require('pg');
+
+const HASH_PATTERN = /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/i;
+function hashPassword(plainOrHash) {
+  const trimmed = String(plainOrHash || '').trim();
+  if (!trimmed) return '';
+  if (HASH_PATTERN.test(trimmed)) return trimmed;
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derivedKey = crypto.scryptSync(trimmed, salt, 64, { N: 16384, r: 8, p: 1 }).toString('hex');
+  return `scrypt$${salt}$${derivedKey}`;
+}
 
 const DATA_DIR = path.join(process.cwd(), '.data');
 const PRIMARY_DB_FILE = path.join(DATA_DIR, 'alhijaz_erp_database.json');
@@ -238,13 +249,17 @@ async function runMigration() {
       invCount++;
     }
 
-    // 6. Migrasi Karyawan (Employees)
+    // 6. Migrasi Karyawan (Employees) dengan password ter-hash scrypt
     const empList = Array.isArray(state.officialEmployees) && state.officialEmployees.length > 0
       ? state.officialEmployees
       : (Array.isArray(state.employees) ? state.employees : []);
     let empCount = 0;
     for (const emp of empList) {
       if (!emp || !emp.id) continue;
+      const safeEmp = {
+        ...emp,
+        password: emp.password ? hashPassword(emp.password) : hashPassword('alhijaz2026'),
+      };
       await client.query(
         `INSERT INTO erp_employees (id, name, username, division, role, data)
          VALUES ($1, $2, $3, $4, $5, $6)
@@ -255,12 +270,12 @@ async function runMigration() {
            role = EXCLUDED.role,
            data = EXCLUDED.data`,
         [
-          String(emp.id),
-          emp.name || '',
-          emp.username || '',
-          emp.division || '',
-          emp.role || '',
-          JSON.stringify(emp)
+          String(safeEmp.id),
+          safeEmp.fullName || safeEmp.name || '',
+          safeEmp.username || null,
+          safeEmp.division || '',
+          safeEmp.position || safeEmp.role || '',
+          JSON.stringify(safeEmp)
         ]
       );
       empCount++;

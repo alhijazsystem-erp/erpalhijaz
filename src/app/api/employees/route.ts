@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getOfficialEmployeesDb, saveOfficialEmployeesDb } from '@/lib/dbClient';
 import { ArmeyOfficialEmployee, INITIAL_OFFICIAL_EMPLOYEES } from '@/lib/officialEmployeesData';
 import { getVerifiedSession, sanitizeEmployeeForClient } from '@/lib/serverAuth';
+import { hashPassword } from '@/lib/passwordHash';
 
 export const dynamic = 'force-dynamic';
 
@@ -96,9 +97,9 @@ export async function POST(request: Request) {
     const preservePassword = (incoming: any, existing?: ArmeyOfficialEmployee): string => {
       const incPass = typeof incoming?.password === 'string' ? incoming.password.trim() : '';
       if (incPass && incPass !== '••••••••' && incPass !== '********') {
-        return incPass;
+        return hashPassword(incPass);
       }
-      return existing?.password || 'alhijaz2026';
+      return existing?.password ? hashPassword(existing.password) : hashPassword('alhijaz2026');
     };
 
     const currentMap = new Map<string, ArmeyOfficialEmployee>();
