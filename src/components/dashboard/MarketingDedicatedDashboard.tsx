@@ -43,6 +43,7 @@ interface MarketingDedicatedDashboardProps {
 }
 
 export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardProps> = ({
+  orders,
   onOpenNewOrder,
   onOpenTracking,
   onNavigateTab,
@@ -113,6 +114,39 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
     () => (sopData.orders || []).reduce((sum, o) => sum + (Number(o.estimatedQty) || 0), 0),
     [sopData.orders]
   );
+
+  const totalPoRevenue = useMemo(
+    () =>
+      (sopData.orders || []).reduce((sum, o) => {
+        const fixRec = sopData.commercialFixOrders?.[o.id];
+        const price = fixRec?.priceCmtOrSample ?? o.negotiatedPricePerPcs ?? 0;
+        return sum + price * (Number(o.estimatedQty) || 0);
+      }, 0),
+    [sopData.orders, sopData.commercialFixOrders]
+  );
+
+  const monthlyTargetRevenue = 150000000;
+  const targetAchievementPct = Math.min(100, Math.round((totalPoRevenue / monthlyTargetRevenue) * 100));
+
+  const pipelineStages = useMemo(() => {
+    const allOrds = orders || [];
+    const countStage = (matcher: (st: string) => boolean) => {
+      const matched = allOrds.filter((o) => matcher(String(o.productionStatus || '').toUpperCase()));
+      return {
+        orders: matched.length,
+        pcs: matched.reduce((s, o) => s + (Number(o.totalQty) || 0), 0),
+      };
+    };
+    return [
+      { label: 'Sample / Persiapan', ...countStage((s) => !s || s.includes('SAMPLE') || s.includes('WAITING') || s.includes('PPIC') || s.includes('PURCHASING')) },
+      { label: 'Cutting', ...countStage((s) => s.includes('CUTTING')) },
+      { label: 'Sewing / Jahit', ...countStage((s) => s.includes('SEWING')) },
+      { label: 'QC Check', ...countStage((s) => s.includes('QC')) },
+      { label: 'Finishing / Iron', ...countStage((s) => s.includes('FINISHING') || s.includes('IRON') || s.includes('FOLDING')) },
+      { label: 'Packing', ...countStage((s) => s.includes('PACKING')) },
+      { label: 'Selesai / Kirim', ...countStage((s) => s.includes('COMPLETED') || s.includes('DONE') || s.includes('SHIPPED') || s.includes('WAITING_FINAL_PAYMENT')) },
+    ];
+  }, [orders]);
 
   const goTo = (tab: string) => {
     if (onNavigateTab) {
@@ -245,6 +279,62 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
             Monitoring AR &amp; P&amp;L PO <ArrowRight className="h-3.5 w-3.5" />
           </div>
         </button>
+      </div>
+
+      {/* Target Bulanan & Pipeline Status Produksi (Sesuai Flowchart Gambar 4) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Target / Bulan */}
+        <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-[#2A1810] uppercase tracking-wider">Target / Bulan Marketing</span>
+            <span className="px-2 py-0.5 rounded-md bg-[#FDF6F0] text-[#C85A28] border border-[#EED2C0] text-xs font-black">
+              {targetAchievementPct}%
+            </span>
+          </div>
+          <div className="flex items-baseline justify-between">
+            <div>
+              <span className="text-xl font-black font-mono text-[#2A1810] block">{formatRupiah(totalPoRevenue)}</span>
+              <span className="text-[11px] text-slate-500">
+                dari target {formatRupiah(monthlyTargetRevenue)} &bull; <b>{totalPoQty.toLocaleString('id-ID')} pcs</b>
+              </span>
+            </div>
+          </div>
+          <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#2A1810] to-[#C85A28]"
+              style={{ width: `${targetAchievementPct}%` }}
+            />
+          </div>
+        </div>
+
+        {/* Order Status Pipeline Produksi */}
+        <div className="lg:col-span-8 bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs space-y-2.5">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-bold text-[#2A1810] uppercase tracking-wider">
+              Order Status Pipeline Produksi
+            </span>
+            <button
+              type="button"
+              onClick={() => goTo('mkt_tracking_calendar')}
+              className="text-xs font-semibold text-[#C85A28] hover:underline cursor-pointer"
+            >
+              Kalender Deadline &amp; Tracking →
+            </button>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2">
+            {pipelineStages.map((st) => (
+              <div key={st.label} className="p-2 rounded-xl border border-slate-200 bg-[#FAF8F5] text-center">
+                <span className="text-[10px] font-semibold text-slate-500 block truncate" title={st.label}>
+                  {st.label}
+                </span>
+                <span className="text-sm font-black font-mono text-[#2A1810] block mt-0.5">
+                  {st.pcs.toLocaleString('id-ID')} <span className="text-[10px] font-normal text-slate-500">pcs</span>
+                </span>
+                <span className="text-[10px] text-slate-400">{st.orders} PO</span>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
 
       {/* Shortcut Alur Gerbang Marketing */}
