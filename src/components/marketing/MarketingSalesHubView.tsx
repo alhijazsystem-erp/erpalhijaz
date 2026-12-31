@@ -655,6 +655,31 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
     );
   };
 
+  const handleSendPoToPpic = (ord: GarmentSopOrder) => {
+    const curFix = sopData.commercialFixOrders?.[ord.id] || createInitialCommercialFixOrder(ord);
+    const nowIso = new Date().toISOString();
+    const nextFix: CommercialFixOrderRecord = {
+      ...curFix,
+      offerStatus: 'PENAWARAN_FIX',
+      sentToPpicAt: curFix.sentToPpicAt || nowIso,
+      updatedAt: nowIso,
+    };
+    const nextOrders = sopData.orders.map((o) =>
+      o.id === ord.id ? { ...o, status: 'APPROVED_TO_PPIC' as const } : o
+    );
+    persistSopData(
+      {
+        ...sopData,
+        orders: nextOrders,
+        commercialFixOrders: {
+          ...(sopData.commercialFixOrders || {}),
+          [ord.id]: nextFix,
+        },
+      },
+      `PO ${ord.code} resmi dikunci & diturunkan ke Produksi Masal (PPIC)!`
+    );
+  };
+
   return (
     <div className="space-y-4 pb-10">
       {saveNotice ? (
@@ -1299,6 +1324,19 @@ export const MarketingSalesHubView: React.FC<MarketingSalesHubViewProps> = ({
                                     Kirim Sample
                                   </button>
                                 )}
+                                {!isLocked &&
+                                  sampleRec?.buyerStatus === 'ACC' &&
+                                  (fixRec?.dpStatus === 'DP_MASUK' || fixRec?.dpStatus === 'LUNAS') &&
+                                  fixRec?.fabricStatus === 'LENGKAP' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => handleSendPoToPpic(ord)}
+                                      className="h-7 px-2.5 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer"
+                                      title="Syarat DP, Bahan & Sample ACC terpenuhi — kunci PO & kirim ke PPIC"
+                                    >
+                                      Turun ke PPIC
+                                    </button>
+                                  )}
                                 <button
                                   type="button"
                                   onClick={() => setFixOrderModal({ orderId: ord.id, initialTab: 1 })}
