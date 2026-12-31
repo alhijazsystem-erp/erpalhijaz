@@ -127,6 +127,73 @@ export async function getVerifiedSession(request: Request): Promise<ErpSessionPa
   return verifyErpSessionToken(token);
 }
 
+export const ROLE_GROUPS = {
+  OWNER_ONLY: ['owner'],
+  ADMIN_OWNER: ['owner', 'admin'],
+  FINANCE: ['owner', 'admin'],
+  PAYMENT_RECORDER: ['owner', 'admin', 'marketing'],
+  INVENTORY_WRITE: ['owner', 'admin', 'purchasing', 'gudang', 'produksi', 'ppic', 'admin_ppic', 'admin_produksi', 'spv_cutting', 'spv_produksi'],
+  MITRA_INTERNAL: ['owner', 'admin', 'produksi', 'ppic', 'admin_ppic', 'admin_produksi', 'spv_produksi', 'qc_inline', 'gudang'],
+  RESELLER_ADMIN: ['owner', 'admin', 'marketing'],
+} as const;
+
+export function hasAllowedRole(session: ErpSessionPayload | null, allowedRoles?: readonly string[]): boolean {
+  if (!session) return false;
+  if (!allowedRoles || allowedRoles.length === 0) return true;
+  return allowedRoles.includes(String(session.div || '').toLowerCase());
+}
+
+/**
+ * Helper otorisasi terpusat untuk API Routes.
+ * Mengembalikan { session } jika lolos, atau { errorResponse } (401/403) jika ditolak.
+ */
+export async function requireApiSession(
+  request: Request,
+  allowedRoles?: readonly string[],
+  customForbiddenMsg?: string
+): Promise<{ session: ErpSessionPayload; errorResponse?: never } | { session?: never; errorResponse: Response }> {
+  const session = await getVerifiedSession(request);
+  if (!session) {
+    return {
+      errorResponse: new Response(
+        JSON.stringify({
+          success: false,
+          message: 'Unauthorized: Sesi login tidak valid atau telah kedaluwarsa.',
+        }),
+        {
+          status: 401,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+          },
+        }
+      ),
+    };
+  }
+
+  if (allowedRoles && allowedRoles.length > 0 && !hasAllowedRole(session, allowedRoles)) {
+    return {
+      errorResponse: new Response(
+        JSON.stringify({
+          success: false,
+          message:
+            customForbiddenMsg ||
+            `Akses ditolak (RBAC): Divisi "${session.div}" tidak memiliki otorisasi untuk aksi ini.`,
+        }),
+        {
+          status: 403,
+          headers: {
+            'Content-Type': 'application/json',
+            'Cache-Control': 'no-store, no-cache, must-revalidate',
+          },
+        }
+      ),
+    };
+  }
+
+  return { session };
+}
+
 /**
  * Hapus / samarkan data super sensitif karyawan sebelum dikirim ke client.
  * Password TIDAK PERNAH dikirim keluar dari server.

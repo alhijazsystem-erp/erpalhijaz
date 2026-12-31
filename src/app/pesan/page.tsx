@@ -1934,10 +1934,13 @@ export default function ClientSelfOrderPage() {
       {/* Footer */}
       <footer className="max-w-4xl mx-auto px-4 mt-12 pt-6 border-t border-slate-800 text-center text-xs text-slate-400">
         <p className="font-bold text-slate-300">
-          AL HIJAZ GARMENT &bull; AL HIJAZ GARMENT
+          AL HIJAZ GARMENT
         </p>
         <p className="text-[11px] mt-0.5">
           Jl. Kp. Baru No. 38, RT/RW 003/005, Kel. Cigending, Kec. Ujungberung, Kota Bandung &bull; 0821-2563-3154
+        </p>
+        <p className="text-[11px] text-slate-500 mt-2">
+          &copy; {new Date().getFullYear()} <span className="font-semibold text-slate-300">PT AKSELARASI LANGKAH DIGITAL</span>. Seluruh Hak Cipta Dilindungi.
         </p>
       </footer>
 

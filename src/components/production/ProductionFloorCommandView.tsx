@@ -85,7 +85,8 @@ import {
   isBoronganEmployeeWorker,
 } from '@/lib/productionFloorService';
 import { formatRupiah } from '@/lib/utils';
-import { getOfficialEmployees, ArmeyOfficialEmployee, syncOfficialEmployeesFromServer } from '@/lib/officialEmployeesData';
+import { getOfficialEmployees, ArmeyOfficialEmployee } from '@/lib/officialEmployeesData';
+import { syncEngine } from '@/lib/syncEngine';
 import { getSaturdayOfWeek, formatSaturdayDisplay } from '@/lib/boronganPieceRateService';
 import { createFinancialTransaction } from '@/actions/finance';
 
@@ -779,14 +780,8 @@ export const ProductionFloorCommandView: React.FC<ProductionFloorCommandViewProp
   useEffect(() => {
     const handleUpdate = () => refreshData();
     const syncFromServer = async () => {
-      await syncOfficialEmployeesFromServer();
       await syncProductionFloorFromServer();
       refreshData();
-    };
-    const handleVisibilityOrFocus = () => {
-      if (typeof document === 'undefined' || !document.hidden) {
-        void syncFromServer();
-      }
     };
 
     window.addEventListener('armey_production_jobs_updated', handleUpdate);
@@ -796,15 +791,9 @@ export const ProductionFloorCommandView: React.FC<ProductionFloorCommandViewProp
     window.addEventListener('armey-borongan-updated', handleUpdate);
     window.addEventListener('armey_borongan_records_updated', handleUpdate);
     window.addEventListener('storage', handleUpdate);
-    window.addEventListener('focus', handleVisibilityOrFocus);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
-    void syncFromServer();
-    const pollInterval = setInterval(() => {
-      if (typeof document === 'undefined' || !document.hidden) {
-        void syncFromServer();
-      }
-    }, 6000);
+    // Konsolidasi ke Unified Sync Engine (tiap 3 tick = ~15s idle, instan saat DB berubah/tab fokus)
+    const unregisterSync = syncEngine.registerTask('production_floor_sync', syncFromServer, 3);
 
     return () => {
       window.removeEventListener('armey_production_jobs_updated', handleUpdate);
@@ -814,9 +803,7 @@ export const ProductionFloorCommandView: React.FC<ProductionFloorCommandViewProp
       window.removeEventListener('armey-borongan-updated', handleUpdate);
       window.removeEventListener('armey_borongan_records_updated', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
-      window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
-      clearInterval(pollInterval);
+      unregisterSync();
     };
   }, [refreshData]);
 

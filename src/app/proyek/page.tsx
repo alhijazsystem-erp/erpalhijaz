@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import { 
   ArrowLeft, 
@@ -33,6 +33,7 @@ import {
 
 import { initialOrders, MockOrder } from '@/lib/mockData';
 import { WorkflowStage } from '@/lib/types';
+import { Footer } from '@/components/layout/Footer';
 import { formatRupiah, formatDateIndo } from '@/lib/utils';
 import { createWhatsAppDirectLink, WhatsAppTemplates } from '@/lib/whatsapp';
 import { SpkPrintModal } from '@/components/orders/SpkPrintModal';
@@ -40,7 +41,7 @@ import { QuotationPrintModal } from '@/components/orders/QuotationPrintModal';
 import { ShippingLabelModal } from '@/components/shipping/ShippingLabelModal';
 import { downloadBlankSpkWordDoc } from '@/lib/spkBlankDocGenerator';
 
-const TODAY_STR = '2026-09-19';
+const TODAY_STR = new Date().toISOString().slice(0, 10);
 
 // Kalkulasi persentase dan label alur kerja
 function getStageProgress(stage: WorkflowStage): { percent: number; label: string; color: string } {
@@ -77,6 +78,21 @@ export default function LatestProjectsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [viewMode, setViewMode] = useState<'GRID' | 'LIST'>('GRID');
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/orders?t=${Date.now()}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((json) => {
+        if (!active) return;
+        const list = Array.isArray(json?.data) ? json.data : Array.isArray(json?.orders) ? json.orders : [];
+        if (list.length > 0) setOrders(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Modal State untuk Cetak
   const [selectedSpkOrder, setSelectedSpkOrder] = useState<MockOrder | null>(null);
@@ -652,6 +668,8 @@ export default function LatestProjectsPage() {
           </div>
         )}
       </main>
+
+      <Footer className="mt-12" />
 
       {/* MODAL CETAK SPK */}
       {selectedSpkOrder && (

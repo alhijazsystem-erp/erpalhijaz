@@ -1,8 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getWhatsappGatewayConfig, updateWhatsappGatewayConfig } from '@/lib/dbClient';
+import { ROLE_GROUPS, requireApiSession } from '@/lib/serverAuth';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(
+      request,
+      ROLE_GROUPS.ADMIN_OWNER,
+      'Akses ditolak: Hanya Admin & Owner yang berhak melihat konfigurasi WhatsApp Gateway.'
+    );
+    if (auth.errorResponse) return auth.errorResponse;
+
     const config = getWhatsappGatewayConfig();
     return NextResponse.json({ success: true, config });
   } catch (error) {
@@ -12,6 +20,13 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiSession(
+      request,
+      ROLE_GROUPS.ADMIN_OWNER,
+      'Akses ditolak: Hanya Admin & Owner yang berhak mengubah konfigurasi WhatsApp Gateway.'
+    );
+    if (auth.errorResponse) return auth.errorResponse;
+
     const body = await request.json();
     const updated = updateWhatsappGatewayConfig(body);
     return NextResponse.json({

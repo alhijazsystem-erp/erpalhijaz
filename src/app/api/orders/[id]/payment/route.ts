@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getOrderById, updateOrder, addTransaction } from '@/lib/dbClient';
+import { ROLE_GROUPS, getVerifiedSession, hasAllowedRole } from '@/lib/serverAuth';
 
 export async function POST(
   request: Request,
@@ -17,13 +18,13 @@ export async function POST(
       notes,
       proofUrl,
       operatorName,
-      userRole, // RBAC check: 'marketing' | 'admin' | 'owner'
     } = body;
 
-    // RBAC Backend Authorization Check
-    const allowedRoles = ['marketing', 'admin', 'owner'];
-    const isCustomerUpload = !userRole || String(userRole).toLowerCase() === 'customer';
-    if (userRole && !isCustomerUpload && !allowedRoles.includes(String(userRole).toLowerCase())) {
+    // RBAC Backend Authorization Check (berdasarkan cookie sesi server, BUKAN body.userRole)
+    const session = await getVerifiedSession(request);
+    const isAuthenticatedStaff = Boolean(session);
+
+    if (isAuthenticatedStaff && !hasAllowedRole(session, ROLE_GROUPS.PAYMENT_RECORDER)) {
       return NextResponse.json(
         { success: false, message: 'Akses ditolak: Hanya Marketing, Admin, dan Owner yang berhak mencatat pembayaran' },
         { status: 403 }
@@ -43,6 +44,93 @@ export async function POST(
     if (payAmount <= 0) {
       return NextResponse.json({ success: false, message: 'Nominal pembayaran harus lebih dari 0' }, { status: 400 });
     }
+
+    // Validasi URL bukti pembayaran: Tolak jika masih berupa pointer memori lokal browser (blob:)
+    if (proofUrl && typeof proofUrl === 'string' && proofUrl.startsWith('blob:')) {
+      return NextResponse.json(
+        { success: false, message: 'URL foto bukti transfer tidak valid (masih berupa blob lokal). Mohon tunggu sejenak hingga berkas selesai terunggah ke server.' },
+        { status: 400 }
+      );
+    }
+
+    const isCleanProofUrl = Boolean(
+      proofUrl &&
+      typeof proofUrl === 'string' &&
+      !proofUrl.startsWith('blob:') &&
+      !proofUrl.includes('images.unsplash.com')
+    );
+
+    // ANTI-IDOR: Unggahan publik dari konsumen (/track/[id]) TIDAK BOLEH langsung melunasi order / mengubah buku kas.
+    // Hanya menyimpan bukti transfer dengan status PENDING_VERIFICATION untuk diverifikasi Admin/Keuangan.
+    if (!isAuthenticatedStaff) {
+      if (!isCleanProofUrl) {
+        return NextResponse.json(
+          { success: false, message: 'Bukti transfer wajib diunggah untuk pengiriman konfirmasi pembayaran konsumen.' },
+          { status: 400 }
+        );
+      }
+
+      const txDate = date || new Date().toISOString().split('T')[0];
+      const now = new Date();
+      const formattedTimestamp = `${now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' })}, ${now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB`;
+
+      const existingPayments: any[] = Array.isArray(order.payments) ? [...order.payments] : [];
+      const pendingPaymentRecord = {
+        id: `pay-pending-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        type: paymentType === 'PELUNASAN' ? 'PELUNASAN' : 'DP_AWAL',
+        title: `Konfirmasi Transfer Konsumen (${paymentType === 'PELUNASAN' ? 'Pelunasan' : 'DP'}) — Menunggu Verifikasi`,
+        amount: payAmount,
+        date: txDate,
+        method: method || 'BCA',
+        proofUrl,
+        notes: notes || 'Diunggah mandiri oleh konsumen via halaman tracking',
+        operatorName: order.customerName || 'Konsumen',
+        verificationStatus: 'PENDING_VERIFICATION',
+        createdAt: now.toISOString(),
+      };
+      existingPayments.push(pendingPaymentRecord);
+
+      const existingPhotos = Array.isArray(order.progressPhotos) ? [...order.progressPhotos] : [];
+      const stageKey = paymentType === 'PELUNASAN' ? 'WAITING_FINAL_PAYMENT' : 'WAITING_DP';
+      if (!existingPhotos.some((p: any) => (p.photoUrl || p.url) === proofUrl)) {
+        existingPhotos.unshift({
+          id: `photo-pending-proof-${Date.now()}`,
+          stage: stageKey,
+          stageLabel: paymentType === 'PELUNASAN' ? 'Bukti Pelunasan (Menunggu Verifikasi)' : 'Bukti DP (Menunggu Verifikasi)',
+          photoUrl: proofUrl,
+          caption: `Bukti transfer Rp ${payAmount.toLocaleString('id-ID')} (${method || 'Transfer'}) diunggah konsumen — Menunggu Verifikasi Admin/Keuangan`,
+          timestamp: formattedTimestamp,
+          operatorName: order.customerName || 'Konsumen',
+        });
+      }
+
+      const updatedOrder = updateOrder(orderId, {
+        payments: existingPayments,
+        paymentProofUrl: proofUrl,
+        progressPhotos: existingPhotos,
+        productionPhotos: existingPhotos,
+        currentDepartmentNotice: `⏳ Konsumen (${order.customerName}) mengunggah bukti transfer Rp ${payAmount.toLocaleString('id-ID')}. Menunggu verifikasi Admin/Keuangan sebelum status lunas diperbarui.`,
+        lastUpdatedAt: formattedTimestamp,
+      } as any);
+
+      try {
+        const { sendPushNotificationToAll } = await import('@/lib/webPushServer');
+        sendPushNotificationToAll({
+          title: `Konfirmasi Transfer Baru: ${order.spkNumber || order.id}`,
+          body: `${order.customerName} mengunggah bukti transfer Rp ${payAmount.toLocaleString('id-ID')}. Mohon verifikasi di menu Keuangan.`,
+          url: `/?tab=finance`,
+        }).catch(() => {});
+      } catch {}
+
+      return NextResponse.json({
+        success: true,
+        pendingVerification: true,
+        message: 'Bukti transfer berhasil diterima! Tim Admin & Keuangan AL HIJAZ akan segera memverifikasi pembayaran Anda.',
+        data: { order: updatedOrder, pendingPayment: pendingPaymentRecord },
+      });
+    }
+
+    const isCustomerUpload = false;
 
     const currentDp = Number(order.dpAmount || 0);
     const totalPrice = Number(order.totalPrice || 0);
@@ -115,15 +203,7 @@ export async function POST(
       });
     }
 
-    // Validasi URL bukti pembayaran: Tolak jika masih berupa pointer memori lokal browser (blob:)
-    if (proofUrl && typeof proofUrl === 'string' && proofUrl.startsWith('blob:')) {
-      return NextResponse.json(
-        { success: false, message: 'URL foto bukti transfer tidak valid (masih berupa blob lokal). Mohon tunggu sejenak hingga berkas selesai terunggah ke server.' },
-        { status: 400 }
-      );
-    }
-
-    const isCleanProofUrl = proofUrl && typeof proofUrl === 'string' && !proofUrl.startsWith('blob:') && !proofUrl.includes('images.unsplash.com');
+    const verifiedOperator = operatorName || session?.uname || 'Admin';
 
     const paymentRecord = {
       id: `pay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -134,7 +214,7 @@ export async function POST(
       method,
       proofUrl: isCleanProofUrl ? proofUrl : undefined,
       notes: notes || undefined,
-      operatorName: operatorName || undefined,
+      operatorName: verifiedOperator,
       createdAt: new Date().toISOString(),
     };
     existingPayments.push(paymentRecord);

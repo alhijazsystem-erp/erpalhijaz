@@ -1,9 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getHppConfigsDb, saveHppConfigsDb } from '@/lib/dbClient';
 import { ProductHppConfig } from '@/lib/hppService';
+import { ROLE_GROUPS, requireApiSession } from '@/lib/serverAuth';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(request);
+    if (auth.errorResponse) return auth.errorResponse;
     const data = getHppConfigsDb();
     return NextResponse.json({ success: true, data });
   } catch (error) {
@@ -17,6 +20,12 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiSession(
+      request,
+      ROLE_GROUPS.ADMIN_OWNER,
+      'Akses ditolak: Hanya Owner & Admin yang berhak mengubah Master Data HPP.'
+    );
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
     const { configs, config, action, id } = body;
 

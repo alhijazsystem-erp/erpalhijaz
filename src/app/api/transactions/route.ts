@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { 
+  getDb,
   getTransactions, 
   addTransaction, 
   updateTransaction,
@@ -7,16 +8,31 @@ import {
   deleteTransaction, 
   getDeletedTransactionIdsDb 
 } from '@/lib/dbClient';
+import { ROLE_GROUPS, requireApiSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak melihat buku kas.');
+    if (auth.errorResponse) return auth.errorResponse;
+    const db = getDb();
+    const { searchParams } = new URL(request.url);
+    const sinceParam = searchParams.get('since');
+    const headers = { 'Cache-Control': 'no-store, no-cache, must-revalidate' };
+
+    if (sinceParam && db.version && Number(sinceParam) === db.version) {
+      return NextResponse.json(
+        { success: true, unchanged: true, version: db.version },
+        { headers }
+      );
+    }
+
     const list = getTransactions();
     const deletedIds = getDeletedTransactionIdsDb();
     return NextResponse.json(
-      { success: true, data: list, deletedIds },
-      { headers: { 'Cache-Control': 'no-store, no-cache, must-revalidate' } }
+      { success: true, data: list, deletedIds, version: db.version || Date.now() },
+      { headers }
     );
   } catch (error) {
     return NextResponse.json({ success: false, message: 'Gagal mengambil data transaksi' }, { status: 500 });
@@ -25,6 +41,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak mencatat transaksi kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
 
     // Dukungan sinkronisasi batch (Array transaksi atau objek { transactions: [...] })
@@ -63,6 +81,8 @@ export async function POST(request: Request) {
 
 export async function PUT(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak mengubah transaksi kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
     if (!body || !body.id) {
       return NextResponse.json({ success: false, message: 'ID transaksi diperlukan untuk update' }, { status: 400 });
@@ -79,6 +99,8 @@ export async function PUT(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak menghapus transaksi kas.');
+    if (auth.errorResponse) return auth.errorResponse;
     const { searchParams } = new URL(request.url);
     let id = searchParams.get('id');
 

@@ -10,6 +10,7 @@ import {
 } from './mockData';
 import { generateUniqueSpkCode, generateSpkNumber, getNextSpkSequence } from './utils';
 import { ArmeyOfficialEmployee, INITIAL_OFFICIAL_EMPLOYEES } from './officialEmployeesData';
+import { hashPassword, isPasswordHashed } from './passwordHash';
 
 import { ResellerApplicationData, MemberApplicationData, ResellerPriceProposal } from './memberResellerHelpers';
 import { ProductHppConfig, DEFAULT_HPP_CONFIGS } from './hppService';
@@ -241,6 +242,7 @@ function sanitizeDeletedIds(list: any): string[] {
 const globalForDb = globalThis as unknown as {
   __armey_memory_db?: DatabaseState;
   __armey_last_mtime?: number;
+  __armey_presence?: Record<string, PresenceRecord>;
 };
 
 /**
@@ -2178,21 +2180,38 @@ export function updateWhatsappGatewayConfig(config: Partial<DatabaseState['whats
 // ==========================================
 export function getResellerApplications(): ResellerApplicationData[] {
   const db = getDb();
-  return db.resellerApplications || DEFAULT_STATE.resellerApplications;
+  const list = db.resellerApplications || DEFAULT_STATE.resellerApplications;
+  let migrated = false;
+  const updated = list.map((app) => {
+    if (app.password && !isPasswordHashed(app.password)) {
+      migrated = true;
+      return { ...app, password: hashPassword(app.password) };
+    }
+    return app;
+  });
+  if (migrated) {
+    db.resellerApplications = updated;
+    saveDb(db);
+  }
+  return updated;
 }
 
 export function saveResellerApplication(app: ResellerApplicationData): ResellerApplicationData {
   const db = getDb();
   const list = db.resellerApplications || [];
-  const idx = list.findIndex((a) => a.id === app.id);
+  const prepared: ResellerApplicationData = {
+    ...app,
+    ...(app.password ? { password: hashPassword(app.password) } : {}),
+  };
+  const idx = list.findIndex((a) => a.id === prepared.id);
   if (idx >= 0) {
-    list[idx] = { ...list[idx], ...app };
+    list[idx] = { ...list[idx], ...prepared };
   } else {
-    list.unshift(app);
+    list.unshift(prepared);
   }
   db.resellerApplications = list;
   saveDb(db);
-  return app;
+  return prepared;
 }
 
 export function updateResellerApplication(id: string, updates: Partial<ResellerApplicationData>): ResellerApplicationData | null {
@@ -2200,7 +2219,11 @@ export function updateResellerApplication(id: string, updates: Partial<ResellerA
   const list = db.resellerApplications || [];
   const idx = list.findIndex((a) => a.id === id);
   if (idx === -1) return null;
-  list[idx] = { ...list[idx], ...updates };
+  const preparedUpdates: Partial<ResellerApplicationData> = {
+    ...updates,
+    ...(updates.password ? { password: hashPassword(updates.password) } : {}),
+  };
+  list[idx] = { ...list[idx], ...preparedUpdates };
   db.resellerApplications = list;
   saveDb(db);
   return list[idx];
@@ -2208,21 +2231,38 @@ export function updateResellerApplication(id: string, updates: Partial<ResellerA
 
 export function getMemberApplications(): MemberApplicationData[] {
   const db = getDb();
-  return db.memberApplications || DEFAULT_STATE.memberApplications;
+  const list = db.memberApplications || DEFAULT_STATE.memberApplications;
+  let migrated = false;
+  const updated = list.map((app) => {
+    if (app.password && !isPasswordHashed(app.password)) {
+      migrated = true;
+      return { ...app, password: hashPassword(app.password) };
+    }
+    return app;
+  });
+  if (migrated) {
+    db.memberApplications = updated;
+    saveDb(db);
+  }
+  return updated;
 }
 
 export function saveMemberApplication(app: MemberApplicationData): MemberApplicationData {
   const db = getDb();
   const list = db.memberApplications || [];
-  const idx = list.findIndex((a) => a.id === app.id);
+  const prepared: MemberApplicationData = {
+    ...app,
+    ...(app.password ? { password: hashPassword(app.password) } : {}),
+  };
+  const idx = list.findIndex((a) => a.id === prepared.id);
   if (idx >= 0) {
-    list[idx] = { ...list[idx], ...app };
+    list[idx] = { ...list[idx], ...prepared };
   } else {
-    list.unshift(app);
+    list.unshift(prepared);
   }
   db.memberApplications = list;
   saveDb(db);
-  return app;
+  return prepared;
 }
 
 export function updateMemberApplication(id: string, updates: Partial<MemberApplicationData>): MemberApplicationData | null {
@@ -2230,7 +2270,11 @@ export function updateMemberApplication(id: string, updates: Partial<MemberAppli
   const list = db.memberApplications || [];
   const idx = list.findIndex((a) => a.id === id);
   if (idx === -1) return null;
-  list[idx] = { ...list[idx], ...updates };
+  const preparedUpdates: Partial<MemberApplicationData> = {
+    ...updates,
+    ...(updates.password ? { password: hashPassword(updates.password) } : {}),
+  };
+  list[idx] = { ...list[idx], ...preparedUpdates };
   db.memberApplications = list;
   saveDb(db);
   return list[idx];
@@ -2370,34 +2414,41 @@ export function toggleChatMessageReaction(messageId: string, emoji: string, send
 }
 
 // ==========================================
-// REAL-TIME TEAM PRESENCE (ONLINE / OFFLINE)
+// REAL-TIME TEAM PRESENCE (ONLINE / OFFLINE) - IN-MEMORY ONLY
 // ==========================================
+// Presence bersifat ephemeral (status online sesaat), sehingga disimpan murni di memori
+// tanpa saveDb() agar tidak menulis ulang file DB 2MB+, tidak memicu sync PostgreSQL,
+// dan tidak mengubah db.version setiap 5 detik.
+function getPresenceStore(): Record<string, PresenceRecord> {
+  if (!globalForDb.__armey_presence) {
+    globalForDb.__armey_presence = {};
+  }
+  return globalForDb.__armey_presence;
+}
+
 export function updateTeamPresence(role: string, employeeName?: string): Record<string, PresenceRecord> {
-  const db = getDb();
-  if (!db.presence) db.presence = {};
-  
-  db.presence[role] = {
+  const store = getPresenceStore();
+
+  store[role] = {
     role,
     lastSeen: Date.now(),
-    employeeName: employeeName || db.presence[role]?.employeeName || role,
+    employeeName: employeeName || store[role]?.employeeName || role,
     isOnline: true,
   };
 
-  saveDb(db);
   return getTeamPresence();
 }
 
 export function getTeamPresence(): Record<string, PresenceRecord> {
-  const db = getDb();
   const now = Date.now();
-  const rawPresence = db.presence || {};
+  const rawPresence = getPresenceStore();
   const evaluated: Record<string, PresenceRecord> = {};
 
   // Semua divisi resmi
   const ROLES = ['owner', 'admin', 'desain', 'marketing', 'purchasing', 'produksi', 'content', 'digital_marketing', 'shipping'];
   ROLES.forEach((r) => {
     const entry = rawPresence[r];
-    const isLive = entry ? (now - entry.lastSeen < 12000) : false; // Aktif dalam 12 detik terakhir
+    const isLive = entry ? (now - entry.lastSeen < 15000) : false; // Aktif dalam 15 detik terakhir
     evaluated[r] = {
       role: r,
       lastSeen: entry?.lastSeen || 0,
@@ -2563,20 +2614,28 @@ export function getOfficialEmployeesDb(): ArmeyOfficialEmployee[] {
     list = [...INITIAL_OFFICIAL_EMPLOYEES];
   }
 
-  // Purge dummy unsplash URLs dari enrolledFaceUrl database
+  // Purge dummy unsplash URLs dari enrolledFaceUrl database & migrasi otomatis password plaintext ke hash scrypt
   let needsDbSave = false;
   list = list.map((emp) => {
-    if (emp.enrolledFaceUrl && emp.enrolledFaceUrl.includes('unsplash.com')) {
+    let updatedEmp = emp;
+    if (updatedEmp.enrolledFaceUrl && updatedEmp.enrolledFaceUrl.includes('unsplash.com')) {
       needsDbSave = true;
-      return { ...emp, enrolledFaceUrl: '' };
+      updatedEmp = { ...updatedEmp, enrolledFaceUrl: '' };
     }
-    return emp;
+    if (updatedEmp.password && !isPasswordHashed(updatedEmp.password)) {
+      needsDbSave = true;
+      updatedEmp = { ...updatedEmp, password: hashPassword(updatedEmp.password) };
+    }
+    return updatedEmp;
   });
 
   // Pastikan seluruh 9 akun resmi dari INITIAL_OFFICIAL_EMPLOYEES selalu ada
   INITIAL_OFFICIAL_EMPLOYEES.forEach((initEmp) => {
     if (!list.some((v) => v.id === initEmp.id || (v.division === initEmp.division && v.username === initEmp.username))) {
-      list.push(initEmp);
+      list.push({
+        ...initEmp,
+        password: hashPassword(initEmp.password),
+      });
       needsDbSave = true;
     }
   });
@@ -2597,21 +2656,28 @@ export function saveOfficialEmployeesDb(employees: ArmeyOfficialEmployee[]): boo
     : [];
 
   const sanitized = employees.map((emp) => {
+    const existing = current.find(c => c.id === emp.id);
     let enrolledFace = emp.enrolledFaceUrl;
     // Strip dummy unsplash
     if (enrolledFace && enrolledFace.includes('unsplash.com')) {
       enrolledFace = '';
     }
     // Jika data baru tidak ada wajah, tapi di database sudah ada wajah asli, pertahankan!
-    if (!enrolledFace) {
-      const existing = current.find(c => c.id === emp.id);
-      if (existing && existing.enrolledFaceUrl && !existing.enrolledFaceUrl.includes('unsplash.com')) {
-        enrolledFace = existing.enrolledFaceUrl;
-      }
+    if (!enrolledFace && existing && existing.enrolledFaceUrl && !existing.enrolledFaceUrl.includes('unsplash.com')) {
+      enrolledFace = existing.enrolledFaceUrl;
     }
+
+    const rawPassword = (emp.password || '').trim();
+    const resolvedPassword =
+      rawPassword && rawPassword !== '••••••••' && rawPassword !== '********'
+        ? hashPassword(rawPassword)
+        : existing?.password
+        ? hashPassword(existing.password)
+        : hashPassword('alhijaz2026');
 
     return {
       ...emp,
+      password: resolvedPassword,
       avatar: (typeof emp.avatar === 'string' && emp.avatar.length > 1500000)
         ? 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=200&q=80'
         : emp.avatar,

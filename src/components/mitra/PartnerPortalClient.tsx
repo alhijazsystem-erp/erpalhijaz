@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { Footer } from '@/components/layout/Footer';
 import { 
   Shirt, 
   Palette, 
@@ -1024,6 +1025,7 @@ export const PartnerPortalClient: React.FC = () => {
         </div>
       )}
 
+      <Footer variant="dark" className="mt-10" />
     </div>
   );
 };

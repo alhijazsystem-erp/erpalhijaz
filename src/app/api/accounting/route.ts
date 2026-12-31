@@ -5,11 +5,14 @@ import {
   saveVendorPayablesDb,
   addTransaction 
 } from '@/lib/dbClient';
+import { ROLE_GROUPS, requireApiSession } from '@/lib/serverAuth';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak mengakses modul akuntansi.');
+    if (auth.errorResponse) return auth.errorResponse;
     const data = getAccountingDataDb();
     return NextResponse.json(
       { success: true, ...data },
@@ -25,6 +28,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const auth = await requireApiSession(request, ROLE_GROUPS.FINANCE, 'Akses ditolak: Hanya Admin & Owner yang berhak mengubah data akuntansi.');
+    if (auth.errorResponse) return auth.errorResponse;
     const body = await request.json();
     const { action, assets, payables, payablePayment } = body;
 

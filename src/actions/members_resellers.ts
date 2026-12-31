@@ -13,6 +13,9 @@ import {
   updateResellerPriceProposal
 } from '@/lib/dbClient';
 import { MockOrder } from '@/lib/mockData';
+import { hashPassword, isPasswordHashed, verifyPassword } from '@/lib/passwordHash';
+import { ROLE_GROUPS } from '@/lib/serverAuth';
+import { requireServerActionSession } from '@/lib/serverActionAuth';
 import {
   ResellerApplicationData,
   MemberApplicationData,
@@ -25,13 +28,29 @@ import {
   MEMBER_ADMIN_CLEAN_PHONE
 } from '@/lib/memberResellerHelpers';
 
+function sanitizeResellerForClient(app: ResellerApplicationData): ResellerApplicationData {
+  return {
+    ...app,
+    password: '',
+  };
+}
+
+function sanitizeMemberForClient(app: MemberApplicationData): MemberApplicationData {
+  return {
+    ...app,
+    password: '',
+  };
+}
+
 // ==========================================
 // RESELLER ACTIONS
 // ==========================================
 
 export async function getAllResellerApplications(): Promise<ResellerApplicationData[]> {
   try {
-    return getResellerApplications();
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return [];
+    return getResellerApplications().map(sanitizeResellerForClient);
   } catch (error) {
     console.error('[Action getAllResellerApplications] Error:', error);
     return [];
@@ -46,19 +65,40 @@ export async function approveResellerAction(params: {
   tier?: 'BRONZE' | 'SILVER' | 'GOLD' | 'PLATINUM';
 }): Promise<{ success: boolean; data?: ResellerApplicationData; waNotifUrl?: string; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return { success: false, error: auth.error };
     const { applicationId, username, password, interviewNotes, tier } = params;
 
     const apps = getResellerApplications();
     const existing = apps.find(a => a.id === applicationId);
 
     const finalUsername = username || existing?.username || existing?.email || existing?.phone || '';
-    const finalPassword = password || existing?.password || 'armey2026';
+    const trimmedNewPass = (password || '').trim();
+    const hasCustomNewPass = Boolean(
+      trimmedNewPass &&
+      trimmedNewPass !== '••••••••' &&
+      trimmedNewPass !== '********' &&
+      !isPasswordHashed(trimmedNewPass)
+    );
+
+    const passwordToStore = hasCustomNewPass
+      ? hashPassword(trimmedNewPass)
+      : existing?.password
+      ? hashPassword(existing.password)
+      : hashPassword('armey2026');
+
+    const passwordDisplayForWa = hasCustomNewPass
+      ? trimmedNewPass
+      : existing?.password
+      ? 'Sesuai password yang Anda daftarkan'
+      : 'armey2026';
+
     const finalTier = tier || existing?.tier || 'SILVER';
 
     const updated = updateResellerApplication(applicationId, {
       status: 'APPROVED',
       username: finalUsername,
-      password: finalPassword,
+      password: passwordToStore,
       tier: finalTier,
       isOfficialPartner: true,
       partnerCode: existing?.partnerCode || `ARM-MITRA-${String(apps.length + 1).padStart(3, '0')}`,
@@ -78,7 +118,7 @@ export async function approveResellerAction(params: {
       ``,
       `🔑 *Kredensial Akses Portal Reseller:*`,
       `• Email Login: *${updated.email || updated.phone}*`,
-      `• Password: *${finalPassword}*`,
+      `• Password: *${passwordDisplayForWa}*`,
       `• Status Tier: *${finalTier} (Harga Modal Pabrik Terbuka)*`,
       `• Link Akses Portal: https://www.alhijaz-management-system.com/reseller`,
       interviewNotes ? `\n📌 *Catatan / Onboarding:* ${interviewNotes}` : '',
@@ -101,7 +141,7 @@ export async function approveResellerAction(params: {
 
     return {
       success: true,
-      data: updated,
+      data: sanitizeResellerForClient(updated),
       waNotifUrl
     };
   } catch (error: any) {
@@ -112,6 +152,8 @@ export async function approveResellerAction(params: {
 
 export async function rejectResellerAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return { success: false, error: auth.error };
     const updated = updateResellerApplication(id, {
       status: 'REJECTED'
     });
@@ -140,14 +182,14 @@ export async function submitResellerApplicationAction(
       status: 'PENDING',
       appliedAt: new Date().toISOString()
     };
-    saveResellerApplication(newApp);
+    const saved = saveResellerApplication(newApp);
 
     const waMsg = buildResellerWhatsAppMessage(data);
     const waUrl = createWhatsAppDirectUrl(RESELLER_ADMIN_CLEAN_PHONE, waMsg);
 
     return {
       success: true,
-      data: newApp,
+      data: sanitizeResellerForClient(saved),
       waUrl
     };
   } catch (error: any) {
@@ -196,7 +238,7 @@ export async function authenticateReseller(credentials: {
         appliedAt: new Date(Date.now() - 30 * 86400000).toISOString(),
         approvedAt: new Date(Date.now() - 28 * 86400000).toISOString(),
       };
-      return { success: true, reseller: demoReseller };
+      return { success: true, reseller: sanitizeResellerForClient(demoReseller) };
     }
 
     const apps = getResellerApplications();
@@ -226,12 +268,17 @@ export async function authenticateReseller(credentials: {
       };
     }
 
-    const expectedPass = (found.password || 'armey2026').trim();
-    if (cleanPass && cleanPass !== expectedPass) {
+    const storedPass = (found.password || 'armey2026').trim();
+    const { valid, needsRehash } = verifyPassword(cleanPass, storedPass);
+    if (!cleanPass || !valid) {
       return { success: false, error: 'Password yang Anda masukkan salah.' };
     }
 
-    return { success: true, reseller: found };
+    if (needsRehash) {
+      updateResellerApplication(found.id, { password: hashPassword(cleanPass) });
+    }
+
+    return { success: true, reseller: sanitizeResellerForClient(found) };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -276,7 +323,9 @@ export async function getResellerOrdersAction(params: {
 
 export async function getAllMemberApplications(): Promise<MemberApplicationData[]> {
   try {
-    return getMemberApplications();
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return [];
+    return getMemberApplications().map(sanitizeMemberForClient);
   } catch (error) {
     console.error('[Action getAllMemberApplications] Error:', error);
     return [];
@@ -290,11 +339,35 @@ export async function approveMemberAction(params: {
   memberCardNumber?: string;
 }): Promise<{ success: boolean; data?: MemberApplicationData; waNotifUrl?: string; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { applicationId, username, password, memberCardNumber } = params;
+    const apps = getMemberApplications();
+    const existing = apps.find(a => a.id === applicationId);
+    const trimmedNewPass = (password || '').trim();
+    const hasCustomNewPass = Boolean(
+      trimmedNewPass &&
+      trimmedNewPass !== '••••••••' &&
+      trimmedNewPass !== '********' &&
+      !isPasswordHashed(trimmedNewPass)
+    );
+
+    const passwordToStore = hasCustomNewPass
+      ? hashPassword(trimmedNewPass)
+      : existing?.password
+      ? hashPassword(existing.password)
+      : hashPassword('vip2026');
+
+    const passwordDisplayForWa = hasCustomNewPass
+      ? trimmedNewPass
+      : existing?.password
+      ? 'Sesuai password yang Anda daftarkan'
+      : 'vip2026';
+
     const updated = updateMemberApplication(applicationId, {
       status: 'APPROVED',
       username,
-      password,
+      password: passwordToStore,
       memberCardNumber,
       approvedAt: new Date().toISOString()
     });
@@ -311,7 +384,7 @@ export async function approveMemberAction(params: {
       ``,
       `💳 *Kartu Member Digital:* ${memberCardNumber || 'AL HIJAZ-VIP-ONLINE'}`,
       `👤 *Username Akun VIP:* ${username || updated.phone}`,
-      `🔑 *Password:* ${password || 'vip2026'}`,
+      `🔑 *Password:* ${passwordDisplayForWa}`,
       ``,
       `*Keistimewaan Member VIP AL HIJAZ GARMENT:*`,
       `✓ Diskon khusus repeat order seragam & apparel`,
@@ -328,7 +401,7 @@ export async function approveMemberAction(params: {
 
     return {
       success: true,
-      data: updated,
+      data: sanitizeMemberForClient(updated),
       waNotifUrl
     };
   } catch (error: any) {
@@ -339,6 +412,8 @@ export async function approveMemberAction(params: {
 
 export async function rejectMemberAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const updated = updateMemberApplication(id, {
       status: 'REJECTED'
     });
@@ -362,14 +437,14 @@ export async function submitMemberApplicationAction(
       status: 'PENDING',
       appliedAt: new Date().toISOString()
     };
-    saveMemberApplication(newApp);
+    const saved = saveMemberApplication(newApp);
 
     const waMsg = buildMemberWhatsAppMessage(data);
     const waUrl = createWhatsAppDirectUrl(MEMBER_ADMIN_CLEAN_PHONE, waMsg);
 
     return {
       success: true,
-      data: newApp,
+      data: sanitizeMemberForClient(saved),
       waUrl
     };
   } catch (error: any) {
@@ -394,11 +469,18 @@ export async function authenticateMember(credentials: {
       return { success: false, error: 'Akun VIP Member tidak ditemukan.' };
     }
 
-    if (credentials.password && found.password && found.password !== credentials.password) {
-      return { success: false, error: 'Password yang Anda masukkan salah.' };
+    if (found.password) {
+      const cleanPass = (credentials.password || '').trim();
+      const { valid, needsRehash } = verifyPassword(cleanPass, found.password);
+      if (!cleanPass || !valid) {
+        return { success: false, error: 'Password yang Anda masukkan salah.' };
+      }
+      if (needsRehash) {
+        updateMemberApplication(found.id, { password: hashPassword(cleanPass) });
+      }
     }
 
-    return { success: true, member: found };
+    return { success: true, member: sanitizeMemberForClient(found) };
   } catch (error: any) {
     return { success: false, error: error.message };
   }
@@ -406,6 +488,8 @@ export async function authenticateMember(credentials: {
 
 export async function deleteResellerApplicationAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { deleteResellerApplication } = await import('@/lib/dbClient');
     deleteResellerApplication(id);
     return { success: true };
@@ -417,6 +501,8 @@ export async function deleteResellerApplicationAction(id: string): Promise<{ suc
 
 export async function deleteMemberApplicationAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { deleteMemberApplication } = await import('@/lib/dbClient');
     deleteMemberApplication(id);
     return { success: true };
@@ -495,6 +581,8 @@ export async function reviewResellerPriceProposalAction(params: {
   adminNotes?: string;
 }): Promise<{ success: boolean; data?: ResellerPriceProposal; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.RESELLER_ADMIN);
+    if (auth.error) return { success: false, error: auth.error };
     const updated = updateResellerPriceProposal(params.id, {
       status: params.status,
       adminOfferPricePerPcs: params.adminOfferPricePerPcs,
@@ -512,6 +600,8 @@ export async function reviewResellerPriceProposalAction(params: {
 
 export async function deleteResellerPriceProposalAction(id: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const { deleteResellerPriceProposal } = await import('@/lib/dbClient');
     deleteResellerPriceProposal(id);
     return { success: true };

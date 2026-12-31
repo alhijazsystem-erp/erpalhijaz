@@ -16,9 +16,13 @@ import { MockOrder } from '@/lib/mockData';
 import { WorkflowStage, ProductionPhotoProof, WORKSHOP_STAGES_BEYOND_DESIGN } from '@/lib/types';
 import { getProductionCategory } from '@/lib/productCategory';
 import { broadcastRealtimeUpdate } from '@/lib/realtimeHub';
+import { ROLE_GROUPS } from '@/lib/serverAuth';
+import { getServerActionSession, requireServerActionSession } from '@/lib/serverActionAuth';
 
 export async function fetchOrders(): Promise<MockOrder[]> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return [];
     return getOrders();
   } catch (error) {
     console.error('[Action fetchOrders] Gagal mengambil orders:', error);
@@ -29,7 +33,15 @@ export async function fetchOrders(): Promise<MockOrder[]> {
 export async function fetchOrderForTracking(id: string): Promise<MockOrder | null> {
   try {
     const order = getOrderById(id);
-    return order || null;
+    if (!order) return null;
+    const session = await getServerActionSession();
+    if (!session) {
+      const rawPhone = String(order.customerPhone || '');
+      const maskedPhone = rawPhone.length > 6 ? `${rawPhone.slice(0, 4)}••••${rawPhone.slice(-3)}` : '••••';
+      const { hppAmount, realMaterialCost, makloonTasks, ...publicSafe } = order as any;
+      return { ...publicSafe, customerPhone: maskedPhone } as MockOrder;
+    }
+    return order;
   } catch (error) {
     console.error('[Action fetchOrderForTracking] Gagal mengambil order:', error);
     return null;
@@ -38,7 +50,18 @@ export async function fetchOrderForTracking(id: string): Promise<MockOrder | nul
 
 export async function createNewOrder(order: MockOrder): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
-    const saved = saveOrder(order);
+    const session = await getServerActionSession();
+    // Jika dipanggil publik (mis. form /pesan atau portal reseller), paksa status awal UNPAID & WAITING_DP
+    const safeOrder: MockOrder = session
+      ? order
+      : {
+          ...order,
+          paymentStatus: 'UNPAID',
+          productionStatus: 'WAITING_DP',
+          dpAmount: 0,
+          isCustomerAcc: false,
+        };
+    const saved = saveOrder(safeOrder);
 
     // Background Web Push Notification (Muncul di HP meski aplikasi ditutup)
     try {
@@ -71,6 +94,8 @@ export async function updateOrderStatus(
   additionalUpdates?: Partial<MockOrder>
 ): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     const existing = getOrderById(orderId);
     if (!existing) {
       return { success: false, error: 'Pesanan tidak ditemukan' };
@@ -244,6 +269,8 @@ export async function updateFullOrder(
   updatedOrder: Partial<MockOrder>
 ): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     const res = updateOrder(orderId, updatedOrder);
     if (!res) return { success: false, error: 'Pesanan tidak ditemukan' };
     return { success: true, data: res };
@@ -258,6 +285,8 @@ export async function saveOrderProgressPhotos(
   photos: ProductionPhotoProof[]
 ): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     const existing = getOrderById(orderId);
     const updatedTimestamps = { ...(existing?.stageTimestamps || {}) };
     photos.forEach((p) => {
@@ -289,6 +318,13 @@ export async function updateSpkApproval(
   isOwnerBypass?: boolean
 ): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    if (isOwnerBypass) {
+      const auth = await requireServerActionSession(
+        ROLE_GROUPS.ADMIN_OWNER,
+        'Akses ditolak: Bypass ACC hanya diizinkan untuk Owner/Admin aktif.'
+      );
+      if (auth.error) return { success: false, error: auth.error };
+    }
     const existing = getOrderById(orderId);
     if (!existing) {
       return { success: false, error: 'Pesanan tidak ditemukan' };
@@ -413,6 +449,8 @@ export async function submitDesignAndNotifyCustomer(
   notes?: string
 ): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     const existing = getOrderById(orderId);
     if (!existing) {
       return { success: false, error: 'Pesanan tidak ditemukan' };
@@ -491,6 +529,8 @@ export async function updateOrderMockup(
   mockupUrl: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     updateOrder(orderId, { mockupUrl, designStatus: 'WAITING_APPROVAL' });
     return { success: true };
   } catch (error: any) {
@@ -503,6 +543,8 @@ export async function recordSpkNotificationSent(
   notificationDetails?: any
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     updateOrder(orderId, { spkNotificationSentAt: new Date().toISOString() });
     return { success: true };
   } catch (error: any) {
@@ -512,6 +554,8 @@ export async function recordSpkNotificationSent(
 
 export async function deleteOrderAction(orderId: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, error: auth.error };
     const res = deleteOrder(orderId);
     return { success: res };
   } catch (error: any) {
@@ -522,6 +566,8 @@ export async function deleteOrderAction(orderId: string): Promise<{ success: boo
 
 export async function clearAllOrdersAction(): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.OWNER_ONLY);
+    if (auth.error) return { success: false, error: auth.error };
     const res = clearAllOrders();
     return { success: res };
   } catch (error: any) {
@@ -532,6 +578,8 @@ export async function clearAllOrdersAction(): Promise<{ success: boolean; error?
 
 export async function deleteCustomerOrdersAction(customerPhoneOrName: string): Promise<{ success: boolean; deletedCount: number; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.ADMIN_OWNER);
+    if (auth.error) return { success: false, deletedCount: 0, error: auth.error };
     const count = deleteCustomerOrders(customerPhoneOrName);
     return { success: true, deletedCount: count };
   } catch (error: any) {
@@ -542,6 +590,8 @@ export async function deleteCustomerOrdersAction(customerPhoneOrName: string): P
 
 export async function sendWhatsAppMessageAction(payload: { target: string; message: string }): Promise<{ success: boolean; message: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, message: auth.error };
     const { sendWhatsAppMessage } = await import('@/lib/whatsappGateway');
     const result = await sendWhatsAppMessage(payload);
     return {
@@ -596,6 +646,11 @@ export async function rollbackOrderStageAction(params: {
   reason?: string;
 }): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    const auth = await requireServerActionSession(
+      ROLE_GROUPS.OWNER_ONLY,
+      'Akses ditolak: Hanya Owner yang berwenang melakukan rollback tahap SPK.'
+    );
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     const orderId = params.orderId;
     const targetOrder = db.orders.find((o) => o.id === orderId || o.spkNumber === orderId);
@@ -744,6 +799,8 @@ export async function deleteOrderPhotoAction(params: {
   stage?: WorkflowStage | string;
 }): Promise<{ success: boolean; data?: MockOrder; error?: string }> {
   try {
+    const auth = await requireServerActionSession();
+    if (auth.error) return { success: false, error: auth.error };
     const db = getDb();
     const cleanId = params.orderId.trim().toLowerCase();
     const targetOrder = db.orders.find(

@@ -1,9 +1,13 @@
 'use server';
 
 import { getTransactions, addTransaction, updateTransaction, deleteTransaction, syncMultipleTransactions } from '@/lib/dbClient';
+import { ROLE_GROUPS } from '@/lib/serverAuth';
+import { requireServerActionSession } from '@/lib/serverActionAuth';
 
 export async function fetchFinancialRecords(): Promise<any[]> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.FINANCE);
+    if (auth.error) return [];
     return getTransactions();
   } catch (error) {
     console.error('[Action fetchFinancialRecords] Gagal:', error);
@@ -29,6 +33,8 @@ export async function createFinancialTransaction(tx: {
   [key: string]: any;
 }): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.FINANCE);
+    if (auth.error) return { success: false, error: auth.error };
     const item = addTransaction(tx);
     return { success: true, data: item };
   } catch (error: any) {
@@ -41,6 +47,8 @@ export async function updateFinancialTransaction(
   updates: any
 ): Promise<{ success: boolean; data?: any; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.FINANCE);
+    if (auth.error) return { success: false, error: auth.error };
     const item = updateTransaction(id, updates);
     return { success: true, data: item };
   } catch (error: any) {
@@ -52,6 +60,8 @@ export async function deleteFinancialTransaction(
   id: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.FINANCE);
+    if (auth.error) return { success: false, error: auth.error };
     const deleted = deleteTransaction(id);
     return { success: deleted };
   } catch (error: any) {
@@ -63,6 +73,8 @@ export async function syncMultipleFinancialTransactions(
   txList: any[]
 ): Promise<{ success: boolean; count: number }> {
   try {
+    const auth = await requireServerActionSession(ROLE_GROUPS.FINANCE);
+    if (auth.error) return { success: false, count: 0 };
     const saved = syncMultipleTransactions(txList);
     return { success: true, count: saved.length };
   } catch (error) {

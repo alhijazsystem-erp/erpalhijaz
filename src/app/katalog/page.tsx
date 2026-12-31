@@ -3334,8 +3334,8 @@ function KatalogContent() {
 
       {/* FOOTER */}
       <footer className="mt-auto border-t border-slate-800 py-6 px-4 sm:px-6 text-center text-xs text-slate-500">
-        <p>© 2026 AL HIJAZ GARMENT — Pabrik Konveksi & Garment Terpercaya. Seluruh Hak Cipta Dilindungi.</p>
-        <p className="mt-1">Melayani Pengiriman ke Seluruh Indonesia via JNE, J&T, Lion Parcel, Dakota Cargo, & Wahana.</p>
+        <p>© {new Date().getFullYear()} <span className="font-semibold text-slate-300">PT AKSELARASI LANGKAH DIGITAL</span>. Seluruh Hak Cipta Dilindungi.</p>
+        <p className="mt-1">AL HIJAZ GARMENT — Melayani Pengiriman ke Seluruh Indonesia via JNE, J&amp;T, Lion Parcel, Dakota Cargo, &amp; Wahana.</p>
       </footer>
     </div>
   );
