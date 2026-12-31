@@ -66,6 +66,10 @@ import {
   QuotationApprovalStatus,
   QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
+import {
+  PurchasingRabItem,
+  upsertPurchasingRabOrder,
+} from '@/lib/purchasingRabService';
 
 interface HppPricingCalculatorModalProps {
   isOpen: boolean;
@@ -2598,9 +2602,118 @@ export const HppPricingCalculatorModal: React.FC<HppPricingCalculatorModalProps>
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          setPurchasingNotice(`Daftar belanja bahan (${orderQuantity} pcs • ${formatRupiah(calcResult.subtotalDirectMaterial * orderQuantity)}) siap diteruskan ke Tim Purchasing.`);
-                          setTimeout(() => setPurchasingNotice(null), 4000);
+                        onClick={async () => {
+                          const rabItems: PurchasingRabItem[] = [];
+                          if (!isCmtMode && !lockedFields.mainFabric && effectiveMainFabricOnly > 0) {
+                            rabItems.push({
+                              id: `rab-kain-${Date.now()}`,
+                              name: `Kain Utama: ${fabricName}`,
+                              spec: `${fabricNeedPerPcs} ${fabricUnit}/baju × ${orderQuantity} pcs`,
+                              colorCode: fabricCodeColor || fabricVariation || 'Sesuai PO',
+                              packLabel: `${(fabricNeedPerPcs * orderQuantity).toFixed(1)} ${fabricUnit}`,
+                              qtyNeeded: Number((fabricNeedPerPcs * orderQuantity).toFixed(1)),
+                              unit: fabricUnit,
+                              rabAmount: effectiveMainFabricOnly * orderQuantity,
+                              purchased: false,
+                              actualSpent: 0,
+                            });
+                          }
+                          if (showFuring && furingTotalCost > 0) {
+                            rabItems.push({
+                              id: `rab-furing-${Date.now()}`,
+                              name: `Furing: ${furingName}`,
+                              spec: `${furingNeedPerPcs} m/baju × ${orderQuantity} pcs`,
+                              colorCode: 'Senada Kain Utama',
+                              packLabel: `${(furingNeedPerPcs * orderQuantity).toFixed(1)} Meter`,
+                              qtyNeeded: Number((furingNeedPerPcs * orderQuantity).toFixed(1)),
+                              unit: 'Meter',
+                              rabAmount: furingTotalCost * orderQuantity,
+                              purchased: false,
+                              actualSpent: 0,
+                            });
+                          }
+                          if (interliningCost > 0 && (!activeQuotationRef || !lockedFields.interlining)) {
+                            rabItems.push({
+                              id: `rab-trikot-${Date.now()}`,
+                              name: 'Kain Keras / Trikot (Kerah & Manset)',
+                              spec: `Pengaku kerah, plaket & manset untuk ${orderQuantity} pcs`,
+                              colorCode: 'Putih / Hitam',
+                              packLabel: `±${(orderQuantity * 0.15).toFixed(1)} Meter`,
+                              qtyNeeded: Number((orderQuantity * 0.15).toFixed(1)),
+                              unit: 'Meter',
+                              rabAmount: interliningCost * orderQuantity,
+                              purchased: false,
+                              actualSpent: 0,
+                            });
+                          }
+                          accessoryItems
+                            .filter(
+                              (item) =>
+                                (!activeQuotationRef || !item.lockedByBuyer) &&
+                                Math.round((Number(item.qtyPerPcs) || 0) * (Number(item.unitPrice) || 0)) > 0
+                            )
+                            .forEach((item, idx) => {
+                              const totalNeeded = Math.round((Number(item.qtyPerPcs) || 0) * orderQuantity);
+                              const rowOrderTotal =
+                                Math.round((Number(item.qtyPerPcs) || 0) * (Number(item.unitPrice) || 0)) * orderQuantity;
+                              const packLabel =
+                                item.packType === 'gross'
+                                  ? `${(totalNeeded / 144).toFixed(1).replace('.', ',')} Gross (${Math.ceil(totalNeeded / 144) * 144} pcs)`
+                                  : item.packType === 'cones_jahit' || item.packType === 'cones_obras'
+                                    ? `${Math.max(1, Math.ceil(orderQuantity / 24))} Pack Cones`
+                                    : `${Math.ceil(totalNeeded / 12)} Lusin (${Math.ceil(totalNeeded / 12) * 12} pcs)`;
+                              rabItems.push({
+                                id: `rab-acc-${idx}-${Date.now()}`,
+                                name: item.name,
+                                spec: `${item.qtyPerPcs} ${item.unit}/pcs × ${orderQuantity} pcs`,
+                                colorCode: fabricCodeColor || 'Sesuai Design',
+                                packLabel,
+                                qtyNeeded: totalNeeded,
+                                unit: item.unit,
+                                rabAmount: rowOrderTotal,
+                                purchased: false,
+                                actualSpent: 0,
+                              });
+                            });
+                          if (effectiveWasteRejectCost > 0) {
+                            rabItems.push({
+                              id: `rab-waste-${Date.now()}`,
+                              name: 'Cadangan Susut / Reject Kain',
+                              spec: `${orderQuantity} pcs × ${formatRupiah(effectiveWasteRejectCost)}`,
+                              colorCode: '-',
+                              packLabel: `${orderQuantity} Pcs`,
+                              qtyNeeded: orderQuantity,
+                              unit: 'Pcs',
+                              rabAmount: effectiveWasteRejectCost * orderQuantity,
+                              purchased: false,
+                              actualSpent: 0,
+                            });
+                          }
+
+                          const spkMatch = spkSearchQuery.match(/^([A-Z0-9/-]+)/i);
+                          const spkCode = activeQuotationRef?.quotationNo || (spkMatch ? spkMatch[1] : 'SIMULASI HPP');
+                          await upsertPurchasingRabOrder({
+                            id: `rab-${Date.now()}`,
+                            spkCode,
+                            orderDate: new Date().toLocaleDateString('id-ID', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                            }),
+                            productName: activeQuotationRef?.articleName || selectedProduct,
+                            customerName: activeQuotationRef?.buyerName || 'Simulasi / Order Umum',
+                            colorInfo: fabricCodeColor || fabricVariation || 'Sesuai Design',
+                            qty: orderQuantity,
+                            totalRab: calcResult.subtotalDirectMaterial * orderQuantity,
+                            items: rabItems,
+                            createdAt: new Date().toISOString(),
+                            updatedAt: new Date().toISOString(),
+                          });
+
+                          setPurchasingNotice(
+                            `RAB Bahan (${orderQuantity} pcs • ${formatRupiah(calcResult.subtotalDirectMaterial * orderQuantity)}) tersimpan ke Logistik → Data Belanja!`
+                          );
+                          setTimeout(() => setPurchasingNotice(null), 5000);
                         }}
                         className="col-span-2 h-9 rounded-lg bg-[#2A1810] hover:bg-[#3B2316] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
                       >

@@ -93,6 +93,7 @@ export type ActiveTab =
   | 'customer_database'
   | 'feedback_center'
   | 'finance_cashflow'
+  | 'purchasing_data'
   | 'finance_accounting'
   | 'finance_neraca'
   | 'finance_neraca_saldo'
@@ -517,7 +518,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
           subtitle: 'Stok, barcode & surat jalan',
           icon: Boxes,
           tiles: [
-            { id: 'pur', label: 'Pengeluaran Purchasing', icon: ShoppingBag, tab: 'purchasing_expenses', tone: 'green' },
+            { id: 'pur_data', label: 'Data Belanja', icon: ClipboardList, tab: 'purchasing_data', tone: 'blue' },
+            { id: 'pur', label: 'Pengeluaran Belanja', icon: ShoppingBag, tab: 'purchasing_expenses', tone: 'green' },
             { id: 'inv', label: 'Gudang & Bahan Baku', icon: Boxes, tab: 'inventory', tone: 'blue' },
             ...(onOpenFabricCalc ? [{ id: 'calc', label: 'Hitung Kebutuhan Kain', icon: Calculator, onClick: onOpenFabricCalc, tone: 'purple' as TileTone }] : []),
             ...(onOpenBarcodeScanner ? [{ id: 'qr', label: 'Scan Barcode Gudang', icon: QrCode, onClick: onOpenBarcodeScanner, tone: 'green' as TileTone }] : []),
@@ -629,11 +631,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
       },
       {
         id: 'gudang',
-        shortLabel: 'Gudang',
-        title: 'Persediaan, Gudang & Mitra',
-        subtitle: 'Stok bahan, aksesoris, barcode & pengiriman',
+        shortLabel: 'Logistik',
+        title: 'Logistik & Belanja Bahan',
+        subtitle: 'Data belanja RAB, kas keluar, stok bahan & kirim',
         icon: Boxes,
         tiles: [
+          { id: 'g_data_belanja', label: 'Data Belanja', icon: ClipboardList, tab: 'purchasing_data', tone: 'blue' },
+          { id: 'g_exp', label: 'Pengeluaran Belanja', icon: ShoppingBag, tab: 'purchasing_expenses', tone: 'green' },
           { id: 'g_inv', label: 'Gudang & Bahan Baku', icon: Boxes, tab: 'inventory', tone: 'green' },
           { id: 'g_aco', label: 'Accessories Order', icon: ShoppingBag, tab: 'mi_accessories_order', tone: 'green' },
           { id: 'g_acl', label: 'Accessories List', icon: Tag, tab: 'mi_accessories_list', tone: 'blue' },

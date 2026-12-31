@@ -130,6 +130,7 @@ const OwnerFieldRadarView = dynamic(() => import('@/components/owner/OwnerFieldR
 const MarketingCanvassingHunterView = dynamic(() => import('@/components/marketing/MarketingCanvassingHunterView').then(m => m.MarketingCanvassingHunterView), { ssr: false });
 const SilentGpsTracker = dynamic(() => import('@/components/common/SilentGpsTracker').then(m => m.SilentGpsTracker), { ssr: false });
 const InventoryWarehouseView = dynamic(() => import('@/components/inventory/InventoryWarehouseView').then(m => m.InventoryWarehouseView), { ssr: false });
+const DataBelanjaRabView = dynamic(() => import('@/components/inventory/DataBelanjaRabView').then(m => m.DataBelanjaRabView), { ssr: false });
 const SystemSettingsSuite = dynamic(() => import('@/components/settings/SystemSettingsSuite').then(m => m.SystemSettingsSuite), { ssr: false });
 const SponsorshipManagementSuite = dynamic(() => import('@/components/marketing/SponsorshipManagementSuite').then(m => m.SponsorshipManagementSuite), { ssr: false });
 const BardiCctvWorkshopView = dynamic(() => import('@/components/cctv/BardiCctvWorkshopView').then(m => m.BardiCctvWorkshopView), { ssr: false });
@@ -331,7 +332,7 @@ export default function ArmeyErpMainPage() {
         newRole === 'desain' ? 'design_studio' : '',
         ...( ['marketing', 'digital_marketing'].includes(newRole) ? ['marketing', 'production', 'tracking', 'reseller', 'customer_database', 'orders'] : [] ),
         newRole === 'content' ? 'content_creator' : '',
-        ...( ['purchasing', 'shipping'].includes(newRole) ? ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_expenses'] : [] ),
+        ...( ['purchasing', 'shipping'].includes(newRole) ? ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_data', 'purchasing_expenses'] : [] ),
         ...(newRole === 'produksi' ? ['ruang_produksi', 'production', 'production_calendar', 'tracking', 'inventory', 'orders'] : []),
       ];
       if (!allowed.includes(activeTab)) {
@@ -365,7 +366,7 @@ export default function ArmeyErpMainPage() {
         emp.division === 'desain' ? 'design_studio' : '',
         ...( ['marketing', 'digital_marketing'].includes(emp.division) ? ['marketing', 'production', 'tracking', 'reseller', 'customer_database', 'orders'] : [] ),
         emp.division === 'content' ? 'content_creator' : '',
-        ...( ['purchasing', 'shipping'].includes(emp.division) ? ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_expenses'] : [] ),
+        ...( ['purchasing', 'shipping'].includes(emp.division) ? ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_data', 'purchasing_expenses'] : [] ),
         ...(emp.division === 'produksi' || ['cutting', 'sewing', 'cutting_sewing', 'lobang_kancing', 'steam', 'packing', 'buang_benang', 'finishing', 'potong', 'jahit'].includes(emp.division) || emp.division?.toLowerCase().includes('jahit') || emp.division?.toLowerCase().includes('cutting') ? ['ruang_produksi', 'production', 'production_calendar', 'tracking', 'inventory', 'orders'] : []),
       ];
       if (!allowed.includes(activeTab)) {
@@ -447,7 +448,7 @@ export default function ArmeyErpMainPage() {
     if (currentRole === 'desain' && ['design_studio', 'content_creator'].includes(activeTab)) return true;
     if (['marketing', 'digital_marketing'].includes(currentRole) && ['marketing_sales_hub', 'mkt_dashboard', 'mkt_tracking_calendar', 'mkt_quotation', 'mkt_po_fix_order', 'mkt_buyer_brand', 'mkt_ar_pnl', 'om_order_list', 'om_booking_list', 'om_sample_list', 'garment_sop', 'mass_production_forms', 'production', 'production_calendar', 'content_creator', 'tracking', 'marketing', 'reseller', 'customer_database', 'orders', 'marketing_canvassing', 'sponsorship_proposals'].includes(activeTab)) return true;
     if (currentRole === 'content' && activeTab === 'content_creator') return true;
-    if (['purchasing', 'shipping'].includes(currentRole) && ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_expenses'].includes(activeTab)) return true;
+    if (['purchasing', 'shipping'].includes(currentRole) && ['inventory', 'mitra_supplier', 'production', 'tracking', 'orders', 'purchasing_data', 'purchasing_expenses'].includes(activeTab)) return true;
     if (['produksi', 'ppic', 'admin_ppic', 'sample_maker', 'admin_produksi', 'spv_cutting', 'loading', 'spv_produksi', 'spv_line', 'karu', 'helper', 'qc_inline', 'gudang', 'cutting', 'sewing', 'finishing', 'packing', 'buang_benang'].includes(currentRole) && ['garment_sop', 'mass_production_forms', 'role_update', 'ruang_produksi', 'production', 'production_calendar', 'tracking', 'inventory', 'orders'].includes(activeTab)) return true;
     return false;
   }, [currentRole, activeTab]);
@@ -4803,6 +4804,25 @@ export default function ArmeyErpMainPage() {
               }}
               onRefreshData={() => {
                 loadDataFromDb(true);
+              }}
+            />
+          )}
+
+          {/* TAB: DATA BELANJA & PATOKAN RAB BAHAN */}
+          {activeTab === 'purchasing_data' && (
+            <DataBelanjaRabView
+              orders={unifiedOrders}
+              transactions={transactions}
+              onAddTransaction={handleAddExpense}
+              onNavigateTab={(t) => setActiveTab(t)}
+              onOpenBarcodeScanner={() => setIsBarcodeModalOpen(true)}
+              onOpenFabricCalc={() => setIsFabricCalcModalOpen(true)}
+              onOpenShippingLabel={() => {
+                if (unifiedOrders.length > 0) setSelectedShippingOrder(unifiedOrders[0]);
+              }}
+              onOpenSuratJalan={() => {
+                setSelectedSuratJalanOrder(null);
+                setIsSuratJalanModalOpen(true);
               }}
             />
           )}
