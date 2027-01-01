@@ -110,7 +110,7 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
   onOpenMassProductionForms,
 }) => {
   const [sopData, setSopData] = useState<GarmentSopStatePayload>(INITIAL_GARMENT_SOP_DATA);
-  const [activeTab, setActiveTab] = useState<SopTabId>(initialTab || 'order_cmt');
+  const [activeTab, setActiveTab] = useState<SopTabId>(initialTab || 'style_master_ppic');
 
   useEffect(() => {
     if (initialTab) {
@@ -266,6 +266,11 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
   const orderActivities = useMemo(
     () => sopData.activities.filter((a) => a.orderId === selectedOrder?.id),
     [sopData.activities, selectedOrder?.id]
+  );
+
+  const selectedFixOrder = useMemo(
+    () => (selectedOrder ? sopData.commercialFixOrders?.[selectedOrder.id] : undefined),
+    [sopData.commercialFixOrders, selectedOrder]
   );
 
   const selectedSample: SampleEngineeringRecord = useMemo(() => {
@@ -639,88 +644,115 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           </div>
         </div>
       ) : (
-      <div className="rounded-3xl bg-[#2A1810] p-5 sm:p-6 text-white shadow-sm border border-[#3D251A] print:hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div className="space-y-1.5">
+      <div className="rounded-2xl bg-white p-4 sm:p-5 border border-slate-200 shadow-2xs print:hidden space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-orange-500/15 border border-orange-400/30 text-orange-300 text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-orange-50 border border-orange-200 text-orange-700 text-[11px] font-bold">
                 <Factory className="h-3.5 w-3.5" />
-                <span>AL HIJAZ GARMENT MANUFACTURING OS</span>
+                <span>PERSIAPAN &amp; PPIC GARMENT</span>
               </span>
+              {selectedOrder && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
+                    selectedFixOrder?.offerStatus === 'PENAWARAN_FIX'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-amber-50 border-amber-200 text-amber-800'
+                  }`}
+                >
+                  {selectedFixOrder?.offerStatus === 'PENAWARAN_FIX' ? 'Fix PO Terkunci ✓' : 'Persiapan PO'}
+                </span>
+              )}
+              {selectedOrder && (
+                <span
+                  className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md text-[11px] font-bold border ${
+                    selectedSample.buyerStatus === 'ACC'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      : 'bg-slate-100 border-slate-200 text-slate-600'
+                  }`}
+                >
+                  Sample: {selectedSample.buyerStatus === 'ACC' ? 'ACC ✓' : selectedSample.buyerStatus || 'Belum ACC'}
+                </span>
+              )}
               {saveNotice && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-500 text-slate-950 text-xs font-bold animate-in fade-in">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-xs font-semibold animate-in fade-in">
                   <CheckCircle2 className="h-3.5 w-3.5" />
                   <span>{saveNotice}</span>
                 </span>
               )}
               {isSaving && (
-                <span className="inline-flex items-center gap-1 text-xs text-orange-300">
+                <span className="inline-flex items-center gap-1 text-xs text-orange-600 font-medium">
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" /> Menyimpan...
                 </span>
               )}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
-              SOP Pabrik Garment, Line Balancing &amp; Manajemen CMT
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+              Alur Persiapan Produksi, BOM &amp; SOP CMT
             </h1>
-            <p className="text-xs sm:text-sm text-slate-300 max-w-3xl">
-              Sistem alur terpadu: Order New/Existing &amp; Harga Minimal, Form CMT, Sample &amp; Kalkulator Balancing, Pra-Cutting &amp; Loading, Target Per Jam &amp; QC 3x Strike, hingga Finishing &amp; Gudang PO/Karung.
+            <p className="text-xs text-slate-500 max-w-3xl">
+              Data PO dari Marketing (Fix Order &amp; Sample ACC) otomatis masuk di sini untuk pengecekan bahan, aksesoris, pola, line balancing, pra-cutting, hingga finishing.
             </p>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 shrink-0">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
             <select
               value={selectedOrder?.id || ''}
               onChange={(e) => setSelectedOrderId(e.target.value)}
-              className="h-10 px-3 rounded-xl bg-white/10 border border-white/20 text-white text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-orange-500 min-w-[240px]"
+              className="h-9 px-3 rounded-lg bg-slate-50 border border-slate-300 text-slate-900 text-xs sm:text-[13px] font-semibold focus:outline-none focus:border-[#2A1810] min-w-[260px]"
             >
-              {sopData.orders.map((ord) => (
-                <option key={ord.id} value={ord.id} className="text-slate-900 bg-white">
-                  [{ord.businessModel} • {ord.orderCategory}] {ord.code} — {ord.productName}
-                </option>
-              ))}
+              {sopData.orders.map((ord) => {
+                const isFix = sopData.commercialFixOrders?.[ord.id]?.offerStatus === 'PENAWARAN_FIX';
+                const isSampleAcc = sopData.samples.find((s) => s.orderId === ord.id)?.buyerStatus === 'ACC';
+                return (
+                  <option key={ord.id} value={ord.id} className="text-slate-900 bg-white">
+                    {ord.code} — {ord.buyerName} • {ord.productName} ({isFix ? 'Fix PO' : 'Persiapan'}{isSampleAcc ? ' • Sample ACC' : ''})
+                  </option>
+                );
+              })}
             </select>
 
             <button
               type="button"
               onClick={() => setIsNewOrderOpen(true)}
-              className="h-10 px-4 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-sm cursor-pointer transition-all"
+              className="h-9 px-3.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              title="Buat SPK Manual (Jika tidak lewat Quotation Marketing)"
             >
-              <Plus className="h-4 w-4" />
-              <span>Order / CMT Baru</span>
+              <Plus className="h-3.5 w-3.5" />
+              <span>SPK Manual</span>
             </button>
           </div>
         </div>
 
         {/* KPI RINGKAS */}
         {selectedOrder && (
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 mt-5 pt-4 border-t border-white/10">
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <span className="text-[11px] text-slate-400 font-medium block">Model &amp; Qty SPK</span>
-              <span className="text-sm font-bold text-white mt-0.5 block">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-3 border-t border-slate-100">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Model &amp; Qty PO</span>
+              <span className="text-sm font-bold text-slate-900 mt-0.5 block">
                 {selectedOrder.businessModel} &bull; {selectedOrder.estimatedQty.toLocaleString('id-ID')} Pcs
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <span className="text-[11px] text-slate-400 font-medium block">Total SMV / Man Power</span>
-              <span className="text-sm font-bold text-orange-300 mt-0.5 block">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Total SMV / Man Power</span>
+              <span className="text-sm font-bold text-orange-700 mt-0.5 block">
                 {balancingSummary.totalSmvMinutes} mnt &bull; {balancingSummary.recommendedOperators} Org
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <span className="text-[11px] text-slate-400 font-medium block">Cutting &amp; Loading</span>
-              <span className="text-sm font-bold text-white mt-0.5 block">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Cutting &amp; Loading</span>
+              <span className="text-sm font-bold text-slate-900 mt-0.5 block">
                 {selectedPraCutting.cuttingOutputQty.toLocaleString('id-ID')} Pcs ({selectedPraCutting.bundleCount} Bundle)
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <span className="text-[11px] text-slate-400 font-medium block">Status QC 3x Strike</span>
-              <span className={`text-sm font-bold mt-0.5 block ${criticalStrikeCount > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Status QC 3x Strike</span>
+              <span className={`text-sm font-bold mt-0.5 block ${criticalStrikeCount > 0 ? 'text-rose-600' : 'text-emerald-700'}`}>
                 {criticalStrikeCount > 0 ? `${criticalStrikeCount} Operator Ganti!` : 'Aman (0 Strike)'}
               </span>
             </div>
-            <div className="rounded-xl bg-white/5 border border-white/10 p-3">
-              <span className="text-[11px] text-slate-400 font-medium block">Siap Packing / Kirim</span>
-              <span className="text-sm font-bold text-white mt-0.5 block">
+            <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
+              <span className="text-[11px] text-slate-500 font-medium block">Siap Packing / Kirim</span>
+              <span className="text-sm font-bold text-slate-900 mt-0.5 block">
                 {selectedFinishing.lipatPlastikQty.toLocaleString('id-ID')} Pcs
               </span>
             </div>
@@ -729,19 +761,17 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
       </div>
       )}
 
-      {/* NAVIGATION TABS SESUAI URUTAN SOP COMMERCIAL, PERSIAPAN & PRODUKSI (Hanya di mode Alur Persiapan & SOP CMT) */}
+      {/* NAVIGATION TABS SESUAI URUTAN PERSIAPAN, PPIC & PRODUKSI */}
       {!standaloneMassProd && (
-      <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
+      <div className="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
         {[
-          { id: 'fix_order', label: '0. Penawaran & Fix Order', icon: ClipboardCheck },
-          { id: 'buyer_supplier_master', label: '0B. Buyer, Brand & AR', icon: Users },
-          { id: 'technical_hpp', label: '0C. Kalkulator HPP (Pra-Fix)', icon: Calculator },
-          { id: 'style_master_ppic', label: '0D. Style Master, BOM & PPIC', icon: Layers },
-          { id: 'order_cmt', label: '1. Order CMT & Harga Min', icon: FileSignature },
-          { id: 'sample_balancing', label: '2. Sample & Line Balancing', icon: Calculator },
-          { id: 'cutting_loading', label: '3. Pra-Cutting & Loading', icon: Scissors },
-          { id: 'line_qc', label: '4. Target/Jam & QC 3x Strike', icon: Gauge, badge: criticalStrikeCount },
-          { id: 'finishing_gudang', label: '5. Finishing & Gudang PO/Karung', icon: PackageCheck },
+          { id: 'style_master_ppic', label: '1. Style Master, BOM & PPIC', icon: Layers },
+          { id: 'technical_hpp', label: '2. Costing & Kalkulator HPP', icon: Calculator },
+          { id: 'sample_balancing', label: '3. Sample & Line Balancing', icon: Calculator },
+          { id: 'cutting_loading', label: '4. Pra-Cutting & Loading', icon: Scissors },
+          { id: 'line_qc', label: '5. Target/Jam & QC 3x Strike', icon: Gauge, badge: criticalStrikeCount },
+          { id: 'finishing_gudang', label: '6. Finishing & Gudang PO/Karung', icon: PackageCheck },
+          { id: 'order_cmt', label: '7. Detail Order CMT & Harga Min', icon: FileSignature },
         ].map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -750,13 +780,13 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
               key={t.id}
               type="button"
               onClick={() => setActiveTab(t.id as SopTabId)}
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 active
-                  ? 'bg-orange-600 text-white shadow-xs'
+                  ? 'bg-[#2A1810] text-white shadow-xs'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
               }`}
             >
-              <Icon className={`h-4 w-4 ${active ? 'text-white' : 'text-slate-400'}`} />
+              <Icon className={`h-3.5 w-3.5 ${active ? 'text-orange-300' : 'text-slate-400'}`} />
               <span>{t.label}</span>
               {t.badge !== undefined && t.badge > 0 && (
                 <span className="px-1.5 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-black animate-pulse">
