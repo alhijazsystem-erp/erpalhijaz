@@ -118,6 +118,11 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
   const [isBuyerModalOpen, setIsBuyerModalOpen] = useState(false);
   const [newBrandInput, setNewBrandInput] = useState('');
   const [dirty, setDirty] = useState(false);
+  const [deleteConfirm, setDeleteConfirm] = useState<{
+    title: string;
+    description: string;
+    onConfirm: () => void;
+  } | null>(null);
 
   useEffect(() => {
     if (buyerProfiles && buyerProfiles.length > 0) {
@@ -510,8 +515,14 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                               type="button"
                               onClick={() => {
                                 if (buyers.length <= 1) return;
-                                setBuyers((p) => p.filter((x) => x.id !== b.id));
-                                setDirty(true);
+                                setDeleteConfirm({
+                                  title: 'Hapus Data Buyer?',
+                                  description: `Apakah Anda yakin ingin menghapus data buyer "${b.ownerName || b.uniqueCode}" (${b.uniqueCode})?`,
+                                  onConfirm: () => {
+                                    setBuyers((p) => p.filter((x) => x.id !== b.id));
+                                    setDirty(true);
+                                  },
+                                });
                               }}
                               className="h-7 w-7 rounded-md text-rose-500 hover:bg-rose-50 inline-flex items-center justify-center cursor-pointer"
                               title="Hapus Buyer"
@@ -1032,12 +1043,19 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    updateBuyer(activeBuyer.id, (b) => ({
-                                      ...b,
-                                      orderHistory: b.orderHistory.filter((x) => x.id !== h.id),
-                                    }))
+                                    setDeleteConfirm({
+                                      title: 'Hapus Riwayat Order?',
+                                      description: `Apakah Anda yakin ingin menghapus riwayat order "${h.articleName || h.codePo || 'item ini'}"?`,
+                                      onConfirm: () => {
+                                        updateBuyer(activeBuyer.id, (b) => ({
+                                          ...b,
+                                          orderHistory: b.orderHistory.filter((x) => x.id !== h.id),
+                                        }));
+                                      },
+                                    })
                                   }
                                   className="text-rose-500 p-1 cursor-pointer"
+                                  title="Hapus Riwayat Order"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />
                                 </button>
@@ -1146,10 +1164,17 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                     <button
                       type="button"
                       onClick={() => {
-                        setSuppliers((prev) => prev.filter((x) => x.id !== activeSupplier.id));
-                        setDirty(true);
+                        setDeleteConfirm({
+                          title: 'Hapus Data Supplier?',
+                          description: `Apakah Anda yakin ingin menghapus data supplier "${activeSupplier.storeName || activeSupplier.uniqueCode}"?`,
+                          onConfirm: () => {
+                            setSuppliers((prev) => prev.filter((x) => x.id !== activeSupplier.id));
+                            setDirty(true);
+                          },
+                        });
                       }}
                       className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                      title="Hapus Supplier"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -1323,12 +1348,19 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                             <button
                               type="button"
                               onClick={() =>
-                                updateSupplier(activeSupplier.id, (s) => ({
-                                  ...s,
-                                  suppliedProducts: s.suppliedProducts.filter((x) => x.id !== prod.id),
-                                }))
+                                setDeleteConfirm({
+                                  title: 'Hapus Produk Supplier?',
+                                  description: `Apakah Anda yakin ingin menghapus item produk "${prod.productName || 'ini'}" dari supplier?`,
+                                  onConfirm: () => {
+                                    updateSupplier(activeSupplier.id, (s) => ({
+                                      ...s,
+                                      suppliedProducts: s.suppliedProducts.filter((x) => x.id !== prod.id),
+                                    }));
+                                  },
+                                })
                               }
                               className="text-rose-500 p-1 cursor-pointer"
+                              title="Hapus Produk"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1493,10 +1525,17 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                       <button
                         type="button"
                         onClick={() => {
-                          setBrands((p) => p.filter((x) => x.id !== br.id));
-                          setDirty(true);
+                          setDeleteConfirm({
+                            title: 'Hapus Data Brand?',
+                            description: `Apakah Anda yakin ingin menghapus brand "${br.brandName || br.brandCode}"?`,
+                            onConfirm: () => {
+                              setBrands((p) => p.filter((x) => x.id !== br.id));
+                              setDirty(true);
+                            },
+                          });
                         }}
                         className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                        title="Hapus Brand"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -1728,10 +1767,17 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                           <button
                             type="button"
                             onClick={() => {
-                              setArItems((p) => p.filter((x) => x.id !== ar.id));
-                              setDirty(true);
+                              setDeleteConfirm({
+                                title: 'Hapus Data Monitoring AR?',
+                                description: `Apakah Anda yakin ingin menghapus data tagihan AR "${ar.buyerName || ar.codePo || ar.invoiceNumber || 'item ini'}"?`,
+                                onConfirm: () => {
+                                  setArItems((p) => p.filter((x) => x.id !== ar.id));
+                                  setDirty(true);
+                                },
+                              });
                             }}
                             className="p-1 text-rose-500 hover:bg-rose-50 rounded cursor-pointer"
+                            title="Hapus Data AR"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -1741,6 +1787,59 @@ export const CommercialMasterDatabaseView: React.FC<CommercialMasterDatabaseView
                   })}
                 </tbody>
               </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL KONFIRMASI HAPUS */}
+      {deleteConfirm && (
+        <div
+          className="fixed inset-0 z-[999] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+          onClick={() => setDeleteConfirm(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3">
+              <div className="h-10 w-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-sm font-bold text-slate-900">{deleteConfirm.title}</h3>
+                <p className="text-xs text-slate-600 mt-1 leading-relaxed">{deleteConfirm.description}</p>
+                <p className="text-[11px] text-rose-600 mt-1.5 font-medium">
+                  Jangan lupa klik &quot;Simpan Database&quot; setelah menghapus agar perubahan tersimpan permanen.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm(null)}
+                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirm(null)}
+                className="h-9 px-4 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  deleteConfirm.onConfirm();
+                  setDeleteConfirm(null);
+                }}
+                className="h-9 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                Ya, Yakin Hapus
+              </button>
             </div>
           </div>
         </div>
