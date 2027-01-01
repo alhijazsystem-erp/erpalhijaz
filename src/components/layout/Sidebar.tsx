@@ -94,6 +94,7 @@ export type ActiveTab =
   | 'feedback_center'
   | 'finance_cashflow'
   | 'purchasing_data'
+  | 'purchasing_suite'
   | 'finance_accounting'
   | 'finance_neraca'
   | 'finance_neraca_saldo'
@@ -164,6 +165,8 @@ export const TAB_DISPLAY_LABELS: Partial<Record<ActiveTab, string>> = {
   mitra_produksi: 'Mitra Produksi (CMT)',
   mitra_supplier: 'Mitra Supplier Pabrik',
   purchasing_expenses: 'Belanja Purchasing',
+  purchasing_data: 'Data Belanja',
+  purchasing_suite: 'Purchasing (PR, PO & Tracking)',
   finance_pnl: 'Laporan Laba Rugi (P&L)',
   finance_utang_piutang: 'Utang & Piutang (AR/AP)',
   finance_spk_costing: 'Laba Rugi per SPK',
@@ -518,6 +521,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           subtitle: 'Stok, barcode & surat jalan',
           icon: Boxes,
           tiles: [
+            { id: 'pur_suite', label: 'Purchasing (PR, PO & Tracking)', icon: FileText, tab: 'purchasing_suite', tone: 'orange' },
             { id: 'pur_data', label: 'Data Belanja', icon: ClipboardList, tab: 'purchasing_data', tone: 'blue' },
             { id: 'pur', label: 'Pengeluaran Belanja', icon: ShoppingBag, tab: 'purchasing_expenses', tone: 'green' },
             { id: 'inv', label: 'Gudang & Bahan Baku', icon: Boxes, tab: 'inventory', tone: 'blue' },
@@ -636,6 +640,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         subtitle: 'Data belanja RAB, kas keluar, stok bahan & kirim',
         icon: Boxes,
         tiles: [
+          { id: 'g_pur_suite', label: 'Purchasing (PR, PO & Tracking)', icon: FileText, tab: 'purchasing_suite', tone: 'orange' },
           { id: 'g_data_belanja', label: 'Data Belanja', icon: ClipboardList, tab: 'purchasing_data', tone: 'blue' },
           { id: 'g_exp', label: 'Pengeluaran Belanja', icon: ShoppingBag, tab: 'purchasing_expenses', tone: 'green' },
           { id: 'g_inv', label: 'Gudang & Bahan Baku', icon: Boxes, tab: 'inventory', tone: 'green' },

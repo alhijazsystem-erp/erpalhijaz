@@ -10,6 +10,11 @@ import type {
 } from './commercialMasterTypes';
 import type { TechnicalHppSheetRecord } from './technicalHppTypes';
 import type { StyleMasterRecord } from './styleMasterTypes';
+import type {
+  PurchaseRequestItem,
+  SupplierPurchaseOrderItem,
+  SupplierQuotationItem,
+} from './purchasingTypes';
 
 export type OrderCategory = 'NEW' | 'EXISTING';
 export type OrderBusinessModel = 'CMT' | 'BRAND';
@@ -270,6 +275,9 @@ export interface GarmentSopStatePayload {
   quotationItems?: QuotationWaitingListItem[];
   styleMasters?: Record<string, StyleMasterRecord>;
   technicalHppSheets?: TechnicalHppSheetRecord[];
+  purchaseRequests?: PurchaseRequestItem[];
+  supplierQuotations?: SupplierQuotationItem[];
+  supplierPurchaseOrders?: SupplierPurchaseOrderItem[];
   updatedAt?: string;
 }
 
