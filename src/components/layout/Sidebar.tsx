@@ -117,6 +117,7 @@ export type ActiveTab =
   | 'purchasing_expenses'
   | 'ruang_produksi'
   | 'garment_sop'
+  | 'pre_production_prep'
   | 'mass_production_forms'
   | 'role_update'
   | 'factory_role_preview'
@@ -151,6 +152,7 @@ export const TAB_DISPLAY_LABELS: Partial<Record<ActiveTab, string>> = {
   om_production_list: 'Production List',
   om_shipment_list: 'Shipment List',
   garment_sop: 'Alur Persiapan & SOP CMT',
+  pre_production_prep: 'Pra-Produksi & Kelengkapan SPK',
   mass_production_forms: 'Form Produksi Massal (14 SOP)',
   ruang_produksi: 'Ruang Produksi & Ongkos',
   production_schedule: 'Timeline & Jadwal Produksi',
@@ -431,6 +433,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           subtitle: 'Alur Persiapan & 14 Form SOP',
           icon: ClipboardList,
           tiles: [
+            { id: 'prep', label: 'Pra-Produksi & Kelengkapan SPK', icon: ClipboardList, tab: 'pre_production_prep', tone: 'orange' },
             { id: 'sop', label: 'Alur Persiapan & SOP CMT', icon: Factory, tab: 'garment_sop', tone: 'green' },
             { id: 'f14', label: 'Form Produksi Massal (14 SOP)', icon: ClipboardList, tab: 'mass_production_forms', tone: 'blue' },
             { id: 'andon', label: 'Monitor TV Line (Andon)', icon: Monitor, onClick: () => window.open('/andon', '_blank'), tone: 'purple' },
@@ -599,6 +602,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         subtitle: 'Alur Persiapan, BOM, Budget, Jadwal & Produksi',
         icon: ShoppingBag,
         tiles: [
+          { id: 'p_prep', label: '0. Pra-Produksi & Kelengkapan SPK', icon: ClipboardList, tab: 'pre_production_prep', tone: 'orange' },
           { id: 'p_sop', label: '1. Alur Persiapan & SOP CMT', icon: Workflow, tab: 'garment_sop', tone: 'orange' },
           { id: 'p_cos', label: '2. Costing List & HPP', icon: Calculator, tab: 'om_costing_list', tone: 'green' },
           { id: 'p_bud', label: '3. Budget List (RAB)', icon: Wallet, tab: 'om_budget_list', tone: 'green' },

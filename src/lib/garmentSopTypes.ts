@@ -15,6 +15,7 @@ import type {
   SupplierPurchaseOrderItem,
   SupplierQuotationItem,
 } from './purchasingTypes';
+import type { PreProductionChecklistRecord } from './preProductionTypes';
 
 export type OrderCategory = 'NEW' | 'EXISTING';
 export type OrderBusinessModel = 'CMT' | 'BRAND';
@@ -278,6 +279,7 @@ export interface GarmentSopStatePayload {
   purchaseRequests?: PurchaseRequestItem[];
   supplierQuotations?: SupplierQuotationItem[];
   supplierPurchaseOrders?: SupplierPurchaseOrderItem[];
+  preProductionChecklists?: Record<string, PreProductionChecklistRecord>;
   updatedAt?: string;
 }
 
