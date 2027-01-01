@@ -19,10 +19,15 @@ import {
 import { MockOrder } from '@/lib/mockData';
 import { GarmentSopStatePayload, INITIAL_GARMENT_SOP_DATA } from '@/lib/garmentSopTypes';
 import {
+  CommercialBuyerProfile,
   computeArSummary,
+  createDefaultCmtAgreement,
   createInitialArMonitoringItems,
+  createInitialBuyerProfiles,
   createInitialQuotationItems,
+  QuotationWaitingListItem,
 } from '@/lib/commercialMasterTypes';
+import { QuotationCmtModal } from '@/components/marketing/QuotationCmtModal';
 import { formatRupiah } from '@/lib/utils';
 
 export type MarketingPeriod = 'DAILY' | 'WEEKLY' | 'MONTHLY' | 'YEARLY';
@@ -50,6 +55,13 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
 }) => {
   const [sopData, setSopData] = useState<GarmentSopStatePayload>(INITIAL_GARMENT_SOP_DATA);
   const [isLoading, setIsLoading] = useState(true);
+  const [quotationModal, setQuotationModal] = useState<{
+    item: QuotationWaitingListItem;
+    isNew: boolean;
+    initialView: 'form' | 'preview';
+  } | null>(null);
+  const [isSavingQuotation, setIsSavingQuotation] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const fetchSop = useCallback(() => {
     fetch(`/api/garment-sop?t=${Date.now()}`, { cache: 'no-store' })
@@ -83,6 +95,83 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
         : createInitialQuotationItems(),
     [sopData.quotationItems]
   );
+
+  const buyerProfiles = useMemo(
+    () =>
+      sopData.buyerProfiles && sopData.buyerProfiles.length > 0
+        ? sopData.buyerProfiles
+        : createInitialBuyerProfiles(),
+    [sopData.buyerProfiles]
+  );
+
+  const handleOpenNewQuotationModal = () => {
+    const seq = String(quotations.length + 1).padStart(3, '0');
+    const draftItem: QuotationWaitingListItem = {
+      id: `quo-${Date.now()}`,
+      quotationNo: `QUO/AHG/${new Date().getFullYear()}/${seq}`,
+      orderNature: 'NEW',
+      ownerApprovalStatus: 'WAITING_OWNER',
+      buyerName: '',
+      buyerPhone: '',
+      buyerAddress: '',
+      brandName: '',
+      articleName: '',
+      category: 'Gamis',
+      estimatedQty: 500,
+      colorBreakdown: '',
+      bookingLine: 'Line 1',
+      unitPrice: 20000,
+      estTurunJob: new Date().toISOString().slice(0, 10),
+      targetDeliveryDate: new Date(Date.now() + 21 * 86400000).toISOString().slice(0, 10),
+      buyerApproval: 'PENDING',
+      photoUrl: '',
+      detailPhotos: [],
+      notes: '',
+      cmtAgreement: createDefaultCmtAgreement(),
+      updatedAt: new Date().toISOString(),
+    };
+    setQuotationModal({ item: draftItem, isNew: true, initialView: 'form' });
+  };
+
+  const handleSaveQuotationFromModal = async (
+    savedItem: QuotationWaitingListItem,
+    newBuyerProfile?: CommercialBuyerProfile
+  ) => {
+    const exists = quotations.some((q) => q.id === savedItem.id);
+    const nextQuotations = exists
+      ? quotations.map((q) => (q.id === savedItem.id ? savedItem : q))
+      : [savedItem, ...quotations];
+    const nextBuyers = newBuyerProfile ? [newBuyerProfile, ...buyerProfiles] : buyerProfiles;
+    const nextData: GarmentSopStatePayload = {
+      ...sopData,
+      quotationItems: nextQuotations,
+      ...(newBuyerProfile ? { buyerProfiles: nextBuyers } : {}),
+    };
+
+    setSopData(nextData);
+    setQuotationModal(null);
+    setIsSavingQuotation(true);
+    try {
+      const res = await fetch('/api/garment-sop', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nextData),
+      });
+      if (res.ok) {
+        window.dispatchEvent(new Event('alhijaz-realtime-event'));
+        setSaveNotice(
+          savedItem.orderNature === 'NEW' && savedItem.ownerApprovalStatus === 'WAITING_OWNER'
+            ? `Quotation ${savedItem.quotationNo} tersimpan & notifikasi ACC dikirim ke Owner!`
+            : `Quotation ${savedItem.quotationNo} tersimpan ke database!`
+        );
+        setTimeout(() => setSaveNotice(null), 3200);
+      }
+    } catch (err) {
+      console.warn('Gagal menyimpan quotation dari Dashboard Marketing:', err);
+    } finally {
+      setIsSavingQuotation(false);
+    }
+  };
 
   const arItems = useMemo(
     () =>
@@ -188,7 +277,7 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
           </button>
           <button
             type="button"
-            onClick={() => goTo('mkt_quotation')}
+            onClick={handleOpenNewQuotationModal}
             className="h-9 px-3.5 rounded-lg bg-[#EA580C] hover:bg-[#C2410C] text-white text-[13px] font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Plus className="h-4 w-4" />
@@ -508,6 +597,25 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
           </div>
         </div>
       </div>
+
+      {saveNotice && (
+        <div className="fixed bottom-5 right-5 z-[900] bg-emerald-600 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold flex items-center gap-2">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>{saveNotice}</span>
+        </div>
+      )}
+
+      {quotationModal && (
+        <QuotationCmtModal
+          initialItem={quotationModal.item}
+          isNew={quotationModal.isNew}
+          buyerProfiles={buyerProfiles}
+          initialView={quotationModal.initialView}
+          isSaving={isSavingQuotation}
+          onClose={() => setQuotationModal(null)}
+          onSave={handleSaveQuotationFromModal}
+        />
+      )}
     </div>
   );
 };
