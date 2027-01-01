@@ -431,13 +431,13 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-slate-600 mr-1">Alur Cepat:</span>
           {[
-            { label: '1. Master Buyer', tab: 'mkt_buyer_brand', icon: Users },
-            { label: '2. Quotation CMT', tab: 'mkt_quotation', icon: ClipboardList },
-            { label: '3. Fix Order (Matrix)', tab: 'mkt_po_fix_order', icon: FileText },
-            { label: '4. Order List', tab: 'om_order_list', icon: ShoppingBag },
+            { label: '1. Master Buyer & Brand', tab: 'mkt_buyer_brand', icon: Users },
+            { label: '2. Quotation / Waiting List', tab: 'mkt_quotation', icon: ClipboardList },
+            { label: '3. PO / Fix Order (Matrix)', tab: 'mkt_po_fix_order', icon: FileText },
+            { label: '4. List Sampel', tab: 'om_sample_list', icon: Scissors },
             { label: '5. Booking List', tab: 'om_booking_list', icon: Calendar },
-            { label: '6. List Sampel', tab: 'om_sample_list', icon: Scissors },
-            { label: '7. Order Tracking', tab: 'mkt_tracking_calendar', icon: Calendar },
+            { label: '6. Order List', tab: 'om_order_list', icon: ShoppingBag },
+            { label: '7. Order Tracking & Delivery', tab: 'mkt_tracking_calendar', icon: Calendar },
           ].map((step) => {
             const Icon = step.icon;
             return (
