@@ -53,6 +53,7 @@ export const StyleMasterPpicView: React.FC<StyleMasterPpicViewProps> = ({
   const [dirty, setDirty] = useState(false);
   const [bomFilter, setBomFilter] = useState<'ALL' | 'BAHAN' | 'AKSESORIS' | 'BUYER' | 'GARMENT' | 'KURANG'>('ALL');
   const [deleteBomConfirm, setDeleteBomConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [showStyleCapacity, setShowStyleCapacity] = useState(false);
 
   useEffect(() => {
     setDraft(record ? record : createInitialStyleMaster(selectedOrder, defaultSmvMinutes));
@@ -210,12 +211,12 @@ export const StyleMasterPpicView: React.FC<StyleMasterPpicViewProps> = ({
 
   return (
     <div className="space-y-4 text-xs">
-      {/* Header */}
-      <div className="bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      {/* Header Fokus Kesiapan Bahan & Aksesoris */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="px-2.5 py-0.5 rounded-md bg-[#2A1810] text-white text-[11px] font-bold">
-              MERCHANDISING &amp; PPIC GATEKEEPER
+              CEKLIS PPIC — BAHAN &amp; AKSESORIS
             </span>
             {dirty && (
               <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
@@ -224,29 +225,39 @@ export const StyleMasterPpicView: React.FC<StyleMasterPpicViewProps> = ({
             )}
           </div>
           <h2 className="text-base sm:text-lg font-bold text-slate-900 mt-1">
-            Style Master (Single Source of Truth), BOM per Size/Warna &amp; PPIC Capacity Check
+            Daftar Bahan Baku &amp; Aksesoris: {selectedOrder.buyerName} — {selectedOrder.productName}
           </h2>
           <p className="text-slate-500">
-            SPK Aktif: <b className="text-slate-800">{selectedOrder.code}</b> &bull; {selectedOrder.productName} &bull;{' '}
-            Qty: <b className="text-orange-700">{effectiveOrderQty.toLocaleString('id-ID')} Pcs</b>
+            PO: <b className="text-slate-800">{selectedOrder.code}</b> &bull; Qty Order:{' '}
+            <b className="text-orange-700">{effectiveOrderQty.toLocaleString('id-ID')} Pcs</b>
           </p>
         </div>
 
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={() => {
-            onSaveStyleMaster(draft, `Style Master & PPIC (${draft.styleNumber}) tersimpan!`);
-            setDirty(false);
-          }}
-          className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 self-start lg:self-auto"
-        >
-          {isSaving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
-          <span>{dirty ? 'Simpan Style & PPIC' : 'Tersimpan'}</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start lg:self-auto">
+          <button
+            type="button"
+            onClick={() => setShowStyleCapacity((v) => !v)}
+            className="h-9 px-3 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold cursor-pointer"
+          >
+            {showStyleCapacity ? 'Sembunyikan Kapasitas & Style' : 'Cek Kapasitas & Style'}
+          </button>
+          <button
+            type="button"
+            disabled={isSaving}
+            onClick={() => {
+              onSaveStyleMaster(draft, `Kesiapan Bahan & Aksesoris (${selectedOrder.code}) tersimpan!`);
+              setDirty(false);
+            }}
+            className="h-9 px-4 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+          >
+            {isSaving ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}
+            <span>{dirty ? 'Simpan Kesiapan' : 'Tersimpan'}</span>
+          </button>
+        </div>
       </div>
 
-      {/* SECTION 1: STYLE MASTER + PPIC CAPACITY CHECK */}
+      {/* SECTION 1: STYLE MASTER + PPIC CAPACITY CHECK (OPSIONAL / COLLAPSED BY DEFAULT) */}
+      {showStyleCapacity && (
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Style Master */}
         <div className="lg:col-span-6 bg-white rounded-3xl border border-slate-200 p-4 sm:p-5 space-y-3">
@@ -483,6 +494,7 @@ export const StyleMasterPpicView: React.FC<StyleMasterPpicViewProps> = ({
           </div>
         </div>
       </div>
+      )}
 
       {/* SECTION 2: KESIAPAN BAHAN BAKU & AKSESORIS (ACCURATE-STYLE CEKLIS PPIC) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 space-y-3.5 shadow-2xs">

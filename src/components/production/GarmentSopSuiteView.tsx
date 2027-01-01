@@ -774,7 +774,7 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
       {!standaloneMassProd && (
       <div className="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
         {[
-          { id: 'style_master_ppic', label: '1. Kapasitas PPIC & BOM', icon: Layers },
+          { id: 'style_master_ppic', label: '1. Cek Bahan & Aksesoris', icon: Layers },
           { id: 'technical_hpp', label: '2. Costing & HPP', icon: Calculator },
           { id: 'sample_balancing', label: '3. Sample & Line Balancing', icon: Calculator },
           { id: 'cutting_loading', label: '4. Pra-Cutting & Loading', icon: Scissors },
@@ -817,8 +817,8 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
         </div>
       ) : (
         <>
-          {/* TRACKER VISUAL 9 TAHAP ALUR PERSIAPAN PRODUKSI CMT (Hanya di mode Persiapan & SOP) */}
-          {!standaloneMassProd && (
+          {/* TRACKER VISUAL 9 TAHAP ALUR PERSIAPAN PRODUKSI CMT (Disembunyikan di tab 1 agar fokus tabel Bahan & Aksesoris) */}
+          {!standaloneMassProd && activeTab !== 'style_master_ppic' && (
           <CmtPrepFlowTracker
             selectedOrder={selectedOrder}
             flow={sopData.cmtPrepFlows?.[selectedOrder.id]}
