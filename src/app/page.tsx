@@ -4281,7 +4281,7 @@ export default function ArmeyErpMainPage() {
             <GarmentSopSuiteView
               currentRole={currentRole}
               operatorName={currentEmployee?.fullName || currentRole}
-              initialTab={activeTab === 'mass_production_forms' ? 'mass_production_forms' : 'order_cmt'}
+              initialTab={activeTab === 'mass_production_forms' ? 'mass_production_forms' : 'style_master_ppic'}
               standaloneMassProd={activeTab === 'mass_production_forms'}
               onOpenMassProductionForms={() => setActiveTab('mass_production_forms')}
             />

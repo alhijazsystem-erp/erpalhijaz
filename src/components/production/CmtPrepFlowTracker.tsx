@@ -46,7 +46,7 @@ export const CmtPrepFlowTracker: React.FC<CmtPrepFlowTrackerProps> = ({
   const [draft, setDraft] = useState<CmtPrepFlowRecord>(() =>
     flow ? flow : createInitialCmtPrepFlow(selectedOrder)
   );
-  const [isExpanded, setIsExpanded] = useState(true);
+  const [isExpanded, setIsExpanded] = useState(false);
   const [dirty, setDirty] = useState(false);
 
   useEffect(() => {

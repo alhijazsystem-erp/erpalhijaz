@@ -765,13 +765,12 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
       {!standaloneMassProd && (
       <div className="flex flex-wrap items-center gap-1.5 bg-white p-2 rounded-2xl border border-slate-200 shadow-2xs print:hidden">
         {[
-          { id: 'style_master_ppic', label: '1. Style Master, BOM & PPIC', icon: Layers },
-          { id: 'technical_hpp', label: '2. Costing & Kalkulator HPP', icon: Calculator },
+          { id: 'style_master_ppic', label: '1. Kapasitas PPIC & BOM', icon: Layers },
+          { id: 'technical_hpp', label: '2. Costing & HPP', icon: Calculator },
           { id: 'sample_balancing', label: '3. Sample & Line Balancing', icon: Calculator },
           { id: 'cutting_loading', label: '4. Pra-Cutting & Loading', icon: Scissors },
-          { id: 'line_qc', label: '5. Target/Jam & QC 3x Strike', icon: Gauge, badge: criticalStrikeCount },
-          { id: 'finishing_gudang', label: '6. Finishing & Gudang PO/Karung', icon: PackageCheck },
-          { id: 'order_cmt', label: '7. Detail Order CMT & Harga Min', icon: FileSignature },
+          { id: 'line_qc', label: '5. Target/Jam & QC', icon: Gauge, badge: criticalStrikeCount },
+          { id: 'finishing_gudang', label: '6. Finishing & Gudang', icon: PackageCheck },
         ].map((t) => {
           const Icon = t.icon;
           const active = activeTab === t.id;
@@ -2116,14 +2115,12 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
           {/* GUIDED STEP-BY-STEP FOOTER NAVIGATION (Hanya di mode Alur Persiapan & SOP CMT) */}
           {!standaloneMassProd && (() => {
             const stepsOrder: Array<{ id: SopTabId; short: string; nextHint: string }> = [
-              { id: 'fix_order', short: '0. Penawaran & Fix Order', nextHint: 'Lanjut cek Master Data Buyer & Supplier atau Order CMT' },
-              { id: 'buyer_supplier_master', short: '0B. Buyer & Supplier', nextHint: 'Lanjut hitung simulasi HPP Penawaran Awal di Kalkulator HPP' },
-              { id: 'technical_hpp', short: '0C. Kalkulator HPP (Pra-Fix)', nextHint: 'Lanjut ke Order CMT & Guardrail Harga Minimal' },
-              { id: 'order_cmt', short: '1. Order CMT & Harga Min', nextHint: 'Lanjut hitung SMV, Man Power & Mesin di Line Balancing' },
-              { id: 'sample_balancing', short: '2. Sample & Line Balancing', nextHint: 'Lanjut pengecekan pola, cutting anti-shading & area loading' },
-              { id: 'cutting_loading', short: '3. Pra-Cutting & Loading', nextHint: 'Lanjut input output per jam SPV Line & QC 3x Strike' },
-              { id: 'line_qc', short: '4. Target/Jam & QC 3x Strike', nextHint: 'Lanjut ke 4 tahap Finishing & Packing PO/Karung Gudang' },
-              { id: 'finishing_gudang', short: '5. Finishing & Gudang PO/Karung', nextHint: 'Seluruh alur Persiapan & SOP Pabrik untuk order ini selesai' },
+              { id: 'style_master_ppic', short: '1. Kapasitas PPIC & BOM', nextHint: 'Cek kapasitas line, deadline, & kebutuhan BOM sebelum lanjut ke Costing' },
+              { id: 'technical_hpp', short: '2. Costing & HPP', nextHint: 'Lanjut hitung SMV, Man Power & Mesin di Sample & Line Balancing' },
+              { id: 'sample_balancing', short: '3. Sample & Line Balancing', nextHint: 'Lanjut pengecekan pola, cutting anti-shading & area loading' },
+              { id: 'cutting_loading', short: '4. Pra-Cutting & Loading', nextHint: 'Lanjut input output per jam SPV Line & QC 3x Strike' },
+              { id: 'line_qc', short: '5. Target/Jam & QC', nextHint: 'Lanjut ke 4 tahap Finishing & Packing Gudang' },
+              { id: 'finishing_gudang', short: '6. Finishing & Gudang', nextHint: 'Seluruh alur Persiapan & SOP Pabrik untuk PO ini selesai' },
             ];
             const idx = stepsOrder.findIndex((s) => s.id === activeTab);
             const prevStep = idx > 0 ? stepsOrder[idx - 1] : null;
