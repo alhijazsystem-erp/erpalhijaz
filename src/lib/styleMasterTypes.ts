@@ -6,12 +6,16 @@ export interface StyleBomItem {
   id: string;
   materialName: string;
   category: 'Kain Utama' | 'Kain Kombinasi/Furing' | 'Aksesoris' | 'Packing';
+  provider?: 'Buyer' | 'Garment';
   colorway: string; // e.g., 'All Color' or 'Black'
   sizeScope: string; // e.g., 'All Size' or 'S / M / L / XL / XXL'
   consumptionPerPcs: number;
   unit: string;
   unitCost: number;
   supplierHint: string;
+  readyQty?: number;
+  isReadyChecked?: boolean;
+  notes?: string;
 }
 
 export interface PpicCapacityPlan {

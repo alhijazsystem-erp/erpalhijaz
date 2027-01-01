@@ -273,6 +273,15 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
     [sopData.commercialFixOrders, selectedOrder]
   );
 
+  const selectedLinkedQuotation = useMemo(() => {
+    if (!selectedOrder) return undefined;
+    return (sopData.quotationItems || []).find(
+      (q) =>
+        q.convertedToPoCode === selectedOrder.code ||
+        (selectedFixOrder?.quotationRefNo && q.quotationNo === selectedFixOrder.quotationRefNo)
+    );
+  }, [sopData.quotationItems, selectedOrder, selectedFixOrder]);
+
   const selectedSample: SampleEngineeringRecord = useMemo(() => {
     const found = sopData.samples.find((s) => s.orderId === selectedOrder?.id);
     if (found) return found;
@@ -897,6 +906,8 @@ export const GarmentSopSuiteView: React.FC<GarmentSopSuiteViewProps> = ({
             <StyleMasterPpicView
               selectedOrder={selectedOrder}
               record={sopData.styleMasters?.[selectedOrder.id]}
+              fixOrder={selectedFixOrder}
+              linkedQuotation={selectedLinkedQuotation}
               defaultSmvMinutes={balancingSummary.totalSmvMinutes || 13}
               isSaving={isSaving}
               onSaveStyleMaster={(nextStyle: StyleMasterRecord, notice?: string) =>
