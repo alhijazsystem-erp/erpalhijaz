@@ -21,6 +21,7 @@ export interface PreProductionCheckItem {
   qtyReady: number;
   isReady: boolean;
   linkedPrNumber?: string;
+  buyerRequestedAt?: string;
   notes: string;
 }
 

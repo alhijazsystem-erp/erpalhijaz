@@ -40,6 +40,12 @@ export const PreProductionChecklistView: React.FC<PreProductionChecklistViewProp
   const [dirty, setDirty] = useState(false);
   const [filterCat, setFilterCat] = useState<'ALL' | PreProdItemCategory | 'BUYER' | 'GARMENT' | 'KURANG'>('ALL');
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; name: string } | null>(null);
+  const [buyerNotifyModal, setBuyerNotifyModal] = useState<{
+    buyerName: string;
+    buyerPhone: string;
+    message: string;
+    itemsCount: number;
+  } | null>(null);
   const isSavingRef = useRef(false);
 
   const fetchSop = useCallback(() => {
@@ -314,6 +320,7 @@ export const PreProductionChecklistView: React.FC<PreProductionChecklistViewProp
     const prNumberMap = new Map<string, string>();
 
     targetItems.forEach((item) => {
+      if (item.provider === 'Buyer') return;
       const shortage = Math.max(0, (Number(item.qtyNeeded) || 0) - (Number(item.qtyReady) || 0));
       if (shortage <= 0 || item.isReady || item.linkedPrNumber) return;
       const seq = String(counter++).padStart(3, '0');
@@ -369,6 +376,72 @@ export const PreProductionChecklistView: React.FC<PreProductionChecklistViewProp
       },
       `${newPrs.length} permintaan kekurangan berhasil dikirim ke Purchasing (PR)!`
     );
+  };
+
+  // Send missing Buyer-provided items notification & open WhatsApp message to Buyer
+  const handleRequestFromBuyer = (targetItems: PreProductionCheckItem[]) => {
+    if (!selectedOrder || !localRecord) return;
+    const eligible = targetItems.filter((item) => {
+      const shortage = Math.max(0, (Number(item.qtyNeeded) || 0) - (Number(item.qtyReady) || 0));
+      return item.provider === 'Buyer' && !item.isReady && shortage > 0;
+    });
+    if (eligible.length === 0) {
+      setSaveNotice('Tidak ada item kurang tanggungan Buyer');
+      setTimeout(() => setSaveNotice(null), 2500);
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const idSet = new Set(eligible.map((i) => i.id));
+    const updatedRecord: PreProductionChecklistRecord = {
+      ...localRecord,
+      items: localRecord.items.map((it) =>
+        idSet.has(it.id) ? { ...it, buyerRequestedAt: nowIso } : it
+      ),
+      updatedAt: nowIso,
+    };
+    setLocalRecord(updatedRecord);
+    setDirty(false);
+
+    persistSop(
+      {
+        ...sopData,
+        preProductionChecklists: {
+          ...(sopData.preProductionChecklists || {}),
+          [selectedOrder.id]: updatedRecord,
+        },
+      },
+      `Notifikasi permintaan ${eligible.length} item ke Buyer (${selectedOrder.buyerName}) tersimpan!`
+    );
+
+    const fixPhone = sopData.commercialFixOrders?.[selectedOrder.id]?.buyerPhone || '';
+    const profilePhone =
+      (sopData.buyerProfiles || []).find(
+        (b) => b.ownerName?.toLowerCase().trim() === selectedOrder.buyerName?.toLowerCase().trim()
+      )?.ownerPhone || '';
+    const rawPhone = (fixPhone || profilePhone).replace(/[^\d]/g, '');
+    const waPhone = rawPhone.startsWith('0') ? `62${rawPhone.slice(1)}` : rawPhone;
+
+    const lines = eligible.map((it, idx) => {
+      const shortage = Math.max(0, (Number(it.qtyNeeded) || 0) - (Number(it.qtyReady) || 0));
+      return `${idx + 1}. ${it.itemName} — Kurang: ${shortage.toLocaleString('id-ID')} ${it.unit}`;
+    });
+
+    const message = [
+      `Halo *${selectedOrder.buyerName}*, kami dari Tim Pra-Produksi *Al Hijaz Garment*.`,
+      `Untuk kelancaran produksi SPK *${selectedOrder.code}* (${selectedOrder.productName} • ${selectedOrder.estimatedQty} Pcs, Deadline: ${selectedOrder.dueDate}), berikut kelengkapan bahan/aksesoris tanggungan *Buyer* yang masih kurang:`,
+      '',
+      ...lines,
+      '',
+      'Mohon bantuannya untuk segera dikirimkan ke workshop agar bisa langsung masuk jadwal produksi. Terima kasih.',
+    ].join('\n');
+
+    setBuyerNotifyModal({
+      buyerName: selectedOrder.buyerName,
+      buyerPhone: waPhone,
+      message,
+      itemsCount: eligible.length,
+    });
   };
 
   const items = localRecord?.items || [];
@@ -564,12 +637,21 @@ export const PreProductionChecklistView: React.FC<PreProductionChecklistViewProp
               </button>
               <button
                 type="button"
-                onClick={() => handleSendToPurchasing(summary.shortageItems)}
-                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
-                title="Kirim semua item yang masih kurang ke Purchasing sebagai Purchase Request (PR)"
+                onClick={() => handleRequestFromBuyer(summary.shortageItems)}
+                className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                title="Buat notifikasi otomatis & kirim WA ke Buyer untuk item tanggungan Buyer yang masih kurang"
               >
                 <Send className="h-3.5 w-3.5" />
-                Kirim Semua Kekurangan ke Purchasing
+                Minta Kekurangan Buyer (WA + Notif)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSendToPurchasing(summary.shortageItems)}
+                className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                title="Kirim kekurangan tanggungan Garment ke Purchasing sebagai Purchase Request (PR)"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Kirim Kekurangan Garment ke Purchasing
               </button>
             </div>
           </div>
@@ -736,7 +818,27 @@ export const PreProductionChecklistView: React.FC<PreProductionChecklistViewProp
                       </td>
                       <td className="p-1.5 text-right whitespace-nowrap">
                         <div className="inline-flex items-center gap-1.5">
-                          {it.linkedPrNumber ? (
+                          {it.provider === 'Buyer' ? (
+                            !isDone && shortage > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleRequestFromBuyer([it])}
+                                className={`h-7 px-2.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer ${
+                                  it.buyerRequestedAt
+                                    ? 'bg-blue-50 border-blue-300 text-blue-700'
+                                    : 'bg-sky-50 hover:bg-sky-100 border-sky-300 text-sky-800'
+                                }`}
+                                title={
+                                  it.buyerRequestedAt
+                                    ? `Sudah diminta ke Buyer pada ${new Date(it.buyerRequestedAt).toLocaleString('id-ID')}`
+                                    : 'Kirim permintaan & notif otomatis ke Buyer'
+                                }
+                              >
+                                <Send className="h-3 w-3" />
+                                {it.buyerRequestedAt ? 'Diminta ke Buyer ✓' : 'Minta ke Buyer'}
+                              </button>
+                            )
+                          ) : it.linkedPrNumber ? (
                             <button
                               type="button"
                               onClick={() => onNavigateTab && onNavigateTab('purchasing_suite')}
@@ -781,6 +883,90 @@ export const PreProductionChecklistView: React.FC<PreProductionChecklistViewProp
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Pop-up Notifikasi & Kirim WhatsApp ke Buyer */}
+      {buyerNotifyModal && (
+        <div
+          className="fixed inset-0 z-[999] bg-slate-900/50 flex items-center justify-center p-4"
+          onClick={() => setBuyerNotifyModal(null)}
+        >
+          <div
+            className="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-lg w-full p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-blue-700 text-[10px] font-bold">
+                  NOTIFIKASI OTOMATIS TERSIMPAN ✓
+                </span>
+                <h3 className="text-sm font-bold text-slate-900 mt-1">
+                  Permintaan Kekurangan ke Buyer: {buyerNotifyModal.buyerName}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {buyerNotifyModal.itemsCount} item kurang sudah tercatat sebagai notifikasi di Dashboard Marketing &amp; siap dikirim via WhatsApp.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setBuyerNotifyModal(null)}
+                className="p-1 text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">No. WhatsApp Buyer (format 628...)</label>
+                <input
+                  type="text"
+                  value={buyerNotifyModal.buyerPhone}
+                  onChange={(e) => setBuyerNotifyModal({ ...buyerNotifyModal, buyerPhone: e.target.value })}
+                  placeholder="62812xxxxxxxx"
+                  className="w-full h-9 px-3 rounded-lg border border-slate-200 font-mono"
+                />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Pesan Permintaan ke Buyer</label>
+                <textarea
+                  rows={7}
+                  value={buyerNotifyModal.message}
+                  onChange={(e) => setBuyerNotifyModal({ ...buyerNotifyModal, message: e.target.value })}
+                  className="w-full p-3 rounded-lg border border-slate-200 text-xs leading-relaxed"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(buyerNotifyModal.message);
+                  setSaveNotice('Pesan permintaan Buyer disalin!');
+                  setTimeout(() => setSaveNotice(null), 2200);
+                }}
+                className="h-9 px-3.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold cursor-pointer"
+              >
+                Salin Pesan
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const phone = buyerNotifyModal.buyerPhone.replace(/[^\d]/g, '');
+                  const url = phone
+                    ? `https://wa.me/${phone}?text=${encodeURIComponent(buyerNotifyModal.message)}`
+                    : `https://wa.me/?text=${encodeURIComponent(buyerNotifyModal.message)}`;
+                  window.open(url, '_blank');
+                }}
+                className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Send className="h-3.5 w-3.5" />
+                Kirim WhatsApp ke Buyer
+              </button>
+            </div>
           </div>
         </div>
       )}

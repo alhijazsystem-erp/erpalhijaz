@@ -181,6 +181,29 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
     [sopData.arMonitoringItems]
   );
 
+  const pendingBuyerMaterials = useMemo(() => {
+    const list: Array<{ orderCode: string; buyerName: string; productName: string; itemCount: number; itemsText: string }> = [];
+    const checklists = sopData.preProductionChecklists || {};
+    Object.values(checklists).forEach((chk) => {
+      const ord = (sopData.orders || []).find((o) => o.id === chk.orderId);
+      if (!ord) return;
+      const requested = (chk.items || []).filter((it) => {
+        const shortage = Math.max(0, (Number(it.qtyNeeded) || 0) - (Number(it.qtyReady) || 0));
+        return it.provider === 'Buyer' && Boolean(it.buyerRequestedAt) && !it.isReady && shortage > 0;
+      });
+      if (requested.length > 0) {
+        list.push({
+          orderCode: ord.code,
+          buyerName: ord.buyerName,
+          productName: ord.productName,
+          itemCount: requested.length,
+          itemsText: requested.map((r) => r.itemName).slice(0, 3).join(', '),
+        });
+      }
+    });
+    return list;
+  }, [sopData.preProductionChecklists, sopData.orders]);
+
   const arSummary = useMemo(() => computeArSummary(arItems), [arItems]);
 
   const waitingOwnerCount = useMemo(
@@ -285,6 +308,36 @@ export const MarketingDedicatedDashboard: React.FC<MarketingDedicatedDashboardPr
           </button>
         </div>
       </div>
+
+      {/* Notifikasi Otomatis Kekurangan Bahan / Aksesoris dari Buyer */}
+      {pendingBuyerMaterials.length > 0 && (
+        <div className="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <div className="h-8 w-8 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0 mt-0.5">
+              <AlertTriangle className="h-4 w-4" />
+            </div>
+            <div className="text-xs">
+              <div className="font-bold text-blue-950">
+                Notifikasi Pra-Produksi: {pendingBuyerMaterials.length} SPK Menunggu Kelengkapan dari Buyer
+              </div>
+              <div className="text-blue-800 mt-0.5 space-y-0.5">
+                {pendingBuyerMaterials.map((m) => (
+                  <div key={m.orderCode}>
+                    • <b>{m.orderCode}</b> ({m.buyerName} — {m.productName}): <b>{m.itemCount} item</b> kurang ({m.itemsText})
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => goTo('pre_production_prep')}
+            className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shrink-0 cursor-pointer"
+          >
+            Buka Pra-Produksi →
+          </button>
+        </div>
+      )}
 
       {/* 4 KPI Cards Utama */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
